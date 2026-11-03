@@ -1,0 +1,6 @@
+.git/
+.impeccable/
+test-results/
+playwright-report/
+tests/
+attachments/

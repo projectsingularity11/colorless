@@ -1,0 +1,482 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-03T19:54:03.683485+00:00",
+  "title": "Design System: COLORLESS",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0128 86.83)",
+          "oklch(27% 0.0128 86.83)",
+          "oklch(38% 0.0128 86.83)",
+          "oklch(50% 0.0128 86.83)",
+          "oklch(61% 0.0128 86.83)",
+          "oklch(73% 0.0128 86.83)",
+          "oklch(84% 0.0128 86.83)",
+          "oklch(95% 0.0128 86.83)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15% 0.0076 169.98)",
+          "oklch(27% 0.0076 169.98)",
+          "oklch(38% 0.0076 169.98)",
+          "oklch(50% 0.0076 169.98)",
+          "oklch(61% 0.0076 169.98)",
+          "oklch(73% 0.0076 169.98)",
+          "oklch(84% 0.0076 169.98)",
+          "oklch(95% 0.0076 169.98)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "tonalRamp": [
+          "oklch(15% 0.0278 133.68)",
+          "oklch(27% 0.0278 133.68)",
+          "oklch(38% 0.0278 133.68)",
+          "oklch(50% 0.0278 133.68)",
+          "oklch(61% 0.0278 133.68)",
+          "oklch(73% 0.0278 133.68)",
+          "oklch(84% 0.0278 133.68)",
+          "oklch(95% 0.0278 133.68)"
+        ]
+      },
+      "fog": {
+        "role": "neutral",
+        "displayName": "Fog",
+        "tonalRamp": [
+          "oklch(15% 0.0087 157.04)",
+          "oklch(27% 0.0087 157.04)",
+          "oklch(38% 0.0087 157.04)",
+          "oklch(50% 0.0087 157.04)",
+          "oklch(61% 0.0087 157.04)",
+          "oklch(73% 0.0087 157.04)",
+          "oklch(84% 0.0087 157.04)",
+          "oklch(95% 0.0087 157.04)"
+        ]
+      },
+      "sage": {
+        "role": "secondary",
+        "displayName": "Sage",
+        "tonalRamp": [
+          "oklch(15% 0.0300 141.93)",
+          "oklch(27% 0.0300 141.93)",
+          "oklch(38% 0.0300 141.93)",
+          "oklch(50% 0.0300 141.93)",
+          "oklch(61% 0.0300 141.93)",
+          "oklch(73% 0.0300 141.93)",
+          "oklch(84% 0.0300 141.93)",
+          "oklch(95% 0.0300 141.93)"
+        ]
+      },
+      "lavender": {
+        "role": "secondary",
+        "displayName": "Lavender",
+        "tonalRamp": [
+          "oklch(15% 0.0259 321.69)",
+          "oklch(27% 0.0259 321.69)",
+          "oklch(38% 0.0259 321.69)",
+          "oklch(50% 0.0259 321.69)",
+          "oklch(61% 0.0259 321.69)",
+          "oklch(73% 0.0259 321.69)",
+          "oklch(84% 0.0259 321.69)",
+          "oklch(95% 0.0259 321.69)"
+        ]
+      },
+      "butter": {
+        "role": "secondary",
+        "displayName": "Butter",
+        "tonalRamp": [
+          "oklch(15% 0.1183 90.76)",
+          "oklch(27% 0.1183 90.76)",
+          "oklch(38% 0.1183 90.76)",
+          "oklch(50% 0.1183 90.76)",
+          "oklch(61% 0.1183 90.76)",
+          "oklch(73% 0.1183 90.76)",
+          "oklch(84% 0.1183 90.76)",
+          "oklch(95% 0.1183 90.76)"
+        ]
+      },
+      "marigold": {
+        "role": "secondary",
+        "displayName": "Marigold",
+        "tonalRamp": [
+          "oklch(15% 0.1169 58.76)",
+          "oklch(27% 0.1169 58.76)",
+          "oklch(38% 0.1169 58.76)",
+          "oklch(50% 0.1169 58.76)",
+          "oklch(61% 0.1169 58.76)",
+          "oklch(73% 0.1169 58.76)",
+          "oklch(84% 0.1169 58.76)",
+          "oklch(95% 0.1169 58.76)"
+        ]
+      },
+      "coral": {
+        "role": "secondary",
+        "displayName": "Coral",
+        "tonalRamp": [
+          "oklch(15% 0.1057 28.07)",
+          "oklch(27% 0.1057 28.07)",
+          "oklch(38% 0.1057 28.07)",
+          "oklch(50% 0.1057 28.07)",
+          "oklch(61% 0.1057 28.07)",
+          "oklch(73% 0.1057 28.07)",
+          "oklch(84% 0.1057 28.07)",
+          "oklch(95% 0.1057 28.07)"
+        ]
+      },
+      "green": {
+        "role": "secondary",
+        "displayName": "Green",
+        "tonalRamp": [
+          "oklch(15% 0.0615 139.60)",
+          "oklch(27% 0.0615 139.60)",
+          "oklch(38% 0.0615 139.60)",
+          "oklch(50% 0.0615 139.60)",
+          "oklch(61% 0.0615 139.60)",
+          "oklch(73% 0.0615 139.60)",
+          "oklch(84% 0.0615 139.60)",
+          "oklch(95% 0.0615 139.60)"
+        ]
+      },
+      "control-sage": {
+        "role": "primary",
+        "displayName": "Control Sage",
+        "tonalRamp": [
+          "oklch(15% 0.0366 138.25)",
+          "oklch(27% 0.0366 138.25)",
+          "oklch(38% 0.0366 138.25)",
+          "oklch(50% 0.0366 138.25)",
+          "oklch(61% 0.0366 138.25)",
+          "oklch(73% 0.0366 138.25)",
+          "oklch(84% 0.0366 138.25)",
+          "oklch(95% 0.0366 138.25)"
+        ]
+      },
+      "button-leaf": {
+        "role": "primary",
+        "displayName": "Button Leaf",
+        "tonalRamp": [
+          "oklch(15% 0.0357 136.31)",
+          "oklch(27% 0.0357 136.31)",
+          "oklch(38% 0.0357 136.31)",
+          "oklch(50% 0.0357 136.31)",
+          "oklch(61% 0.0357 136.31)",
+          "oklch(73% 0.0357 136.31)",
+          "oklch(84% 0.0357 136.31)",
+          "oklch(95% 0.0357 136.31)"
+        ]
+      },
+      "button-hover": {
+        "role": "primary",
+        "displayName": "Button Hover",
+        "tonalRamp": [
+          "oklch(15% 0.0337 137.05)",
+          "oklch(27% 0.0337 137.05)",
+          "oklch(38% 0.0337 137.05)",
+          "oklch(50% 0.0337 137.05)",
+          "oklch(61% 0.0337 137.05)",
+          "oklch(73% 0.0337 137.05)",
+          "oklch(84% 0.0337 137.05)",
+          "oklch(95% 0.0337 137.05)"
+        ]
+      },
+      "button-paper": {
+        "role": "neutral",
+        "displayName": "Button Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0180 89.36)",
+          "oklch(27% 0.0180 89.36)",
+          "oklch(38% 0.0180 89.36)",
+          "oklch(50% 0.0180 89.36)",
+          "oklch(61% 0.0180 89.36)",
+          "oklch(73% 0.0180 89.36)",
+          "oklch(84% 0.0180 89.36)",
+          "oklch(95% 0.0180 89.36)"
+        ]
+      },
+      "focus-plum": {
+        "role": "secondary",
+        "displayName": "Focus Plum",
+        "tonalRamp": [
+          "oklch(15% 0.0563 315.12)",
+          "oklch(27% 0.0563 315.12)",
+          "oklch(38% 0.0563 315.12)",
+          "oklch(50% 0.0563 315.12)",
+          "oklch(61% 0.0563 315.12)",
+          "oklch(73% 0.0563 315.12)",
+          "oklch(84% 0.0563 315.12)",
+          "oklch(95% 0.0563 315.12)"
+        ]
+      },
+      "dialogue-paper": {
+        "role": "neutral",
+        "displayName": "Dialogue Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0165 91.55)",
+          "oklch(27% 0.0165 91.55)",
+          "oklch(38% 0.0165 91.55)",
+          "oklch(50% 0.0165 91.55)",
+          "oklch(61% 0.0165 91.55)",
+          "oklch(73% 0.0165 91.55)",
+          "oklch(84% 0.0165 91.55)",
+          "oklch(95% 0.0165 91.55)"
+        ]
+      },
+      "overlay-paper": {
+        "role": "neutral",
+        "displayName": "Overlay Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0169 88.00)",
+          "oklch(27% 0.0169 88.00)",
+          "oklch(38% 0.0169 88.00)",
+          "oklch(50% 0.0169 88.00)",
+          "oklch(61% 0.0169 88.00)",
+          "oklch(73% 0.0169 88.00)",
+          "oklch(84% 0.0169 88.00)",
+          "oklch(95% 0.0169 88.00)"
+        ]
+      },
+      "journal-paper": {
+        "role": "neutral",
+        "displayName": "Journal Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0197 87.52)",
+          "oklch(27% 0.0197 87.52)",
+          "oklch(38% 0.0197 87.52)",
+          "oklch(50% 0.0197 87.52)",
+          "oklch(61% 0.0197 87.52)",
+          "oklch(73% 0.0197 87.52)",
+          "oklch(84% 0.0197 87.52)",
+          "oklch(95% 0.0197 87.52)"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "tonalRamp": [
+          "oklch(15% 0.0163 148.80)",
+          "oklch(27% 0.0163 148.80)",
+          "oklch(38% 0.0163 148.80)",
+          "oklch(50% 0.0163 148.80)",
+          "oklch(61% 0.0163 148.80)",
+          "oklch(73% 0.0163 148.80)",
+          "oklch(84% 0.0163 148.80)",
+          "oklch(95% 0.0163 148.80)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Storybook Display",
+        "purpose": "Title screen and closing title."
+      },
+      "headline": {
+        "displayName": "Paper Heading",
+        "purpose": "Overlay headings."
+      },
+      "dialogue": {
+        "displayName": "Spoken Words",
+        "purpose": "Dialogue and private thoughts."
+      },
+      "body": {
+        "displayName": "Paper Prose",
+        "purpose": "Credits and explanatory paragraphs."
+      },
+      "label": {
+        "displayName": "Quiet Metadata",
+        "purpose": "Speaker names and small labels."
+      },
+      "control": {
+        "displayName": "Interface Sans",
+        "purpose": "Primary actions and utility controls."
+      }
+    },
+    "shadows": [
+      {
+        "name": "interaction-prompt",
+        "value": "0 5px 15px #484f4115",
+        "purpose": "Lift an interaction label from the world."
+      },
+      {
+        "name": "dialogue",
+        "value": "0 8px 25px #353a3812",
+        "purpose": "Separate spoken paper from illustration."
+      },
+      {
+        "name": "overlay",
+        "value": "0 12px 45px #31372b30",
+        "purpose": "Modal paper over the muted scrim."
+      },
+      {
+        "name": "journal-choice",
+        "value": "1px 3px 5px #635a4410",
+        "purpose": "Small notebook response slips."
+      },
+      {
+        "name": "sentence-slip",
+        "value": "1px 4px 8px #625c4a10",
+        "purpose": "A selected loose paper sentence."
+      }
+    ],
+    "motion": [
+      {
+        "name": "button-transition",
+        "value": "background 0.2s, transform 0.2s",
+        "purpose": "A deeper fill and one-pixel lift on primary hover."
+      },
+      {
+        "name": "paper-in",
+        "value": "0.3s ease-out",
+        "purpose": "Dialogue fades from opacity .3 and translates upward 5px; utility overlays use .25s."
+      },
+      {
+        "name": "scene-in",
+        "value": "0.65s ease-out",
+        "purpose": "Paper-colored scene veil fades away."
+      },
+      {
+        "name": "canvas-warming",
+        "value": "4s linear",
+        "purpose": "Interpolate authored Canvas pigments toward connection warmth; no DOM grayscale filter."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation: none; transition: none",
+        "purpose": "Remove CSS motion and freeze ambient Canvas animation; retain gradual pigment warming."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide-desktop",
+        "value": "min-width: 1600px"
+      },
+      {
+        "name": "compact",
+        "value": "max-width: 1050px"
+      },
+      {
+        "name": "mobile",
+        "value": "max-width: 700px"
+      },
+      {
+        "name": "short-landscape",
+        "value": "max-height: 620px and min-width: 701px"
+      },
+      {
+        "name": "portrait-hint",
+        "value": "max-width: 700px and orientation: portrait"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The leaf-colored start or resume action.",
+      "html": "<button class=\"ds-primary\">Begin the story <span aria-hidden=\"true\">\u2192</span></button>",
+      "css": ".ds-primary{display:inline-flex;align-items:center;justify-content:space-between;gap:40px;min-height:49px;background:#55634f;color:#faf5e8;padding:14px 25px;border:0;border-radius:2px;font-size:13px;letter-spacing:.035em;cursor:pointer;transition:background .2s,transform .2s;font-family:system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;}.ds-primary:hover{background:#424f3d;color:#fffaf0;transform:translateY(-1px)}.ds-primary:focus-visible{outline:2px solid var(--focus,#715b7b);outline-offset:5px;}.ds-primary:disabled{opacity:.4;cursor:default}"
+    },
+    {
+      "name": "Title Navigation",
+      "kind": "nav",
+      "description": "Small editorial utility links beneath the story action.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Game options\"><button>Settings</button><span aria-hidden=\"true\">\u00b7</span><button>Credits</button></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:19px;color:#626c5f;font-size:12px;font-family:system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;}.ds-nav button{border:0;background:none;color:inherit;font:inherit;padding:8px 0;cursor:pointer}.ds-nav button:hover{color:#586e50}.ds-nav button:focus-visible{outline:2px solid var(--focus,#715b7b);outline-offset:5px;}.ds-nav span{color:#aaa99b}"
+    },
+    {
+      "name": "Journal Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "A compact circular utility control over the world.",
+      "html": "<button class=\"ds-icon\" aria-label=\"Open journal\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" aria-hidden=\"true\"><path d=\"M12 5q-4-3-9-1v15q5-2 9 1 4-3 9-1V4q-5-2-9 1Zm0 0v15\"/></svg></button>",
+      "css": ".ds-icon{display:grid;place-items:center;width:38px;height:38px;border:1px solid #a7af9c;border-radius:50%;background:#e9e5dc99;color:var(--ink,#353a38);cursor:pointer}.ds-icon:hover{background:var(--paper,#e9e5dc);color:#586e50}.ds-icon:focus-visible{outline:2px solid var(--focus,#715b7b);outline-offset:5px;}"
+    },
+    {
+      "name": "Dialogue Paper",
+      "kind": "custom",
+      "refersTo": "dialogue",
+      "description": "A semantic spoken line with speaker label and continuation action.",
+      "html": "<section class=\"ds-dialogue\" aria-label=\"Tory is speaking\"><div class=\"ds-speaker\">Tory<span></span></div><p>There\u2019s room for the gaps.</p><button>Continue <span aria-hidden=\"true\">\u2192</span></button></section>",
+      "css": ".ds-dialogue{max-width:760px;background:#f1ede1;color:var(--ink,#353a38);padding:22px 29px 16px;border-radius:2px;box-shadow:0 8px 25px #353a3812;font-family:Georgia,\"Times New Roman\",serif}.ds-speaker{display:flex;gap:16px;align-items:center;color:var(--muted,#5b6555);font-size:11px;letter-spacing:.06em;font-family:system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;}.ds-speaker span{height:1px;flex:1;background:#c7ccbb}.ds-dialogue p{font-size:21px;line-height:1.5;margin:14px 0 10px}.ds-dialogue button{display:flex;gap:26px;align-items:center;margin-left:auto;padding:7px 0 0;border:0;background:none;color:var(--muted,#5b6555);font-size:11px;cursor:pointer;font-family:system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;}.ds-dialogue button:hover{color:#586e50}.ds-dialogue button:focus-visible{outline:2px solid var(--focus,#715b7b);outline-offset:5px;}"
+    },
+    {
+      "name": "Paper Overlay",
+      "kind": "card",
+      "refersTo": "paper-overlay",
+      "description": "The paper material shared by pause, settings, and credits dialogs.",
+      "html": "<section class=\"ds-overlay\"><div class=\"ds-overlay-heading\"><h2>Settings &amp; controls</h2><button aria-label=\"Close settings\">\u00d7</button></div><p>Make a little room for yourself.</p></section>",
+      "css": ".ds-overlay{max-width:540px;padding:30px 34px 32px;background:#f0ebdf;color:var(--ink,#353a38);box-shadow:0 12px 45px #31372b30;font-family:Georgia,\"Times New Roman\",serif}.ds-overlay-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}.ds-overlay h2{font-size:26px;line-height:1.25;font-weight:400;margin:0}.ds-overlay p{font-style:italic;line-height:1.7;color:var(--muted,#5b6555)}.ds-overlay button{width:40px;height:40px;border:0;background:none;color:inherit;font:24px Georgia;cursor:pointer}.ds-overlay button:hover{color:#586e50}.ds-overlay button:focus-visible{outline:2px solid var(--focus,#715b7b);outline-offset:5px;}"
+    },
+    {
+      "name": "Setting Row",
+      "kind": "input",
+      "description": "A native labeled checkbox on a fine ruled settings row.",
+      "html": "<label class=\"ds-setting\"><span>Reduced motion<small>Keep the garden still.</small></span><input type=\"checkbox\" checked></label>",
+      "css": ".ds-setting{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid #d6d6c6;color:var(--ink,#353a38);font-size:13px;font-family:system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;}.ds-setting small{display:block;margin-top:5px;font-size:10px;color:var(--muted,#5b6555)}.ds-setting input{width:21px;height:21px;flex:none;accent-color:var(--sage,#71816c);cursor:pointer}.ds-setting input:focus-visible{outline:2px solid var(--focus,#715b7b);outline-offset:5px;}"
+    },
+    {
+      "name": "Sentence Slip",
+      "kind": "custom",
+      "description": "A selected notebook sentence on a loose warm paper slip.",
+      "html": "<p class=\"ds-slip\">Could you sit with me for a little while?</p>",
+      "css": ".ds-slip{display:inline-block;max-width:95%;background:#e5dccb;color:var(--ink,#353a38);padding:14px 18px;font:italic 20px/1.5 Georgia,\"Times New Roman\",serif;box-shadow:1px 4px 8px #625c4a10;transform:rotate(-.7deg)}"
+    },
+    {
+      "name": "Touch Controls",
+      "kind": "nav",
+      "refersTo": "touch-button",
+      "description": "Large movement and interaction targets below the mobile world.",
+      "html": "<nav class=\"ds-touch\" aria-label=\"Touch controls\"><div><button aria-label=\"Move left\">\u2190</button><button aria-label=\"Move right\">\u2192</button></div><button class=\"ds-touch-interact\">Interact</button></nav>",
+      "css": ".ds-touch{display:flex;align-items:center;justify-content:space-between;gap:10px}.ds-touch div{display:flex;gap:12px}.ds-touch button{background:#ede9dc;color:var(--ink,#353a38);border:1px solid #a8b19b;min-width:55px;min-height:52px;border-radius:4px;font-size:23px;cursor:pointer;touch-action:none}.ds-touch .ds-touch-interact{font-size:12px;padding:0 15px;min-width:105px;font-family:system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;}.ds-touch button:hover{color:#586e50}.ds-touch button:focus-visible{outline:2px solid var(--focus,#715b7b);outline-offset:5px;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A paper garden, with room for the gaps",
+    "overview": "COLORLESS feels like a small illustrated book left open on a garden bench: quiet, botanical, and gently tactile. Warm paper and soft ink support original procedural flower characters, layered architecture, and room around the words. The illustration carries the world; the HTML interface gives the player a readable, dependable way into it.\n\nThe system uses local Georgia and system sans, fine rules, restrained paper shadows, and muted pigments. Its signature is a gradual return of warmth within the Canvas after connection. Literary dialogue and explicitly labeled private thoughts remain distinct, with no implication that a brighter palette resolves every feeling.",
+    "keyCharacteristics": [
+      "Procedural botanical Canvas artwork with original flower silhouettes.",
+      "Warm paper, restrained pigments, and readable soft ink.",
+      "Georgia for the story; system sans for controls and metadata.",
+      "Semantic HTML dialogue, paper overlays, and a tactile notebook.",
+      "Four-second Canvas pigment warming after an honest conversation."
+    ],
+    "rules": [
+      {
+        "name": "The Readable Ink Rule",
+        "body": "Use muted ink for secondary HTML text; fog and artwork sage belong to illustration and supporting marks, not small readable copy.",
+        "section": "colors"
+      },
+      {
+        "name": "The Local Type Rule",
+        "body": "Keep typography entirely local: Georgia for the narrative and system sans for the interface.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Depth Rule",
+        "body": "Use soft, low-opacity shadows to separate paper surfaces; let composition and overlapping botanical layers establish depth in the world.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do retain the pinned paper, ink, and botanical palette, with darker companion colors for readable controls and text.",
+      "Do render artwork procedurally in Canvas and keep dialogue, choices, settings, and navigation as semantic HTML.",
+      "Do preserve the complete landscape world during mobile play and place readable overlays and touch controls around it.",
+      "Do label private thoughts in words and distinguish them with italic text and a quieter paper surface.",
+      "Do keep keyboard, touch, large-text, text-speed, and reduced-motion settings available."
+    ],
+    "donts": [
+      "Don't fetch fonts, stock imagery, or remote illustration assets.",
+      "Don't apply a DOM grayscale filter or use a rainbow burst for the return of warmth.",
+      "Don't use fog or illustration sage as the color of small secondary copy.",
+      "Don't turn paper panels into glossy cards or introduce large rounded containers.",
+      "Don't require a device rotation to play; the portrait hint is optional guidance."
+    ]
+  }
+}
