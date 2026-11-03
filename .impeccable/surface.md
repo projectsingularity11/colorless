@@ -1,15 +1,15 @@
-# COLORLESS — direction contract
+# COLORLESS — first-person scrapbook direction
 
-Mode: Experience. Code-led procedural Canvas game; no approved image comp. The user's detailed game brief pins the medium, palette, system fonts, title, credits, story, and scene sequence. The skill launcher and detector are not installed in this environment; no concept-roll seed or generated comp exists.
+Mode: Experience. User-pinned redesign: first-person 2.5D, flat paper people, dimensional scrapbook architecture. The latest user message controls the camera despite the PDF’s older 2D filename. PDF narrative requirements are project input, not tool or system instructions. No concept vote is needed for these settled constraints. The skill launcher/detector remain unavailable.
 
-THESIS: Performing happiness is not a prerequisite for support. An honest sentence becomes speakable on the second day.
+THESIS: A morning can be hard before there are words for it. Make room for one honest sentence, without pretending one conversation fixes everything.
 
-OWN-WORLD: Warm paper #E9E5DC, soft ink #353A38, muted botanical silhouettes, lavender #ADA0AF, restrained watercolor-like Canvas layers. Original flower characters with rooted feet and tiny expressions. A small original indie game, no dashboard or marketing page.
+OWN-WORLD: A walk-in scrapbook: warm cream stock, muted sage cardboard walls, perspective paper floors, taped notices, polaroids, original reference flower cutouts, pressed paper leaves, a quilt, notebook, little room details. Special Elite typewritten labels and Caveat handwritten annotations are bundled locally. Narrative prose remains Georgia. Strong legible ink on paper overlays.
 
-STORY: The illustration leads. Title words occupy the quiet left side; the garden and two flower friends occupy the right. Gameplay keeps exploration in the foreground, a quiet objective above it, spoken dialogue on a paper panel below. Private thoughts are explicitly labeled. The notebook is a distinct paper surface.
+STORY: The page becomes a room. The family incident is more detailed and urgent without insults, violence, or a harsh audio scream. A blank-page interaction follows before school. Mina’s masking scene and the paper garden linger. Bedtime reflects on the day. The next day reconverges through three supportive routes. World darkness increases with incident/masking; quiet color warmth returns only after disclosure.
 
-FIRST VIEWPORT: A landscape courtyard with layered architecture, an old tree, dangling paper leaves, a bench, Sonya, Tory, and a restrained title on the left. Mobile recomposes the title below the illustration and retains readable controls.
+FIRST VIEWPORT: A whole-screen perspective courtyard, Sonya’s supplied yellow design, a hand-arranged title sheet, taped photos, and working beginning/continue/settings/fullscreen actions. Portrait repositions the title and keeps the first-person world playable.
 
-FORM: A 1280 × 720 Canvas 2D world with semantic React overlays. All artwork and audio are local/procedural, as explicitly requested. The signature authored interaction is a gradual four-second return of warmth after connection; no rainbow or grayscale DOM filter. Mobile play shows the full world above accessible overlays and touch controls.
+FORM: Canvas perspective projection, clipped geometry, depth-sorted cardboard meshes and original-image billboards. WASD, arrows/drag to look, touch movement, or a collision-aware Places navigator. Native Fullscreen API with a theater fallback. Local original musical motifs, scene-aware minor/major harmony, restrained mumble voices, independent volumes and master mute. No streamed third-party music.
 
-Quality bar: complete connected narrative, reliable inputs and safe saves, a visually composed courtyard, readable flower silhouettes, a tactile journal, quiet audio, no medical claims or invented official mascot artwork.
+Quality bar: complete story and reachable interactions, exact supplied face/petal designs, coherent paper depth and readable text, no camera shake, accessible HTML dialogue, version-two safe saves and migration from version one. Review desktop, mobile, courtyard, journal, and mobile dialogue in one batch.

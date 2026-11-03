@@ -12,7 +12,7 @@ export const sceneInfo: Record<
     time: "MONDAY · BEFORE SCHOOL",
     name: "A quiet beginning",
     description:
-      "Sonya’s bedroom. A quilted bed, a small plant, a photograph, and a desk with a notebook. Her schoolbag waits by the door on the right.",
+      "First-person view from Sonya’s eyes. Explore a dimensional paper bedroom. A quilted bed, a small plant, a photograph, and a desk with a notebook. Her schoolbag waits by the door on the right.",
     spawn: 480,
   },
   hallway: {
@@ -47,7 +47,11 @@ export const sceneInfo: Record<
 export function objective(s: Story): string {
   switch (s.scene) {
     case "morning":
-      return s.bag ? "Head to the door." : "Find your schoolbag.";
+      return s.incident && !s.blankPage
+        ? "Find a quiet moment with the blank notebook."
+        : s.bag
+          ? "Head to the door."
+          : "Find your schoolbag.";
     case "hallway":
       return s.mina ? "Find a quiet moment outside." : "Say hello to Mina.";
     case "garden":
@@ -62,7 +66,7 @@ export function objective(s: Story): string {
       return !s.approach
         ? "Try a sentence in your notebook."
         : s.journalPacked
-          ? "Make room for tomorrow."
+          ? "Lie down. Make a little room for tomorrow."
           : "Put the notebook in your schoolbag.";
     case "tomorrow":
       return s.connected
@@ -75,7 +79,14 @@ export function interactables(s: Story): Interactable[] {
     case "morning":
       return [
         { id: "plant", x: 270, label: "Check the plant" },
-        { id: "notebook", x: 620, label: "Read the notebook" },
+        {
+          id: "notebook",
+          x: 620,
+          label:
+            s.incident && !s.blankPage
+              ? "Sit with the empty page"
+              : "Read the notebook",
+        },
         { id: "photo", x: 800, label: "Look at the photograph" },
         ...(!s.bag
           ? [{ id: "bag", x: 960, label: "Pick up your schoolbag" }]
@@ -115,10 +126,13 @@ export function interactables(s: Story): Interactable[] {
           id: "pack",
           x: 960,
           label: s.journalPacked
-            ? "Rest until morning"
+            ? "Your notebook is packed"
             : "Put your notebook in the bag",
         },
         { id: "window", x: 250, label: "Look outside" },
+        ...(s.journalPacked
+          ? [{ id: "bed", x: 400, label: "Rest until morning" }]
+          : []),
       ];
     case "tomorrow":
       return s.connected

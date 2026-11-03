@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Line } from "../game/dialogue";
+import { audio } from "../game/audio";
+import Portrait from "./Portrait";
+import type { CharacterName } from "../game/art";
 import type { Settings } from "../game/state";
 export default function Dialogue({
   line,
@@ -17,6 +20,10 @@ export default function Dialogue({
   const [count, setCount] = useState(0);
   const [selected, setSelected] = useState(0);
   const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (settings.audio) audio.speak(line);
+    return () => audio.stopVoice();
+  }, [line, settings.audio]);
   const full = settings.textSpeed === "instant" || count >= line.text.length;
   useEffect(() => {
     setCount(0);
@@ -33,6 +40,7 @@ export default function Dialogue({
   }, [line, full, settings.textSpeed]);
   const confirm = () => {
     if (!full) {
+      audio.stopVoice();
       setCount(line.text.length);
       return;
     }
@@ -44,7 +52,7 @@ export default function Dialogue({
     <section
       ref={root}
       tabIndex={-1}
-      className={`dialogue ${line.thought ? "thought" : ""}`}
+      className={`dialogue ${line.thought ? "thought" : ""} ${line.tone === "urgent" ? "urgent-line" : ""}`}
       aria-label={
         line.thought ? "Sonya’s private thought" : `${line.speaker} is speaking`
       }
@@ -62,6 +70,16 @@ export default function Dialogue({
         }
       }}
     >
+      <div className="speaker-portrait">
+        {line.speaker === "Parent" ? (
+          <span className="offscreen-voice">from the doorway</span>
+        ) : (
+          <Portrait
+            quiet={line.speaker === "Sonya" || line.speaker === "Tory"}
+            name={(line.speaker || "Sonya") as CharacterName}
+          />
+        )}
+      </div>
       <div className="dialogue-speaker">
         {line.thought ? "A thought, kept to yourself" : line.speaker}
         <span className="speaker-rule" />

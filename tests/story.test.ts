@@ -8,17 +8,33 @@ import {
   type Approach,
   type Route,
 } from "../src/game/state";
-import { finalConversation, mina } from "../src/game/dialogue";
-import { interactables, nearest } from "../src/game/scenes";
-test("the entire story advances through gated, safe checkpoints", () => {
+import {
+  finalConversation,
+  mina,
+  parent,
+  blankReflection,
+  bedtime,
+} from "../src/game/dialogue";
+import { interactables } from "../src/game/scenes";
+import {
+  places,
+  spawnCamera,
+  pathTo,
+  approachPoint,
+  canWalk,
+  nearestPlace,
+} from "../src/game/camera";
+test("the complete story gates the morning reflection and bedtime without softlocks", () => {
   let s = { ...initialStory };
-  const checkpoint = () =>
-    assert.deepEqual(validateSave({ version: 1, story: s }), s);
-  assert.equal(progress(s, { type: "scene", scene: "hallway" }), s);
+  const valid = () =>
+    assert.deepEqual(validateSave({ version: 2, story: s }), s);
   s = progress(s, { type: "bag" });
+  assert.equal(progress(s, { type: "scene", scene: "hallway" }), s);
+  s = progress(s, { type: "incident" });
+  assert.equal(progress(s, { type: "scene", scene: "hallway" }), s);
+  s = progress(s, { type: "blankPage" });
   s = progress(s, { type: "scene", scene: "hallway" });
-  checkpoint();
-  assert.equal(progress(s, { type: "scene", scene: "garden" }), s);
+  valid();
   s = progress(s, { type: "mina" });
   s = progress(s, { type: "scene", scene: "garden" });
   s = progress(s, { type: "tory" });
@@ -31,31 +47,36 @@ test("the entire story advances through gated, safe checkpoints", () => {
   }
   s = progress(s, { type: "gardenDone" });
   s = progress(s, { type: "scene", scene: "evening" });
-  checkpoint();
   s = progress(s, { type: "write", approach: "written" });
   s = progress(s, { type: "pack" });
+  assert.equal(progress(s, { type: "scene", scene: "tomorrow" }), s);
+  s = progress(s, { type: "rested" });
   s = progress(s, { type: "scene", scene: "tomorrow" });
-  checkpoint();
+  valid();
   s = progress(s, { type: "connect", route: "Tory" });
   s = progress(s, { type: "end" });
-  checkpoint();
+  valid();
   assert.equal(s.ended, true);
 });
-test("invalid saves cannot strand a player", () => {
+test("malformed and impossible version-two saves are rejected, old saves migrate", () => {
   for (const raw of [
     null,
     {},
     [],
-    { version: 2, story: initialStory },
-    { version: 1, story: { ...initialStory, scene: "tomorrow" } },
-    { version: 1, story: { ...initialStory, pieces: 99 } },
-    { version: 1, story: { ...initialStory, approach: "constructor" } },
-    { version: 1, story: { ...initialStory, ended: true } },
-    { version: 1, story: { ...initialStory, bag: "yes" } },
+    { version: 3, story: initialStory },
+    { version: 2, story: { ...initialStory, scene: "tomorrow" } },
+    { version: 2, story: { ...initialStory, pieces: 99 } },
+    { version: 2, story: { ...initialStory, approach: "constructor" } },
+    { version: 2, story: { ...initialStory, ended: true } },
+    { version: 2, story: { ...initialStory, bag: "yes" } },
   ])
     assert.equal(validateSave(raw), null);
+  const old = { ...initialStory, scene: "hallway", bag: true };
+  const migrated = validateSave({ version: 1, story: old });
+  assert.ok(migrated?.incident && migrated.blankPage);
+  assert.ok(!migrated?.rested);
 });
-test("all twelve final route/communication combinations reach the shared supportive close", () => {
+test("all final routes and notebook approaches reach the supportive shared close", () => {
   for (const route of ["Mina", "Tory", "Ms. Iris"] as Route[])
     for (const approach of Object.keys(sentences) as Approach[]) {
       const c = finalConversation(route, approach);
@@ -63,30 +84,51 @@ test("all twelve final route/communication combinations reach the shared support
         Object.values(c.lines).some((l) => l.text === sentences[approach]),
       );
       const visit = (id: string, path: string[]) => {
-        assert.ok(!path.includes(id), "no narrative cycle");
+        assert.ok(!path.includes(id));
         const l = c.lines[id];
-        assert.ok(l, "all referenced lines exist");
-        if (l.choices) {
-          for (const choice of l.choices) visit(choice.next, [...path, id]);
-        } else if (l.next) visit(l.next, [...path, id]);
+        assert.ok(l);
+        if (l.choices) for (const v of l.choices) visit(v.next, [...path, id]);
+        else if (l.next) visit(l.next, [...path, id]);
         else assert.equal(l.text, "Okay. I’m here.");
       };
       visit(c.start, []);
     }
 });
-test("the first-day honest sentence is a private thought, never a broken option", () => {
-  assert.equal(mina.lines.hello.privateText, "This morning was hard.");
+test("PDF story beats have complete data and all first-day choices stay valid", () => {
+  assert.ok(Object.keys(parent.lines).length >= 12);
+  assert.equal(parent.lines["3"].tone, "urgent");
+  assert.ok(Object.keys(blankReflection.lines).length >= 6);
+  assert.ok(Object.keys(bedtime.lines).length >= 7);
   assert.equal(mina.lines.hello.choices?.length, 3);
+  assert.equal(mina.lines.hello.privateText, "This morning was hard.");
 });
-test("nearest interaction is in range and deterministic; items disappear after collection", () => {
-  assert.equal(nearest(initialStory, 70), null);
-  assert.equal(nearest(initialStory, 960)?.id, "bag");
-  assert.equal(
-    interactables({ ...initialStory, bag: true }).some((i) => i.id === "bag"),
-    false,
-  );
+test("every place in every progression state has a collision-free reachable approach", () => {
+  const variants = [
+    { ...initialStory },
+    { ...initialStory, scene: "hallway" as const },
+    { ...initialStory, scene: "garden" as const },
+    { ...initialStory, scene: "garden" as const, tory: true },
+    { ...initialStory, scene: "garden" as const, tory: true, carrying: true },
+    { ...initialStory, scene: "evening" as const, journalPacked: true },
+    { ...initialStory, scene: "tomorrow" as const },
+    { ...initialStory, scene: "tomorrow" as const, connected: "Tory" as const },
+  ];
+  for (const s of variants)
+    for (const p of places(s)) {
+      const target = approachPoint(p, s.scene);
+      assert.ok(canWalk(target, s.scene), p.id);
+      const path = pathTo(s.scene, spawnCamera(s.scene), target);
+      assert.ok(path.length > 0, p.id);
+      for (const step of path) assert.ok(canWalk(step, s.scene));
+      const end = path.at(-1)!;
+      const yaw = Math.atan2(p.worldX - end.x, -(p.z - end.z));
+      assert.ok(
+        nearestPlace(s, { ...end, yaw }),
+        `${p.id} within interaction range`,
+      );
+    }
 });
-test("reloading after the third paper piece retains a way to finish the conversation", () => {
+test("a reload after the third paper piece retains its final conversation", () => {
   const s = {
     ...initialStory,
     scene: "garden" as const,
@@ -94,7 +136,9 @@ test("reloading after the third paper piece retains a way to finish the conversa
     mina: true,
     tory: true,
     pieces: 3,
+    incident: true,
+    blankPage: true,
   };
-  assert.ok(validateSave({ version: 1, story: s }));
+  assert.ok(validateSave({ version: 2, story: s }));
   assert.ok(interactables(s).some((i) => i.id === "display"));
 });

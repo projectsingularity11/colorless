@@ -1,240 +1,233 @@
 ---
 name: COLORLESS
-description: A quiet paper garden narrative about finding one honest sentence.
+description: A walk-in scrapbook about emotional masking and finding one honest sentence.
 colors:
-  paper: "#e9e5dc"
-  ink: "#353a38"
-  muted: "#5b6555"
-  fog: "#b8beba"
-  sage: "#8d9c8b"
-  lavender: "#ada0af"
-  butter: "#e8c86b"
-  marigold: "#d99054"
-  coral: "#d88479"
-  green: "#7f9c78"
-  control-sage: "#71816c"
-  button-leaf: "#55634f"
-  button-hover: "#424f3d"
-  button-paper: "#faf5e8"
-  focus-plum: "#715b7b"
-  dialogue-paper: "#f1ede1"
-  overlay-paper: "#f0ebdf"
-  journal-paper: "#f0eadc"
-  night-ink: "#303831"
+  primary: "#5b6a4f"
+  primary-hover: "#44543a"
+  button-text: "#fff6e3"
+  paper: "#eee4cf"
+  ink: "#3d3b32"
+  muted: "#58604e"
+  sage: "#738166"
+  focus: "#6d4f72"
+  dialogue-paper: "#efe5d0"
+  thought-paper: "#e1d9cf"
+  journal-paper: "#eee6d2"
+  slip-paper: "#dcd0b7"
+  choice-paper: "#e2d7bd"
+  choice-selected: "#ccd2b7"
+  field-paper: "#f3ebdc"
+  hint-ink: "#48533f"
+  hud-paper: "#eee4cfe8"
+  ending-ground: "#252e26"
 typography:
   display:
-    fontFamily: "Georgia, \"Times New Roman\", serif"
-    fontSize: "clamp(42px, 6.4vw, 104px)"
+    fontFamily: '"Special Elite", Georgia, serif'
+    fontSize: "clamp(35px, 4.9vw, 78px)"
     fontWeight: 400
-    lineHeight: 1
-    letterSpacing: "0.025em"
+    lineHeight: 1.3
+    letterSpacing: "-0.03em"
   headline:
-    fontFamily: "Georgia, \"Times New Roman\", serif"
-    fontSize: "26px"
+    fontFamily: '"Special Elite", Georgia, serif'
+    fontSize: "29px"
     fontWeight: 400
-    lineHeight: 1.25
+    lineHeight: 1.2
   dialogue:
-    fontFamily: "Georgia, \"Times New Roman\", serif"
+    fontFamily: "Georgia, serif"
     fontSize: "21px"
-    lineHeight: 1.5
+    lineHeight: 1.55
   body:
-    fontFamily: "Georgia, \"Times New Roman\", serif"
-    lineHeight: 1.7
-  label:
-    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
-    fontSize: "11px"
-    letterSpacing: "0.06em"
+    fontFamily: 'Georgia, "Times New Roman", serif'
+    lineHeight: 1.6
+  handwriting:
+    fontFamily: '"Caveat", cursive'
+    fontSize: "25px"
+    lineHeight: 1.45
   control:
-    fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
-    fontSize: "13px"
-    letterSpacing: "0.035em"
+    fontFamily: '"Special Elite", Georgia, serif'
+    fontSize: "14px"
+  label:
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: "11px"
 rounded:
-  paper-control: "2px"
-  keycap: "3px"
-  touch: "4px"
-  circle: "50%"
+  paper: "0px"
+  utility: "2px"
+  touch: "3px"
 spacing:
   compact: "8px"
   small: "12px"
   inset: "20px"
-  panel: "24px"
-  spacious: "32px"
+  panel: "30px"
 components:
   button-primary:
-    backgroundColor: "{colors.button-leaf}"
-    textColor: "{colors.button-paper}"
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.button-text}"
     typography: "{typography.control}"
-    rounded: "{rounded.paper-control}"
-    padding: "14px 25px"
-    height: "49px"
+    rounded: "{rounded.paper}"
+    padding: "14px 22px"
   button-primary-hover:
-    backgroundColor: "{colors.button-hover}"
-    textColor: "#fffaf0"
+    backgroundColor: "{colors.primary-hover}"
+    textColor: "{colors.button-text}"
   icon-button:
-    backgroundColor: "#e9e5dc99"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.circle}"
-    size: "38px"
+    backgroundColor: "{colors.hud-paper}"
+    rounded: "{rounded.utility}"
+    size: "39px"
   dialogue:
     backgroundColor: "{colors.dialogue-paper}"
     textColor: "{colors.ink}"
     typography: "{typography.dialogue}"
-    rounded: "{rounded.paper-control}"
-    padding: "22px 29px 16px"
-    width: "min(760px, 88%)"
+    padding: "25px 30px 18px 91px"
+    width: "min(825px, 86%)"
+  thought:
+    backgroundColor: "{colors.thought-paper}"
+    width: "min(760px, 86%)"
   paper-overlay:
-    backgroundColor: "{colors.overlay-paper}"
+    backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
-    padding: "30px 34px 32px"
-    width: "min(540px, 100%)"
+    padding: "36px 42px"
+    width: "min(590px, 100%)"
   journal:
     backgroundColor: "{colors.journal-paper}"
+    padding: "40px 48px"
+    width: "min(730px, 100%)"
+  sentence-slip:
+    backgroundColor: "{colors.slip-paper}"
+    padding: "18px 22px"
+  choice:
+    backgroundColor: "{colors.choice-paper}"
+    padding: "9px 12px"
+  choice-selected:
+    backgroundColor: "{colors.choice-selected}"
+  select:
+    backgroundColor: "{colors.field-paper}"
     textColor: "{colors.ink}"
-    padding: "35px 42px"
-    width: "min(640px, 100%)"
-  touch-button:
-    backgroundColor: "#ede9dc"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.touch}"
-    height: "52px"
-    width: "55px"
+    typography: "{typography.control}"
+    padding: "9px"
 ---
 # Design System: COLORLESS
 
 ## Overview
 
-**Creative North Star: "A paper garden, with room for the gaps"**
+**Creative North Star: "A walk-in scrapbook"**
 
-COLORLESS feels like a small illustrated book left open on a garden bench: quiet, botanical, and gently tactile. Warm paper and soft ink support original procedural flower characters, layered architecture, and room around the words. The illustration carries the world; the HTML interface gives the player a readable, dependable way into it.
+COLORLESS turns a handmade scrapbook into an explorable first-person world. Perspective cardboard walls, floors, furniture, taped notices, polaroids, and small domestic objects surround flat flower people. Cream stock, muted botanical pigment, typewritten labels, and handwritten annotations make the environment feel assembled by hand.
 
-The system uses local Georgia and system sans, fine rules, restrained paper shadows, and muted pigments. Its signature is a gradual return of warmth within the Canvas after connection. Literary dialogue and explicitly labeled private thoughts remain distinct, with no implication that a brighter palette resolves every feeling.
+The supplied character sheet is the visual authority: use its original petals, faces, eyes, and base colors, with Sonya assigned to the bottom-left yellow flower. Paper stems, backing, and satchels extend the head-only art; small mouth overlays create quieter expressions. Readable HTML paper surfaces hold the story while the Canvas scenery grows darker through masking and gradually recovers restrained warmth after connection.
 
 **Key Characteristics:**
 
-- Procedural botanical Canvas artwork with original flower silhouettes.
-- Warm paper, restrained pigments, and readable soft ink.
-- Georgia for the story; system sans for controls and metadata.
-- Semantic HTML dialogue, paper overlays, and a tactile notebook.
-- Four-second Canvas pigment warming after an honest conversation.
+- First-person perspective rooms with flat reference-art flower cutouts.
+- Textured cream paper, sage cardboard, tape, and slight paper rotations.
+- Special Elite labels, Caveat annotations, and Georgia narrative prose.
+- Whole-viewport play with keyboard, pointer, touch, and assisted walking.
+- Scene-only emotional color progression; steady camera and readable overlays.
 
 ## Colors
 
-The palette is dusty botanical pigment on warm paper, with darker leaf companions reserved for interface contrast. Frontmatter values are normative; Canvas scenery adds local blended shades rather than new interface accents.
+The palette is cream stock and dusty garden pigment, supported by dark botanical ink. Frontmatter is the normative token source; scenery has additional authored cardboard, fabric, and flower shades.
 
 ### Primary
 
-- **Button Leaf:** the filled start/resume action; its deeper hover companion gives a small, deliberate response.
-- **Control Sage:** form accents and small botanical interface marks.
+- **Leaf:** filled actions use Primary, with its deeper hover companion and pale Button Text.
+- **Sage:** the quiet botanical companion for the world and supporting visual marks.
 
-### Secondary
+### Tertiary
 
-- **Lavender:** Sonya’s quiet visual identity and selected botanical details.
-- **Butter and Marigold:** flower warmth, particularly Mina and Tory, revealed through Canvas pigment interpolation.
-- **Sage, Coral, and Green:** the brief’s botanical pigment vocabulary. Sage also appears in faint journal ruling. Coral and Green remain reserved art direction colors; the current Canvas uses authored neighboring blends rather than exposing either as a general UI accent.
+- **Focus Plum:** keyboard focus only; it remains distinguishable from hover and selected leaf tones.
 
 ### Neutral
 
-- **Paper:** page ground and scene transitions.
-- **Ink:** primary readable text and fine illustration outlines.
-- **Muted:** shared secondary text, hints, small labels, and fine print. This is the deliberately darkened secondary text token.
-- **Fog:** the brief’s reserved desaturated artwork neutral, not a text token.
-- **Dialogue Paper, Overlay Paper, and Journal Paper:** related, distinct surfaces that make speech, utilities, and reflection legible.
-- **Night Ink:** the ending’s dark reflective ground.
-- **Focus Plum:** visible keyboard focus, independent of hover.
+- **Cream Paper:** the common readable surface; HUD Paper adds slight transparency to compact world overlays.
+- **Ink and Muted:** narrative text and secondary labels. Hint Ink gives movement guidance dependable contrast.
+- **Dialogue Paper and Thought Paper:** spoken words and explicitly labeled private thoughts occupy distinct stock.
+- **Journal Paper and Slip Paper:** ruled reflection pages and loose written sentences.
+- **Choice Paper and Choice Selected:** warm response scraps become pale sage when selected or hovered.
+- **Field Paper:** native selects remain visually integrated with the notebook.
+- **Ending Ground:** a dark reflective sheet behind pale concluding words.
 
-**The Readable Ink Rule.** Use muted ink for secondary HTML text; fog and artwork sage belong to illustration and supporting marks, not small readable copy.
+**The Readable Paper Rule.** Emotional darkness belongs to the Canvas world. Keep HTML dialogue, controls, and hints in dark ink on readable paper.
 
 ## Typography
 
-**Display Font:** Georgia, with Times New Roman and serif fallbacks.
-**Body Font:** the same local serif stack for dialogue and prose.
-**Control Font:** system-ui, with local platform sans fallbacks.
+**Display and control font:** Special Elite, with Georgia and serif fallbacks. Bundled regular weight; Apache 2.0 license in `public/licenses/Special-Elite-Apache2.txt`.
+**Handwriting font:** Caveat, with cursive fallback. Bundled regular and semibold; SIL Open Font License in `public/licenses/Caveat-OFL.txt`.
+**Narrative font:** Georgia, with Times New Roman and serif fallbacks. Small utility labels use the local system sans stack.
 
-Georgia brings the scale and pace of a storybook; the sans labels make actions and state easy to identify. Weight is generally normal rather than bold. Italic serif text marks the tagline, objectives, notebook reflection, and private thoughts.
-
-- **Display:** the responsive title, regular weight and tight leading. On mobile it uses a smaller viewport clamp and slightly wider tracking.
-- **Headline:** regular overlay headings; notebook subheadings step down to a modest serif title.
-- **Dialogue:** comfortable serif speech, with larger-text mode increasing it on both desktop and mobile. Mobile uses slightly tighter size and more line spacing.
-- **Body:** prose keeps generous leading within the bounded paper overlay rather than running across the stage.
-- **Label:** compact sans speaker names and metadata, with restrained letter spacing.
-- **Control:** sans start buttons and compact utility actions; narrative response choices remain serif.
-
-**The Local Type Rule.** Keep typography entirely local: Georgia for the narrative and system sans for the interface.
+- **Display:** individually arranged title letters, with occasional paper-backed letters and tight tracking.
+- **Headline:** typewritten modal titles; notebook subheadings use a smaller typewritten role.
+- **Dialogue:** Georgia speech; italic Georgia for private thoughts. Desktop larger-text mode raises speech to 25px; mobile uses 18px normally and 22px in larger-text mode.
+- **Handwriting:** taglines, objectives, memories, quotations, and sentence slips. Preserve comfortable line spacing and short passages.
+- **Control:** typewritten actions and speaker names. System sans is reserved for fine print, helper copy, and keycaps.
 
 ## Layout
 
-The world uses fixed landscape coordinates (1280 × 720) and a Canvas backing resolution capped at twice device pixel ratio. Desktop places the landscape stage within an editorial frame, with a maximum page width (1920px), side padding (38px), narrow header (70px), and small footer. The stage preserves a 16:9 aspect ratio, with a viewport-height cap. The title occupies the quiet left portion; the illustrated courtyard remains visible on the right.
+The stage fills the viewport (`100svh`); the outer header and footer are hidden. Canvas resolution follows the actual viewport with device pixel ratio capped at two. There is no fixed side-view aspect ratio. Native fullscreen expands the stage; a fixed theater mode provides the fallback.
 
-Gameplay puts scene metadata and the objective above the world, utility actions at the upper right, interaction prompts near the lower center, and dialogue on centered paper near the stage bottom. The five scenes share this grammar: morning bedroom, school hallway, courtyard, evening bedroom, and the next-day courtyard. The notebook is a separate paper surface rather than a rearranged world scene.
+The title sheet sits over the courtyard at the left, with keepsake polaroids to the right. Gameplay places a paper objective at the upper left, utility actions and Places at the upper right, an interaction prompt near the lower center, and dialogue at the bottom. Modal sheets center within a scrim and scroll internally. The five checkpoints share this spatial grammar across bedroom, hallway, garden, evening bedroom, and next-day garden.
 
-Responsive behavior follows the implemented breakpoints:
-
-- At wide desktop (1600px and above), side padding grows and title spacing breathes.
-- At 1050px and below, the frame, controls, dialogue, and overlays compact; the stage loses its height cap.
-- At 700px and below, the stage becomes a tall paper region with a minimum height (650px; title 710px). Gameplay retains the entire 16:9 world above the readable overlays; the title artwork uses a closer crop while title copy sits below. Header metadata compacts, secondary footer details hide, and response choices stack.
-- Mobile touch movement and interaction stay at the bottom, with dialogue above them and bounded scrolling for long content. Modal paper surfaces also scroll internally.
-- Portrait phones show a quiet optional suggestion to rotate for a closer view. Play remains available in portrait.
-- On short landscape viewports (height at most 620px, width at least 701px), header and title spacing compact and the stage can extend vertically.
+- At 1050px and below, the title and HUD compact.
+- At 700px and below, the title sheet moves toward the bottom and spans 88% of the width. The world continues to fill the screen. HUD actions form a small two-column group; a touch directional pad and interaction button occupy the lower edge.
+- Mobile dialogue sits above touch controls, spans the viewport minus 34px, and scrolls within its available height. Portrait guidance uses opaque Cream Paper and Hint Ink and is hidden during dialogue and modals.
+- Short desktop viewports (height at most 600px and width at least 701px) compact title spacing and allow bounded dialogue scrolling.
 
 ## Elevation & Depth
 
-Depth combines layered procedural illustration with faint paper shadows. Scenery uses offset ground shadows, translucent washes, texture, foreground leaves, and overlapping botanical silhouettes. The UI remains flat until a prompt, dialogue sheet, notebook slip, or modal needs separation. A translucent muted scrim quiets the world behind a modal.
+Canvas 2D perspective projection, clipped meshes, depth sorting, shadows, and image billboards create the dimensional world; this is not a WebGL scene. The people stay visibly flat while cardboard architecture provides spatial depth. Paper grain is generated locally and reused on HTML sheets. Tape, thin rules, offset shadows, and small rotations give overlays the same material language.
 
-- **Interaction prompt:** compact ambient separation beneath an actionable label.
-- **Dialogue:** a wider, low-opacity paper shadow that preserves the illustrated setting.
-- **Overlay:** the deepest shadow, paired with a scrim and focused interaction.
-- **Journal slip:** a slight rotation and soft offset shadow suggest a loose piece of paper.
+The shadow vocabulary is structural: the title sheet uses `6px 14px 36px #29271d35`, dialogue `4px 14px 35px #24271e40`, modal sheets `5px 20px 55px #1e231b50`, and sentence slips `2px 5px 10px #4c442c1c`. Entrances fade and travel 5px over 0.3 seconds; scene transitions use a 0.7-second paper fade. Connection gradually warms scenery over roughly four seconds, while incident and masking states deepen its cool shadow. The small warmth after the garden remains restrained.
 
-Exact shadow values live in the sidecar alongside motion and breakpoints.
+**The Original Cutout Rule.** Preserve the supplied flower identities and source pixels; extend their paper bodies without replacing their heads with procedural or generated substitutes.
 
-**The Paper Depth Rule.** Use soft, low-opacity shadows to separate paper surfaces; let composition and overlapping botanical layers establish depth in the world.
+**The Quiet Camera Rule.** Keep the first-person camera free of head bob and shake. Reduced motion removes paper entrances and ambient character movement without removing exploration or story progression.
 
 ## Shapes
 
-Paper panels are square or almost square. Small buttons and dialogue use barely softened corners; keycaps and touch controls use modest rounding. Circular utility controls are the deliberate exception. Fine one-pixel rules separate labels, settings, and thought annotations. Flower petals, leaf arms, rooted feet, soft architecture, and uneven botanical silhouettes supply organic form within the Canvas.
+Paper sheets and primary actions have square corners. Utility buttons and keycaps have barely softened corners; touch controls are modestly rounded. Tape strips, folded corners, ruled pages, and slightly rotated rectangular scraps recur. Organic petals and leaves belong to the artwork, rather than becoming a rounded-card UI motif.
 
 ## Components
 
-### Buttons and navigation
+### Buttons and utility actions
 
-The primary action is a compact leaf-colored rectangle with pale paper text and a fine arrow. Hover deepens the fill and lifts it a single pixel over a brief transition. Secondary actions use quiet text, occasional underlines, and generous enough vertical spacing to distinguish each action. The title navigation stays small and editorial. Disabled actions fade and lose the pointer cursor.
+Leaf-colored primary actions are typewritten paper strips with a small arrow, light shadow, and slight rotation. Hover deepens their fill and raises them one pixel over 0.2 seconds. Secondary text actions use an underline or a quiet label. Utility controls are small bordered squares, not circles. Disabled controls fade to 42% opacity. Interactive HTML uses a shared plum focus outline (2px, offset 4px).
 
-All interactive HTML elements keep the shared visible focus outline (2px, offset 5px) in Focus Plum. Do not substitute a hover change for keyboard focus. HUD icon buttons are circular, lightly bordered paper controls with accessible names. Mobile touch controls use larger bordered paper buttons with press-and-hold movement.
+### Places navigation
+
+A taped paper menu lists currently available destinations as typewritten rows with dashed separators and arrows. Choosing a place starts collision-aware A* assisted walking; a visible Stop action can cancel it. Direct movement interrupts assisted walking. Keep this alternative available alongside manual exploration.
 
 ### Dialogue and choices
 
-Spoken dialogue appears on a pale paper panel with a named speaker, fine rule, serif copy, and an explicit continuation button. Private thoughts use a cooler paper, italic serif copy, and the label “A thought, kept to yourself.” A separate unsaid annotation identifies words the character is not ready to speak. Choices use real buttons, an understated selection mark, and an underline for the selected or hovered option.
+A taped paper sheet pairs Georgia speech with a typewritten speaker label and a small portrait made from the original character art. The offscreen parent uses a text portrait. Thoughts use cooler paper, italic speech, and the explicit label “A thought, kept to yourself.” Response choices are stacked rectangular scraps; pale sage, a selection mark, and an outline distinguish selection. Unsaid words appear separately with a handwritten strike-through and an explanatory label.
 
-The visually typed text is hidden from assistive technology; a polite live region contains the whole sentence. Text speed is adjustable, including instant text; confirming during typing reveals the whole line. The panel receives focus when a new line appears.
+The full sentence is available to assistive technology while visual typing remains hidden from it. Dialogue receives focus on each new line. Continuing during typing reveals the full sentence; text pace supports gentle, quick, and instant settings.
 
-### Paper overlays and settings
+### Paper overlays and native settings
 
-Pause, settings, credits, restart confirmation, and the notebook use semantic modal dialogs. Focus moves inside, Tab stays within their interactive controls, and closing restores the previous focus. A visible close button and Escape support dismissal. Settings use native labeled checkboxes and a select with local colors, rather than custom imitation form widgets.
+Settings, pause, credits, restart, and notebooks are semantic modal dialogs with trapped focus, restored focus on close, Escape dismissal, and a visible close action. Native labeled checkboxes, range sliders, and a select retain familiar behavior. Sound has a master switch plus independent music and voice volumes; reduced motion and larger dialogue text are separate preferences.
 
 ### Notebook and sentence slips
 
-The journal is wider paper with faint horizontal ruling, an ornamental botanical mark, dated metadata, serif reflection, and compact paper response buttons. A selected sentence becomes a slightly rotated warm slip. Preserve its tactile difference from ordinary dialogue.
+Ruled journal stock, a fine margin line, handwriting, and a loose rotated sentence scrap distinguish reflection from speech. The immediate blank-page sequence follows the family incident with a pencil dot, folded corner, and unfinished crossed-out words. Later reflection can preserve a selected opening sentence. Keep empty space meaningful and the text readable.
 
-### World, warming, and motion
+### World and sound
 
-The Canvas is labeled as an image with a scene-specific description. Interaction labels, objectives, dialogue, and controls remain HTML. Keyboard movement uses Left/Right or A/D; E interacts; Enter or Space advances; Up/Down or W/S chooses; J opens the notebook; Escape pauses/closes; M toggles sound. Mobile exposes movement and interaction buttons.
+W/A/S/D moves forward, strafes, and steps back; left/right arrows or dragging turns the view, and up/down arrows walk. E interacts, Enter/Space continues, J opens the notebook, Escape pauses or closes, M toggles sound, and F toggles fullscreen. Touch exposes directional movement, dragging, and interaction. Canvas has a scene-specific accessible description; story actions remain HTML.
 
-Connection gradually interpolates authored Canvas pigments over approximately four seconds. It does not filter the DOM. Ambient motion is small: breathing, blinking, walking bob, hanging leaves, and drifting seeds. Paper entrances use a short fade/translation; scene changes use a paper-colored fade. The reduced-motion preference/settings remove CSS animation and transitions and freeze ambient Canvas animation while preserving the gradual color change and all controls. Audio remains a quiet, local procedural accompaniment with a mute control.
+The original local score changes by scene and shifts from minor toward major after connection. Distinct speaker mumbles support dialogue without replacing its text. Progress uses version-two local checkpoints, migrating version-one saves; unfinished conversations restart at their checkpoint.
 
 ## Do's and Don'ts
 
 ### Do:
 
-- Do retain the pinned paper, ink, and botanical palette, with darker companion colors for readable controls and text.
-- Do render artwork procedurally in Canvas and keep dialogue, choices, settings, and navigation as semantic HTML.
-- Do preserve the complete landscape world during mobile play and place readable overlays and touch controls around it.
-- Do label private thoughts in words and distinguish them with italic text and a quieter paper surface.
-- Do keep keyboard, touch, large-text, text-speed, and reduced-motion settings available.
+- Do build perspective scrapbook architecture around the supplied flat flower designs.
+- Do use typewritten controls, handwritten annotations, and Georgia prose in their established roles.
+- Do keep dialogue, choices, navigation, and settings as semantic HTML over the Canvas.
+- Do preserve portrait play, assisted Places walking, visible focus, and internally scrolling paper overlays.
+- Do keep world art, typefaces, music, and speaker mumbles local, with truthful credits and independent audio controls.
 
 ### Don't:
 
-- Don't fetch fonts, stock imagery, or remote illustration assets.
-- Don't apply a DOM grayscale filter or use a rainbow burst for the return of warmth.
-- Don't use fog or illustration sage as the color of small secondary copy.
-- Don't turn paper panels into glossy cards or introduce large rounded containers.
-- Don't require a device rotation to play; the portrait hint is optional guidance.
+- Don't return to a side-view landscape stage or replace the original character sheet.
+- Don't apply emotional darkening to HTML text or use a rainbow burst to represent support.
+- Don't add camera shake, head bob, glossy panels, or large rounded cards.
+- Don't place the mobile movement hint over dialogue or modal content, or make rotation mandatory.
+- Don't fetch remote fonts or stream third-party music.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import GameCanvas from "./components/GameCanvas";
 import Overlay from "./components/Overlay";
+import Portrait from "./components/Portrait";
 import Dialogue from "./components/Dialogue";
 import {
   initialStory,
@@ -15,10 +16,17 @@ import {
   type Approach,
   type Route,
 } from "./game/state";
-import { sceneInfo, objective, type Interactable } from "./game/scenes";
+import {
+  sceneInfo,
+  objective,
+  interactables,
+  type Interactable,
+} from "./game/scenes";
 import {
   inspect,
   parent,
+  blankReflection,
+  bedtime,
   mina,
   tory,
   gardenComplete,
@@ -29,7 +37,8 @@ import {
   type Conversation,
 } from "./game/dialogue";
 import { audio } from "./game/audio";
-type Modal = "settings" | "credits" | "pause" | "journal" | "restart" | null;
+type Modal =
+  "blank" | "settings" | "credits" | "pause" | "journal" | "restart" | null;
 interface ActiveDialogue {
   conversation: Conversation;
   node: string;
@@ -108,6 +117,27 @@ function JournalIcon() {
   );
 }
 export default function App() {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [theater, setTheater] = useState(false);
+  const [exploring, setExploring] = useState(false);
+  const [destination, setDestination] = useState<string | null>(null);
+  const [resetKey, setResetKey] = useState(0);
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (stageRef.current?.requestFullscreen)
+        await stageRef.current.requestFullscreen();
+      else setTheater((t) => !t);
+    } catch {
+      setTheater((t) => !t);
+    }
+  };
+  useEffect(() => {
+    const change = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", change);
+    return () => document.removeEventListener("fullscreenchange", change);
+  }, []);
   const [saved, setSaved] = useState(loadStory);
   const [story, setStory] = useState<Story>(
     () => loadStory() || { ...initialStory },
@@ -147,6 +177,8 @@ export default function App() {
     setSceneFade(true);
     act({ type: "scene", scene });
     setNear(null);
+    setDestination(null);
+    setExploring(false);
   };
   useEffect(() => {
     if (!sceneFade) return;
@@ -155,16 +187,19 @@ export default function App() {
   }, [sceneFade]);
   useEffect(() => {
     saveSettings(settings);
+    audio.configure(settings);
     void audio.setEnabled(settings.audio);
   }, [settings]);
   useEffect(() => {
     audio.connection(!!story.connected);
+    audio.mood(story.scene);
     if (mode === "title") return;
     const ok = saveStory(story);
     setStorageOk(ok);
     if (ok) setSaved({ ...story });
   }, [story, mode]);
   useEffect(() => {
+    if (modal) audio.stopVoice();
     if (modal || dialog || mode !== "play") {
       keys.current.clear();
       move.current = 0;
@@ -187,6 +222,9 @@ export default function App() {
   };
   const newGame = () => {
     setStory({ ...initialStory });
+    setResetKey((n) => n + 1);
+    setExploring(false);
+    setDestination(null);
     setSeated(false);
     setEnding(0);
     setDialog(null);
@@ -198,6 +236,7 @@ export default function App() {
   const continueGame = () => {
     if (!saved) return;
     setStory({ ...saved });
+    setResetKey((n) => n + 1);
     setSeated(false);
     setEnding(0);
     setMode(saved.ended ? "credits" : "play");
@@ -205,7 +244,11 @@ export default function App() {
   };
   const openJournal = () => {
     setJournalStep(null);
-    setModal("journal");
+    setModal(
+      story.scene === "morning" && story.incident && !story.blankPage
+        ? "blank"
+        : "journal",
+    );
   };
   const interact = () => {
     if (modalRef.current || dialogRef.current || modeRef.current !== "play")
@@ -219,7 +262,14 @@ export default function App() {
         talk(inspect("bag"), () => act({ type: "bag" }));
         break;
       case "door":
-        s.bag ? talk(parent, () => go("hallway")) : talk(inspect("locked"));
+        if (!s.bag) talk(inspect("locked"));
+        else if (!s.incident) talk(parent, () => act({ type: "incident" }));
+        else if (!s.blankPage) talk(inspect("beforeSchool"));
+        else go("hallway");
+        break;
+      case "notebook":
+        if (s.incident && !s.blankPage) setModal("blank");
+        else talk(inspect("notebook"));
         break;
       case "mina":
         talk(mina, () => act({ type: "mina" }));
@@ -251,7 +301,13 @@ export default function App() {
         if (!s.approach) talk(inspect("packLocked"));
         else if (!s.journalPacked)
           talk(inspect("pack"), () => act({ type: "pack" }));
-        else go("tomorrow");
+        else talk(inspect("readyForBed"));
+        break;
+      case "bed":
+        talk(bedtime, () => {
+          act({ type: "rested" });
+          go("tomorrow");
+        });
         break;
       case "route-mina":
       case "route-tory":
@@ -279,8 +335,8 @@ export default function App() {
         talk(inspect(target.id));
     }
   };
-  const inputActions = useRef({ interact, openJournal });
-  inputActions.current = { interact, openJournal };
+  const inputActions = useRef({ interact, openJournal, toggleFullscreen });
+  inputActions.current = { interact, openJournal, toggleFullscreen };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
@@ -297,6 +353,10 @@ export default function App() {
       )
         e.preventDefault();
       if (e.repeat) return;
+      if (key === "f") {
+        void inputActions.current.toggleFullscreen();
+        return;
+      }
       if (key === "m") {
         setSettings((s) => ({ ...s, audio: !s.audio }));
         return;
@@ -394,7 +454,7 @@ export default function App() {
   };
   return (
     <main
-      className={`${settings.reducedMotion ? "reduce-motion" : ""} ${settings.largeText ? "large-text" : ""}`}
+      className={`scrapbook-game ${theater ? "theater-mode" : ""} ${settings.reducedMotion ? "reduce-motion" : ""} ${settings.largeText ? "large-text" : ""}`}
     >
       <header className="outer-header">
         <a
@@ -413,10 +473,14 @@ export default function App() {
         <span className="edition">An intimate little adventure</span>
       </header>
       <div
+        ref={stageRef}
         className={`stage ${mode === "title" ? "title-stage" : ""} ${sceneFade ? "scene-fade" : ""}`}
       >
         <GameCanvas
           story={story}
+          resetKey={resetKey}
+          destination={destination}
+          onArrive={() => setDestination(null)}
           settings={settings}
           title={mode === "title"}
           blocked={!!dialog || !!modal || mode !== "play"}
@@ -431,11 +495,21 @@ export default function App() {
             <div className="title-flower">
               <BrandFlower />
             </div>
-            <h1>COLORLESS</h1>
+            <p className="scrapbook-byline">a story to unfold</p>
+            <h1>
+              {"COLORLESS".split("").map((letter, i) => (
+                <span
+                  key={i}
+                  style={{ rotate: `${[-2, 1, -1, 2, 0, -2, 1, -1, 2][i]}deg` }}
+                >
+                  {letter}
+                </span>
+              ))}
+            </h1>
             <p className="tagline">
-              A small story about
+              Some things are hard to say.
               <br />
-              the things we don’t say.
+              There’s room for them here.
             </p>
             <div className="title-actions">
               <button
@@ -450,6 +524,15 @@ export default function App() {
                 </button>
               )}
             </div>
+            <button
+              className="fullscreen-title"
+              onClick={() => void toggleFullscreen()}
+            >
+              {fullscreen || theater
+                ? "Leave fullscreen"
+                : "Play in fullscreen"}{" "}
+              <span>F</span>
+            </button>
             <nav className="title-nav" aria-label="Title menu">
               <button onClick={() => setModal("settings")}>Settings</button>
               <span aria-hidden="true">/</span>
@@ -465,8 +548,19 @@ export default function App() {
           </section>
         )}
         {mode === "title" && (
-          <div className="title-scene-note">
-            <span className="small-line" />A little courage. A little company.
+          <div
+            className="title-keepsakes"
+            aria-label="A few faces from our story"
+          >
+            <div className="polaroid sonya-photo">
+              <Portrait name="Sonya" />
+              <p>Sonya, on a softer day.</p>
+            </div>
+            <div className="polaroid tory-photo">
+              <Portrait name="Tory" />
+              <p>there’s room for the gaps.</p>
+            </div>
+            <span className="paper-leaf-mark" />
           </div>
         )}
         {mode === "play" && (
@@ -479,6 +573,43 @@ export default function App() {
                 </p>
               </div>
               <div className="hud-actions">
+                <button
+                  className="places-button"
+                  onClick={() => setExploring((e) => !e)}
+                  disabled={!!dialog || !!modal}
+                  aria-expanded={exploring}
+                >
+                  Places{" "}
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                  >
+                    <path d="M3 4 8 2l5 2 4-2v14l-4 2-5-2-5 2Zm5-2v14m5-12v14" />
+                  </svg>
+                </button>
+                <button
+                  className="icon-button"
+                  onClick={() => void toggleFullscreen()}
+                  aria-label={
+                    fullscreen || theater
+                      ? "Exit fullscreen"
+                      : "Enter fullscreen"
+                  }
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                  >
+                    <path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6" />
+                  </svg>
+                </button>
                 <button
                   onClick={openJournal}
                   className="icon-button"
@@ -514,6 +645,33 @@ export default function App() {
                 </button>
               </div>
             </div>
+            {exploring && !dialog && !modal && (
+              <nav className="places-menu" aria-label="Find your way">
+                <h2>Around you</h2>
+                <p>
+                  Choose a place to walk over. Or use W A S D and drag to look.
+                </p>
+                {interactables(story).map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => {
+                      setDestination(p.id);
+                      setExploring(false);
+                    }}
+                    data-place={p.id}
+                  >
+                    {p.label}
+                    <Arrow />
+                  </button>
+                ))}
+              </nav>
+            )}
+            {destination && !dialog && !modal && (
+              <p className="walking-note">
+                Walking over…{" "}
+                <button onClick={() => setDestination(null)}>Stop</button>
+              </p>
+            )}
             {!dialog && !modal && near && (
               <button className="interaction-prompt" onClick={interact}>
                 <kbd>E</kbd>
@@ -525,7 +683,7 @@ export default function App() {
               <div className="walk-hint">
                 <span>
                   <kbd>A</kbd>
-                  <kbd>D</kbd> or A / D to wander
+                  <kbd>D</kbd> to move · W / S forward / back · drag to look
                 </span>
                 <span>
                   <kbd>J</kbd> notebook
@@ -542,9 +700,55 @@ export default function App() {
                 confirmRef={confirmRef}
               />
             )}
-            <p className="portrait-hint">For a closer view, try turning your phone sideways.</p>
-<div className="touch-controls" aria-label="Touch controls">
-              <div>
+            {!dialog && !modal && <p className="portrait-hint">
+              Drag to look around. Places helps you find your way.
+            </p>}
+            <div className="touch-controls" aria-label="Touch controls">
+              <div className="touch-dpad">
+                <button
+                  className="touch-forward"
+                  aria-label="Move forward"
+                  disabled={!!dialog || !!modal}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    keys.current.add("w");
+                  }}
+                  onPointerUp={() => keys.current.delete("w")}
+                  onPointerCancel={() => keys.current.delete("w")}
+                  onLostPointerCapture={() => keys.current.delete("w")}
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                  >
+                    <path d="m4 12 6-6 6 6" />
+                  </svg>
+                </button>
+                <button
+                  className="touch-back"
+                  aria-label="Move back"
+                  disabled={!!dialog || !!modal}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    keys.current.add("s");
+                  }}
+                  onPointerUp={() => keys.current.delete("s")}
+                  onPointerCancel={() => keys.current.delete("s")}
+                  onLostPointerCapture={() => keys.current.delete("s")}
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                  >
+                    <path d="m4 8 6 6 6-6" />
+                  </svg>
+                </button>
                 <button
                   aria-label="Move left"
                   disabled={!!dialog || !!modal}
@@ -639,6 +843,36 @@ export default function App() {
             </button>
           </section>
         )}
+        {modal === "blank" && (
+          <Overlay
+            title="Nothing comes out."
+            onClose={() => setModal(null)}
+            className="blank-journal"
+          >
+            <p className="journal-date">Monday, before the bell.</p>
+            <div
+              className="empty-journal-page"
+              aria-label="A blank notebook page, with a pencil dot and a folded corner"
+            >
+              <span className="pencil-dot" />
+              <span className="folded-corner" />
+              <p>I was trying to—</p>
+            </div>
+            <p className="journal-prompt">
+              You know that something happened. You don’t have a sentence for it
+              yet.
+            </p>
+            <button
+              className="primary-button"
+              onClick={() => {
+                setModal(null);
+                talk(blankReflection, () => act({ type: "blankPage" }));
+              }}
+            >
+              Stay with the page <Arrow />
+            </button>
+          </Overlay>
+        )}
         {modal === "settings" && (
           <Overlay
             title="Make yourself comfortable"
@@ -647,13 +881,54 @@ export default function App() {
             <p className="overlay-intro">A story at your own pace.</p>
             <label className="setting-row">
               <span>
-                Sound <small>Quiet tones and a paper garden</small>
+                Sound{" "}
+                <small>Original music, paper sounds & little voices</small>
               </span>
               <input
                 type="checkbox"
                 checked={settings.audio}
                 onChange={(e) =>
                   setSettings({ ...settings, audio: e.target.checked })
+                }
+              />
+            </label>
+            <label className="setting-row">
+              <span>
+                Music volume{" "}
+                <small>A soft piano, strings, and room to breathe</small>
+              </span>
+              <input
+                type="range"
+                aria-label="Music volume"
+                min="0"
+                max="1"
+                step="0.05"
+                value={settings.musicVolume}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    musicVolume: Number(e.target.value),
+                  })
+                }
+              />
+            </label>
+            <label className="setting-row">
+              <span>
+                Character voices{" "}
+                <small>Gentle mumble speech; zero turns it off</small>
+              </span>
+              <input
+                type="range"
+                aria-label="Character voices volume"
+                min="0"
+                max="1"
+                step="0.05"
+                value={settings.voiceVolume}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    voiceVolume: Number(e.target.value),
+                  })
                 }
               />
             </label>
@@ -698,17 +973,18 @@ export default function App() {
             <div className="control-reference">
               <h3>A few ways to find your way</h3>
               <p>
-                <kbd>A</kbd> <kbd>D</kbd> or A / D — walk
+                <kbd>A</kbd> <kbd>D</kbd> — strafe · W / S — forward / back
               </p>
               <p>
                 <kbd>E</kbd> — interact · <kbd>Enter</kbd> / <kbd>Space</kbd> —
                 continue
               </p>
               <p>
-                ↑ / ↓ or W / S — choose · <kbd>J</kbd> — notebook
+                Arrow keys — look / walk · drag — look · <kbd>J</kbd> — notebook
               </p>
               <p>
-                <kbd>Esc</kbd> — pause / close · <kbd>M</kbd> — sound
+                <kbd>Esc</kbd> — pause / close · <kbd>M</kbd> — sound · F —
+                fullscreen
               </p>
               <p>
                 On touchscreens, use the on-screen walking and interaction
@@ -738,10 +1014,8 @@ export default function App() {
               to hear them.
             </p>
             <p className="fine-print">
-              Sonya is an original placeholder flower illustration inspired by
-              the brief’s Blooms for Gloom concept, not an official
-              reproduction. All illustrations and audio are generated locally by
-              the game.
+              Character artwork provided for COLORLESS. Original soundtrack,
+              paper world, and little voices. Typefaces: Special Elite (Apache 2.0) and Caveat (SIL Open Font License).
             </p>
             <button className="text-button" onClick={() => setModal(null)}>
               Return to the garden{" "}

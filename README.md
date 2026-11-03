@@ -1,70 +1,79 @@
 # COLORLESS
 
-A complete, quiet browser narrative adventure about emotional masking, friendship, and finding the words to ask for support.
+A complete first-person **2.5D scrapbook narrative adventure** about emotional masking, friendship, and finding the words to ask for support.
 
 Game idea by **Lynn Gameson**. Game maker: **Assirem Benseddik**.
 
-## Run
+## Run and check
 
-Requires Node.js 22.12+ (tested with Node 24) and npm.
+Requires Node.js 22.12+ and npm (tested with Node 24).
 
 ```sh
 npm ci
 npm run dev
+npm run build       # TypeScript + production Vite build
+npm run preview     # Serve dist
+npm test            # Narrative, save migration, and collision/path checks
+npm run test:e2e    # Real Chromium playthrough and interface checks
 ```
 
-## Build and check
+Browser tests use `/usr/bin/chromium` in this cloud environment. Elsewhere run `npx playwright install chromium` and remove `executablePath` from `playwright.config.ts`. No lint configuration is installed.
 
-```sh
-npm run build       # TypeScript check and production build
-npm run preview     # Serve the production build
-npm test            # Narrative branches, progression gates, save validation
-npm run test:e2e    # Chromium: complete story, routes, controls, saves, mobile
-```
+## Explore
 
-Browser tests use `/usr/bin/chromium` in this cloud environment. On another machine install Chromium via `npx playwright install chromium` and remove `executablePath` from `playwright.config.ts` to use Playwright’s browser. There is no lint configuration.
+- **W / S**: forward / back. **A / D**: strafe.
+- **Left / Right arrows**: turn. Up / Down arrows: forward / back.
+- **Drag the world** to look. Click a small paper dot to approach an object.
+- **Places**: choose a person or object; Sonya walks there along a collision-aware route. Press E or click the interaction prompt on arrival.
+- **E**: interact. **Enter / Space**: finish revealing a line, then continue.
+- **Up / Down or W / S in dialogue**: choose a response. Tab also reaches controls.
+- **J**: notebook. **Escape**: pause / close a menu. **M**: master mute. **F**: fullscreen.
+- Touch: drag to look, use the four movement buttons and Interact, or use Places.
 
-## Play
+Fullscreen uses the native browser API. Browsers without support fall back to a full-window theater view. Portrait remains playable. Reduced motion removes character breathing and transitions; the camera never shakes or bobs.
 
-- A / D or Left / Right: walk along the foreground path.
-- E: interact with the nearest object or person.
-- Enter / Space: finish revealing a line, then advance. Held keys cannot skip lines.
-- Up / Down or W / S: choose a spoken response. Tab also reaches controls.
-- J: journal. Escape: pause or close a menu. M: sound on/off.
-- Touch: the on-screen arrows, interaction button, journal, and pause controls.
+## Story
 
-Begin in Sonya’s bedroom. Collect the schoolbag and head out. Talk to Mina, help Tory place three paper pieces, write a notebook sentence that evening, and choose Mina, Tory, or Ms. Iris for the next day’s honest conversation. All three routes reach a shared ending. Writing and asking for company are equally valid. There is no combat, timer, score, or failure state.
+Collect Sonya’s bag. After the family argument, return to the notebook and sit with the blank page before school. Talk to Mina, help Tory place three paper pieces, write one sentence that evening, pack the notebook, and reflect in bed. The next morning, approach Mina, Tory, or Ms. Iris. Every route reaches the complete shared ending. There are no wrong answers, forced waits, scores, or failure states.
 
-Progress saves automatically at safe checkpoints. An unfinished conversation starts again after reloading. Continue appears only for a valid versioned save. Restarting is explicit and preserves settings. The game still works if local storage or audio is unavailable; progress cannot survive reload without storage.
+World hues become darker and less saturated after the incident and the masking conversation. A four-second warming follows an honest exchange; some muted areas remain. HTML text is always legible.
 
-## Project map
+## Exact supplied character art
 
-- `src/game/state.ts`: explicit narrative progression, save validation, settings.
-- `src/game/scenes.ts`: scene descriptions, objectives, interaction locations.
-- `src/game/dialogue.ts`: data-driven conversations and choices; edit story text here.
-- `src/game/render.ts`: original procedural Canvas scenery and color warming.
-- `src/game/characters.ts`: Sonya, Tory, Mina, and Ms. Iris illustrations and animation.
-- `src/game/audio.ts`: quiet, optional Web Audio tones; starts after a user gesture.
-- `src/components/GameCanvas.tsx`: time-based loop, input movement, Canvas sizing.
-- `src/components/Dialogue.tsx`: accessible spoken choices and distinct private thoughts.
-- `src/components/Overlay.tsx`: focus-managed menus and journal.
-- `src/App.tsx`: interaction orchestration and React interface.
+`public/art/character-sheet.png` is the original embedded image extracted from the user’s PDF. Sonya is its bottom-left yellow flower; supporting characters use the other supplied designs. The renderer preserves the original petals, face shapes, eyes, and base colors, removes only the connected white background, and adds paper stems/bodies, satchels, and subtle expression overlays. See `public/art/README.md` for the mapping. No generated substitute face designs are used.
 
-To replace the characters, change `character()` in `src/game/characters.ts` while preserving its call signature and feet-at-origin convention. It may draw bundled images instead. Sonya is an original placeholder illustration, not an official reproduction of the Blooms for Gloom mascot. No external assets, fonts, services, or API keys are required to play.
+## Music and little voices
 
-## Deploy to Vercel
+An original local Web Audio score uses piano-like decays, slow chord beds, sparse notes, room reverb, and scene-specific minor/major motifs. The music gains a warmer upper layer after connection. Characters have distinct soft, rhythmic mumble timbres; private thoughts are silent. Master audio, music volume, and character-voice volume are independent settings. Audio begins only after a user gesture, and play remains available without it. No copyrighted YouTube track is downloaded, streamed, or required.
 
-The repository includes `vercel.json` for Vite. Connect this repository to Vercel, or authenticate the CLI and deploy:
+Special Elite and Caveat are locally bundled open fonts. Their licenses are in `public/licenses`.
+
+## Modules
+
+- `src/game/state.ts`: story gates, version-two saves, version-one migration, settings.
+- `src/game/dialogue.ts`: data-driven story text, spoken choices, morning/bedtime reflections.
+- `src/game/scenes.ts`: objectives and available interactions.
+- `src/game/camera.ts`: first-person coordinates, boundaries, collision, grid A* navigation.
+- `src/game/firstPerson.ts`: near-plane-clipped perspective geometry, depth sorting, paper props, billboard characters, emotional grading.
+- `src/game/art.ts`: original PDF art crops, background removal, subdued expressions, paper texture.
+- `src/game/audio.ts`: original scene-aware score, room tail, interaction notes, character mumbles.
+- `src/components/GameCanvas.tsx`: time-based engine loop, resizing/DPR, drag look, movement, point-and-click travel.
+- `src/components/Dialogue.tsx`, `Portrait.tsx`, `Overlay.tsx`: readable narrative UI, actual reference portraits, focus-managed menus.
+- `src/App.tsx`: story orchestration, fullscreen, settings, journal, ending, touch UI.
+
+Saves are made at safe checkpoints; an unfinished conversation repeats after reload. New games preserve settings and require explicit restart confirmation. Malformed storage is ignored; unavailable storage permits play but cannot retain progress.
+
+## Deploy
+
+Vercel is configured through `vercel.json`: Vite, `npm run build`, output `dist`, no application secrets required.
 
 ```sh
 npx vercel login
 npx vercel --prod
 ```
 
-Build command: `npm run build`. Output directory: `dist`. No environment variables are required by the game. Alternatively, deploy `dist` as a static directory after building.
+The previous version was committed and pushed to GitHub main. Vercel deployment was attempted but blocked by missing account credentials. App deployment and cloud-environment publication are separate operations.
 
-The current cloud environment is logged out of Vercel. A deployment was attempted, but the CLI returned `login_required` and reported temporary deployments unavailable. No live deployment URL has been created.
+## Scope and practical limits
 
-## Prototype scope and limitations
-
-Five compact scenes, all three final routes, a short paper-garden activity, and a complete ending. Play length depends on reading and exploration; there are no forced waits. The art and restrained audio are procedural. There is no multiplayer or backend. Screen readers can read scene descriptions, dialogue, menus, and choices; exploration itself uses directional controls along a single path. The story offers support without implying a single conversation fixes emotional distress.
+This is a complete small browser game with five compact environments and all narrative endings. The world is a lightweight Canvas software-projected 2.5D paper set, not a WebGL open world; characters intentionally remain flat. Play length depends on reading/exploration. Browser tests use Chromium, not a physical-phone or every-browser certification. Screen readers can read dialogue, scene descriptions, choices, and the Places navigator. The story is supportive and does not claim a single conversation fixes emotional distress.
