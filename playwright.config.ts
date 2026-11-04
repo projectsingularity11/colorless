@@ -7,9 +7,10 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:5173",
     headless: true,
+    viewport: { width: 960, height: 640 },
     launchOptions: {
       executablePath: "/usr/bin/chromium",
-      args: ["--no-sandbox"],
+      args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
     },
   },
   webServer: {

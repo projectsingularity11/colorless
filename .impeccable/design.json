@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-03T22:44:19.913597+00:00",
+  "generatedAt": "2026-11-04T00:05:57.472680+00:00",
   "title": "Design System: COLORLESS",
   "extensions": {
     "colorMeta": {
@@ -120,42 +120,42 @@
         "role": "neutral",
         "displayName": "Dialogue Paper",
         "tonalRamp": [
-          "oklch(15% 0.0299 85.56)",
-          "oklch(27% 0.0299 85.56)",
-          "oklch(38% 0.0299 85.56)",
-          "oklch(50% 0.0299 85.56)",
-          "oklch(61% 0.0299 85.56)",
-          "oklch(73% 0.0299 85.56)",
-          "oklch(84% 0.0299 85.56)",
-          "oklch(95% 0.0299 85.56)"
+          "oklch(15% 0.0229 84.59)",
+          "oklch(27% 0.0229 84.59)",
+          "oklch(38% 0.0229 84.59)",
+          "oklch(50% 0.0229 84.59)",
+          "oklch(61% 0.0229 84.59)",
+          "oklch(73% 0.0229 84.59)",
+          "oklch(84% 0.0229 84.59)",
+          "oklch(95% 0.0229 84.59)"
         ]
       },
       "thought-paper": {
         "role": "neutral",
         "displayName": "Thought Paper",
         "tonalRamp": [
-          "oklch(15% 0.0162 73.67)",
-          "oklch(27% 0.0162 73.67)",
-          "oklch(38% 0.0162 73.67)",
-          "oklch(50% 0.0162 73.67)",
-          "oklch(61% 0.0162 73.67)",
-          "oklch(73% 0.0162 73.67)",
-          "oklch(84% 0.0162 73.67)",
-          "oklch(95% 0.0162 73.67)"
+          "oklch(15% 0.0133 82.40)",
+          "oklch(27% 0.0133 82.40)",
+          "oklch(38% 0.0133 82.40)",
+          "oklch(50% 0.0133 82.40)",
+          "oklch(61% 0.0133 82.40)",
+          "oklch(73% 0.0133 82.40)",
+          "oklch(84% 0.0133 82.40)",
+          "oklch(95% 0.0133 82.40)"
         ]
       },
       "journal-paper": {
         "role": "neutral",
         "displayName": "Journal Paper",
         "tonalRamp": [
-          "oklch(15% 0.0279 88.75)",
-          "oklch(27% 0.0279 88.75)",
-          "oklch(38% 0.0279 88.75)",
-          "oklch(50% 0.0279 88.75)",
-          "oklch(61% 0.0279 88.75)",
-          "oklch(73% 0.0279 88.75)",
-          "oklch(84% 0.0279 88.75)",
-          "oklch(95% 0.0279 88.75)"
+          "oklch(15% 0.0238 88.24)",
+          "oklch(27% 0.0238 88.24)",
+          "oklch(38% 0.0238 88.24)",
+          "oklch(50% 0.0238 88.24)",
+          "oklch(61% 0.0238 88.24)",
+          "oklch(73% 0.0238 88.24)",
+          "oklch(84% 0.0238 88.24)",
+          "oklch(95% 0.0238 88.24)"
         ]
       },
       "slip-paper": {
@@ -255,6 +255,76 @@
           "oklch(84% 0.0190 148.16)",
           "oklch(95% 0.0190 148.16)"
         ]
+      },
+      "title-paper": {
+        "role": "neutral",
+        "displayName": "Title Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0217 83.26)",
+          "oklch(27% 0.0217 83.26)",
+          "oklch(38% 0.0217 83.26)",
+          "oklch(50% 0.0217 83.26)",
+          "oklch(61% 0.0217 83.26)",
+          "oklch(73% 0.0217 83.26)",
+          "oklch(84% 0.0217 83.26)",
+          "oklch(95% 0.0217 83.26)"
+        ]
+      },
+      "overlay-paper": {
+        "role": "neutral",
+        "displayName": "Overlay Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0234 82.12)",
+          "oklch(27% 0.0234 82.12)",
+          "oklch(38% 0.0234 82.12)",
+          "oklch(50% 0.0234 82.12)",
+          "oklch(61% 0.0234 82.12)",
+          "oklch(73% 0.0234 82.12)",
+          "oklch(84% 0.0234 82.12)",
+          "oklch(95% 0.0234 82.12)"
+        ]
+      },
+      "note-paper": {
+        "role": "neutral",
+        "displayName": "Note Paper",
+        "tonalRamp": [
+          "oklch(15% 0.0225 87.15)",
+          "oklch(27% 0.0225 87.15)",
+          "oklch(38% 0.0225 87.15)",
+          "oklch(50% 0.0225 87.15)",
+          "oklch(61% 0.0225 87.15)",
+          "oklch(73% 0.0225 87.15)",
+          "oklch(84% 0.0225 87.15)",
+          "oklch(95% 0.0225 87.15)"
+        ]
+      },
+      "tab-selected": {
+        "role": "neutral",
+        "displayName": "Tab Selected",
+        "tonalRamp": [
+          "oklch(15% 0.0328 87.30)",
+          "oklch(27% 0.0328 87.30)",
+          "oklch(38% 0.0328 87.30)",
+          "oklch(50% 0.0328 87.30)",
+          "oklch(61% 0.0328 87.30)",
+          "oklch(73% 0.0328 87.30)",
+          "oklch(84% 0.0328 87.30)",
+          "oklch(95% 0.0328 87.30)"
+        ]
+      },
+      "transition-white": {
+        "role": "neutral",
+        "displayName": "Transition White",
+        "tonalRamp": [
+          "oklch(15% 0.0054 95.10)",
+          "oklch(27% 0.0054 95.10)",
+          "oklch(38% 0.0054 95.10)",
+          "oklch(50% 0.0054 95.10)",
+          "oklch(61% 0.0054 95.10)",
+          "oklch(73% 0.0054 95.10)",
+          "oklch(84% 0.0054 95.10)",
+          "oklch(95% 0.0054 95.10)"
+        ]
       }
     },
     "typographyMeta": {
@@ -290,45 +360,60 @@
     "shadows": [
       {
         "name": "title-sheet",
-        "value": "6px 14px 36px #29271d35",
-        "purpose": "Lift the taped title sheet over the courtyard."
+        "value": "4px 12px 45px #2530262b",
+        "purpose": "Lift the restrained title sheet over the courtyard."
       },
       {
         "name": "dialogue",
-        "value": "4px 14px 35px #24271e40",
-        "purpose": "Separate speech from scenery."
+        "value": "0 8px 35px #182c202e",
+        "purpose": "Separate speech from the 3D world."
       },
       {
         "name": "modal-sheet",
         "value": "5px 20px 55px #1e231b50",
-        "purpose": "Lift a modal over its dark scrim."
+        "purpose": "Lift a modal above its scrim."
+      },
+      {
+        "name": "notebook",
+        "value": "0 16px 70px #12291e50",
+        "purpose": "Give the bound notebook a soft physical presence."
       },
       {
         "name": "sentence-slip",
         "value": "2px 5px 10px #4c442c1c",
-        "purpose": "Make a written sentence feel like a loose scrap."
+        "purpose": "Separate a loose kept sentence from its page."
       }
     ],
     "motion": [
       {
         "name": "button-response",
         "value": "translate 0.2s, background 0.2s",
-        "purpose": "One-pixel primary-action hover lift and deepening."
+        "purpose": "Primary action deepening and one-pixel hover lift."
       },
       {
         "name": "paper-in",
-        "value": "0.3s ease-out; opacity 0.4 \u2192 1; translate 0 5px \u2192 0 0",
-        "purpose": "Dialogue and modal entrances; removed by reduced motion."
+        "value": "0.3s ease-out; opacity 0.4 → 1; translate 0 5px → 0 0",
+        "purpose": "Paper entrances; removed by reduced motion."
       },
       {
-        "name": "scene-fade",
-        "value": "0.7s ease-out forwards",
-        "purpose": "Paper-colored transition veil; removed by reduced motion."
+        "name": "door-exit",
+        "value": "1.6s total; door opens over 0.9s; white fade starts at 0.75s and spans 0.8s",
+        "purpose": "Hinge movement and camera passage complete before story advancement."
+      },
+      {
+        "name": "scene-enter",
+        "value": "0.75s eased white fade",
+        "purpose": "Reveal the next modeled scene."
       },
       {
         "name": "world-warmth",
         "value": "approximately 4s",
-        "purpose": "Canvas pigment interpolation after connection, without filtering HTML."
+        "purpose": "Gradual scene-only recovery of pigment after connection."
+      },
+      {
+        "name": "notebook-hinge",
+        "value": "target 2.7 radians; interpolation factor min(1, dt × 6)",
+        "purpose": "Open the modeled cover on its spine."
       }
     ],
     "breakpoints": [
@@ -379,17 +464,10 @@
       "css": ".ds-setting{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:14px 0;border-bottom:1px dashed #b8ad90;font:13px var(--type,\"Special Elite\",Georgia,serif);color:var(--ink,#3d3b32)}.ds-select{font:14px var(--type,\"Special Elite\",Georgia,serif);color:var(--ink,#3d3b32);background:#f3ebdc;border:1px solid #a4987c;padding:9px}.ds-select:hover{border-color:#697955}.ds-primary:focus-visible,.ds-text:focus-visible,.ds-utility:focus-visible,.ds-select:focus-visible,.ds-volume:focus-visible,.ds-places button:focus-visible,.ds-dialogue button:focus-visible{outline:2px solid var(--focus,#6d4f72);outline-offset:4px}"
     },
     {
-      "name": "Audio volume",
-      "kind": "input",
-      "description": "Labeled native range slider for independent music or voice volume.",
-      "html": "<label class=\"ds-audio\"><span>Character voices<small>Gentle mumble speech; zero turns it off</small></span><input class=\"ds-volume\" aria-label=\"Character voices volume\" type=\"range\" min=\"0\" max=\"1\" step=\"0.05\" value=\"0.5\"/></label>",
-      "css": ".ds-audio{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px dashed #b8ad90;font:13px var(--type,\"Special Elite\",Georgia,serif);color:var(--ink,#3d3b32)}.ds-audio small{display:block;font:11px/1.5 var(--sans,system-ui,sans-serif);color:var(--muted,#58604e);margin-top:5px}.ds-volume{width:120px;min-height:35px;flex:none;accent-color:#697955}.ds-primary:focus-visible,.ds-text:focus-visible,.ds-utility:focus-visible,.ds-select:focus-visible,.ds-volume:focus-visible,.ds-places button:focus-visible,.ds-dialogue button:focus-visible{outline:2px solid var(--focus,#6d4f72);outline-offset:4px} .ds-volume:hover{accent-color:#5b6a4f}"
-    },
-    {
       "name": "Places menu",
       "kind": "nav",
       "description": "Taped destination list for assisted walking.",
-      "html": "<nav class=\"ds-places\" aria-label=\"Find your way\"><h2>Around you</h2><p>Choose a place to walk over. Or use W A S D and drag to look.</p><button>The noticeboard <span aria-hidden=\"true\">\u2192</span></button><button>Talk to Mina <span aria-hidden=\"true\">\u2192</span></button></nav>",
+      "html": "<nav class=\"ds-places\" aria-label=\"Find your way\"><h2>Around you</h2><p>Choose a place to walk over. Or use W A S D; click once to look freely.</p><button>The noticeboard <span aria-hidden=\"true\">→</span></button><button>Talk to Mina <span aria-hidden=\"true\">→</span></button></nav>",
       "css": ".ds-places{position:relative;width:282px;max-width:100%;background:var(--paper,#eee4cf);background-image:var(--paper-texture,none);color:var(--ink,#3d3b32);padding:23px;box-shadow:4px 12px 25px #282a2240;rotate:.5deg}.ds-places:before{content:\"\";position:absolute;top:0;left:25%;height:11px;width:50%;background:#c6ad7c7d}.ds-places h2{font:600 24px var(--hand,\"Caveat\",cursive);margin:0}.ds-places p{font:11px/1.6 var(--sans,system-ui,sans-serif);color:var(--muted,#58604e);margin:7px 0 17px}.ds-places button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;font:13px/1.4 var(--type,\"Special Elite\",Georgia,serif);min-height:44px;text-align:left;border:0;border-top:1px dashed #b8b198;background:none;color:inherit;padding:11px 0;cursor:pointer}.ds-places button:hover{color:#526444}.ds-primary:focus-visible,.ds-text:focus-visible,.ds-utility:focus-visible,.ds-select:focus-visible,.ds-volume:focus-visible,.ds-places button:focus-visible,.ds-dialogue button:focus-visible{outline:2px solid var(--focus,#6d4f72);outline-offset:4px}"
     },
     {
@@ -397,58 +475,74 @@
       "kind": "card",
       "refersTo": "dialogue",
       "description": "Taped spoken dialogue with an offscreen voice annotation.",
-      "html": "<section class=\"ds-dialogue\"><aside class=\"ds-portrait\">from the doorway</aside><div class=\"ds-speaker\">Parent<span></span></div><p class=\"ds-spoken\">We need to leave in a minute.</p><button>Continue <span aria-hidden=\"true\">\u2192</span></button></section>",
-      "css": ".ds-dialogue{position:relative;background:#efe5d0;background-image:var(--paper-texture,none);color:var(--ink,#3d3b32);padding:25px 30px 18px 91px;box-shadow:4px 14px 35px #24271e40;rotate:-.25deg}.ds-dialogue:before{content:\"\";position:absolute;top:-10px;right:35px;width:90px;height:23px;background:#c5ad7c90;rotate:4deg}.ds-portrait{position:absolute;top:17px;left:-10px;width:82px;min-height:95px;background:#f0e6d1;box-shadow:2px 5px 12px #382e2630;padding:6px;rotate:-5deg;display:flex;align-items:center;justify-content:center;text-align:center;font:20px/1.1 var(--hand,\"Caveat\",cursive);color:#645641}.ds-speaker{display:flex;gap:16px;align-items:center;font:13px var(--type,\"Special Elite\",Georgia,serif);color:#526046}.ds-speaker span{height:1px;background:#b9b59c;flex:1}.ds-spoken{font:21px/1.55 Georgia,serif;margin:15px 0 12px;color:#353a31}.ds-dialogue button{display:flex;align-items:center;gap:25px;margin-left:auto;min-height:35px;font:12px var(--type,\"Special Elite\",Georgia,serif);padding:6px 0;color:#4d5b42;background:none;border:0;cursor:pointer}.ds-dialogue button:hover{color:#526444}.ds-primary:focus-visible,.ds-text:focus-visible,.ds-utility:focus-visible,.ds-select:focus-visible,.ds-volume:focus-visible,.ds-places button:focus-visible,.ds-dialogue button:focus-visible{outline:2px solid var(--focus,#6d4f72);outline-offset:4px}"
+      "html": "<section class=\"ds-dialogue\"><aside class=\"ds-portrait\">from the doorway</aside><div class=\"ds-speaker\">Parent<span></span></div><p class=\"ds-spoken\">We need to leave in a minute.</p><button>Continue <span aria-hidden=\"true\">→</span></button></section>",
+      "css": ".ds-dialogue{position:relative;background:#f4ecdc;background-image:var(--paper-texture,none);color:var(--ink,#3d3b32);padding:25px 30px 18px 91px;box-shadow:0 8px 35px #182c202e}.ds-dialogue:before{content:\"\";position:absolute;top:-10px;right:35px;width:90px;height:18px;background:#c5b28b66;rotate:4deg}.ds-portrait{position:absolute;top:17px;left:-10px;width:82px;min-height:95px;background:#f0e6d1;box-shadow:2px 5px 12px #382e2630;padding:6px;rotate:-5deg;display:flex;align-items:center;justify-content:center;text-align:center;font:20px/1.1 var(--hand,\"Caveat\",cursive);color:#645641}.ds-speaker{display:flex;gap:16px;align-items:center;font:13px var(--type,\"Special Elite\",Georgia,serif);color:#526046}.ds-speaker span{height:1px;background:#b9b59c;flex:1}.ds-spoken{font:21px/1.55 Georgia,serif;margin:15px 0 12px;color:#353a31}.ds-dialogue button{display:flex;align-items:center;gap:25px;margin-left:auto;min-height:35px;font:12px var(--type,\"Special Elite\",Georgia,serif);padding:6px 0;color:#4d5b42;background:none;border:0;cursor:pointer}.ds-dialogue button:hover{color:#526444}.ds-primary:focus-visible,.ds-text:focus-visible,.ds-utility:focus-visible,.ds-select:focus-visible,.ds-volume:focus-visible,.ds-places button:focus-visible,.ds-dialogue button:focus-visible{outline:2px solid var(--focus,#6d4f72);outline-offset:4px}"
     },
     {
       "name": "Sentence slip",
       "kind": "custom",
       "refersTo": "sentence-slip",
       "description": "Loose handwritten opening sentence kept in the notebook.",
-      "html": "<p class=\"ds-slip\">I don\u2019t know how to explain it, but\u2026</p>",
+      "html": "<p class=\"ds-slip\">I don’t know how to explain it, but…</p>",
       "css": ".ds-slip{display:inline-block;background:#dcd0b7;color:var(--ink,#3d3b32);padding:18px 22px;max-width:95%;font:29px/1.35 var(--hand,\"Caveat\",cursive);box-shadow:2px 5px 10px #4c442c1c;rotate:-1deg}"
+    },
+    {
+      "name": "Notebook pages",
+      "kind": "nav",
+      "refersTo": "journal-tab",
+      "description": "Two paper page buttons with an explicit selected state.",
+      "html": "<nav class=\"ds-journal-tabs\" aria-label=\"Notebook pages\"><button aria-pressed=\"true\">Find the words</button><button aria-pressed=\"false\">Collected moments</button></nav>",
+      "css": ".ds-journal-tabs{display:flex;gap:12px;padding:0 0 20px;margin:0 0 24px;border-bottom:1px solid #bcb39d66}.ds-journal-tabs button{border:0;background:transparent;font:13px var(--type,\"Special Elite\",Georgia,serif);padding:12px 15px;color:#536049;min-height:43px;cursor:pointer}.ds-journal-tabs button[aria-pressed=true]{background:#dcd2bb;box-shadow:1px 3px 8px #6e604319}.ds-journal-tabs button:hover{color:#526444}.ds-journal-tabs button:focus-visible{outline:2px solid var(--focus,#6d4f72);outline-offset:4px}"
+    },
+    {
+      "name": "Personal writing",
+      "kind": "input",
+      "refersTo": "personal-note",
+      "description": "Optional local notebook writing with a clear length limit and explicit save action.",
+      "html": "<section class=\"ds-note\"><label for=\"ds-note-field\">A page of your own <span>Optional. These words stay in this browser.</span></label><textarea id=\"ds-note-field\" maxlength=\"2000\" placeholder=\"Start anywhere. Even one word is enough.\"></textarea><div><button>Keep my note</button><span>0 / 2000</span></div></section>",
+      "css": ".ds-note{color:var(--ink,#3d3b32)}.ds-note label{display:block;font:22px var(--hand,\"Caveat\",cursive);margin:0 0 12px}.ds-note label span{display:block;font:11px var(--sans,system-ui,sans-serif);margin-top:6px;color:var(--muted,#58604e)}.ds-note textarea{width:100%;min-height:170px;resize:vertical;border:1px solid #bbb198;background:#f7f0e0;font:23px/1.5 var(--hand,\"Caveat\",cursive);padding:18px;color:#3d4734;caret-color:#536746;border-radius:3px}.ds-note>div{display:flex;align-items:center;gap:20px;margin-top:16px}.ds-note button{background:#5b6a4f;color:#fff6e3;font:14px var(--type,\"Special Elite\",Georgia,serif);padding:14px 22px;min-height:49px;border:0;cursor:pointer;transition:translate .2s,background .2s}.ds-note button:hover{background:#44543a;translate:0 -1px}.ds-note>div>span{font:11px var(--sans,system-ui,sans-serif);color:#5a6552}.ds-note textarea:hover{border-color:#697955}.ds-note textarea:focus-visible,.ds-note button:focus-visible{outline:2px solid var(--focus,#6d4f72);outline-offset:4px}"
     }
   ],
   "narrative": {
-    "northStar": "A walk-in scrapbook",
-    "overview": "COLORLESS turns a handmade scrapbook into an explorable first-person world. Perspective cardboard walls, floors, furniture, taped notices, polaroids, and small domestic objects surround flat flower people. Cream stock, muted botanical pigment, typewritten labels, and handwritten annotations make the environment feel assembled by hand.\n\nThe supplied character sheet is the visual authority: use its original petals, faces, eyes, and base colors, with Sonya assigned to the bottom-left yellow flower. Paper stems, backing, and satchels extend the head-only art; small mouth overlays create quieter expressions. Readable HTML paper surfaces hold the story while the Canvas scenery grows darker through masking and gradually recovers restrained warmth after connection.",
+    "northStar": "A quiet world, a kept notebook",
+    "overview": "COLORLESS is a quiet, physically present world of wood, stone, cotton, ceramic, plants, and sculpted flower people. Three.js/WebGL perspective, soft daylight, dimensional silhouettes, and restrained material texture make the school and home feel inhabitable. This is stylized authored geometry, with natural material treatment.\n\nThe scrapbook lives in the interface: cream stock, taped portraits, typewritten controls, handwritten notes, and readable narrative prose. The supplied PDF informs flower identity, silhouette, and palette: yellow Sonya, orange/green Tory, pink/gold Mina, and purple Iris. World characters are solid models with fixed orientations; original character images remain in UI portraits. The original approved music and character mumbles are preserved.",
     "keyCharacteristics": [
-      "First-person perspective rooms with flat reference-art flower cutouts.",
-      "Textured cream paper, sage cardboard, tape, and slight paper rotations.",
-      "Special Elite labels, Caveat annotations, and Georgia narrative prose.",
-      "Whole-viewport play with keyboard, pointer, touch, and assisted walking.",
-      "Scene-only emotional color progression; steady camera and readable overlays."
+      "Full-volume flower people and natural-material furniture in a true 3D world.",
+      "Pale paper UI, botanical ink, quiet tape details, and restrained sheet shadows.",
+      "Special Elite controls, Caveat annotations, and Georgia narrative prose.",
+      "Whole-viewport first-person exploration with mouse, keyboard, touch, and assisted walking.",
+      "World-only emotional color progression, steady camera, and readable HTML story surfaces."
     ],
     "rules": [
       {
         "name": "Readable Paper",
-        "body": "Emotional darkness belongs to the Canvas world. Keep HTML dialogue, controls, and hints in dark ink on readable paper.",
+        "body": "Emotional darkness belongs to the WebGL world. Keep HTML dialogue, controls, and hints in dark ink on readable paper.",
         "section": "colors"
       },
       {
-        "name": "Original Cutout",
-        "body": "Preserve the supplied flower identities and source pixels; extend their paper bodies without replacing their heads with procedural or generated substitutes.",
+        "name": "Physical Presence",
+        "body": "Build world people, furniture, and plants as dimensional geometry. Preserve their world orientation and select only visible, nearby modeled surfaces.",
         "section": "elevation"
       },
       {
         "name": "Quiet Camera",
-        "body": "Keep the first-person camera free of head bob and shake. Reduced motion removes paper entrances and ambient character movement without removing exploration or story progression.",
+        "body": "Keep the first-person camera free of head bob and shake. Reduced motion removes decorative paper entrances and ambient character movement while preserving exploration and story progression.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do build perspective scrapbook architecture around the supplied flat flower designs.",
+      "Do preserve the PDF flower identities through sculpted volume, established colors, and facial features.",
       "Do use typewritten controls, handwritten annotations, and Georgia prose in their established roles.",
-      "Do keep dialogue, choices, navigation, and settings as semantic HTML over the Canvas.",
-      "Do preserve portrait play, assisted Places walking, visible focus, and internally scrolling paper overlays.",
-      "Do keep world art, typefaces, music, and speaker mumbles local, with truthful credits and independent audio controls."
+      "Do keep dialogue, choices, navigation, settings, and personal writing in semantic HTML over WebGL.",
+      "Do preserve portrait play, collision-aware Places walking, visible focus, and internally scrolling overlays.",
+      "Do keep geometry, textures, fonts, music, and voices local; retain the approved original audio."
     ],
     "donts": [
-      "Don't return to a side-view landscape stage or replace the original character sheet.",
+      "Don't restore side-view projection, camera-facing flower billboards, or image-based world furniture.",
       "Don't apply emotional darkening to HTML text or use a rainbow burst to represent support.",
-      "Don't add camera shake, head bob, glossy panels, or large rounded cards.",
-      "Don't place the mobile movement hint over dialogue or modal content, or make rotation mandatory.",
-      "Don't fetch remote fonts or stream third-party music."
+      "Don't add camera shake, head bob, glossy UI panels, or large rounded cards.",
+      "Don't let notebook writing activate game shortcuts or require screen rotation to play.",
+      "Don't imply photorealism, rigid-body simulation, universal browser certification, or completed deployment."
     ]
   }
 }

@@ -13,11 +13,13 @@ export default function Overlay({
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>("button,input,select")?.focus();
+    ref.current
+      ?.querySelector<HTMLElement>("button,input,select,textarea")
+      ?.focus();
     const trap = (e: KeyboardEvent) => {
       if (e.key !== "Tab") return;
       const items = ref.current?.querySelectorAll<HTMLElement>(
-        "button:not(:disabled),input,select",
+        "button:not(:disabled),input,select,textarea",
       );
       if (!items?.length) return;
       const first = items[0],

@@ -1533,3 +1533,280 @@ kbd {
     font-size: 25px;
   }
 }
+/* The world is a continuously rendered, physically lit WebGL scene. */
+.world-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: #fffefa;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+.reticle {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: #fffdf2;
+  box-shadow: 0 1px 4px #18241b90;
+  pointer-events: none;
+  transition:
+    width 0.15s,
+    height 0.15s;
+}
+.reticle-active {
+  width: 12px;
+  height: 12px;
+  background: transparent;
+  border: 1.5px solid #fffef4;
+}
+.mouse-capture-hint {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 35px;
+  translate: -50% 0;
+  background: #eee7d7ed;
+  padding: 11px 18px;
+  font: 12px var(--type);
+  box-shadow: 0 4px 16px #26332020;
+  white-space: nowrap;
+}
+.mouse-capture-hint span {
+  display: block;
+  font: 10px var(--sans);
+  color: #5a6552;
+  margin-top: 5px;
+}
+.webgl-error {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 40px;
+  background: #eee7d8;
+  text-align: center;
+}
+.webgl-error h2 {
+  font: 28px var(--type);
+}
+.webgl-error p {
+  max-width: 45ch;
+  line-height: 1.7;
+}
+.webgl-error button {
+  padding: 15px 25px;
+  background: #5b6a4f;
+  color: #fff6e3;
+}
+.title-copy {
+  width: min(570px, 47vw);
+  padding: 44px 39px 31px;
+  box-shadow: 4px 12px 45px #2530262b;
+  rotate: -0.6deg;
+  background-color: #f2eadb;
+}
+.title-copy:after {
+  border-color: #988c6a30;
+}
+.title-copy h1 {
+  font-size: clamp(35px, 4.6vw, 69px);
+}
+.title-copy h1 span:nth-child(3n) {
+  background: #d9cfb9;
+  box-shadow: 1px 2px 4px #6e5e3f0c;
+}
+.title-stage:after {
+  background: linear-gradient(90deg, #26332a20, transparent 65%);
+}
+.title-keepsakes {
+  scale: 0.8;
+  transform-origin: bottom right;
+  bottom: 5%;
+  right: 4%;
+}
+.scrapbook-byline {
+  display: none;
+}
+.game-hud > div:first-child {
+  background: #f1eadbef;
+  box-shadow: 0 3px 15px #25322318;
+  rotate: 0;
+  border-radius: 2px;
+}
+.interaction-prompt {
+  bottom: 14%;
+  rotate: 0;
+  background-color: #f2eadb;
+}
+.dialogue {
+  rotate: 0;
+  box-shadow: 0 8px 35px #182c202e;
+  background-color: #f4ecdc;
+}
+.dialogue.thought {
+  rotate: 0;
+  background-color: #e8e3da;
+}
+.dialogue:before {
+  height: 18px;
+  top: -7px;
+  background: #c5b28b66;
+}
+.paper-overlay {
+  rotate: 0;
+  background-color: #f1e8d8;
+}
+.journal-overlay {
+  width: min(900px, 100%);
+  min-height: 550px;
+  padding: 39px 58px 45px;
+  background-color: #f3ecdb;
+  box-shadow: 0 16px 70px #12291e50;
+  border-radius: 5px 12px 12px 5px;
+}
+.journal-overlay:before {
+  left: 26px;
+  top: 0;
+  bottom: 0;
+  height: auto;
+  width: 15px;
+  background: linear-gradient(90deg, #8b775c20, transparent);
+}
+.journal-overlay:after {
+  left: 44px;
+}
+.journal-tabs {
+  display: flex;
+  gap: 12px;
+  padding: 0 0 20px;
+  margin: 0 0 24px;
+  border-bottom: 1px solid #bcb39d66;
+}
+.journal-tabs button {
+  font: 13px var(--type);
+  padding: 12px 15px;
+  color: #536049;
+  min-height: 43px;
+}
+.journal-tabs button[aria-pressed="true"] {
+  background: #dcd2bb;
+  box-shadow: 1px 3px 8px #6e604319;
+}
+.memory-spread {
+  animation: paper-in 0.25s ease-out;
+}
+.memory-spread article {
+  margin: 18px 0 25px;
+  max-width: 65ch;
+}
+.memory-spread article h3 {
+  font: 24px var(--hand);
+  margin: 0 0 5px;
+  color: #4a5841;
+}
+.memory-spread article p {
+  font: 16px/1.65 Georgia;
+  margin: 0;
+  color: #505947;
+}
+.personal-note-label {
+  display: block;
+  font: 22px var(--hand);
+  margin: 30px 0 12px;
+}
+.personal-note-label span {
+  display: block;
+  font: 11px var(--sans);
+  margin-top: 6px;
+  color: #58604e;
+}
+.memory-spread textarea {
+  width: 100%;
+  min-height: 170px;
+  resize: vertical;
+  border: 1px solid #bbb198;
+  background: #f7f0e0;
+  font: 23px/1.5 var(--hand);
+  padding: 18px;
+  color: #3d4734;
+  caret-color: #536746;
+  border-radius: 3px;
+}
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 16px;
+}
+.note-actions > span {
+  font: 11px var(--sans);
+  color: #5a6552;
+}
+.walk-hint {
+  bottom: 23px;
+}
+.walk-hint > span {
+  background: #f0e8d9df;
+}
+.portrait-hint {
+  z-index: 2;
+}
+@media (max-width: 700px) {
+  .title-copy {
+    width: 88%;
+    padding: 29px 25px 24px;
+    left: 6%;
+    bottom: 32px;
+  }
+  .title-copy h1 {
+    font-size: clamp(32px, 8.6vw, 57px);
+  }
+  .title-keepsakes {
+    scale: 0.57;
+    transform-origin: top right;
+    top: 7%;
+  }
+  .mouse-capture-hint {
+    display: none;
+  }
+  .interaction-prompt {
+    bottom: 168px;
+  }
+  .journal-overlay {
+    width: 100%;
+    min-height: 0;
+    padding: 29px 26px;
+  }
+  .journal-tabs {
+    gap: 5px;
+    padding-bottom: 15px;
+    margin-bottom: 18px;
+  }
+  .journal-tabs button {
+    font-size: 11px;
+    padding: 10px;
+  }
+  .memory-spread article p {
+    font-size: 15px;
+  }
+  .memory-spread textarea {
+    font-size: 22px;
+  }
+  .note-actions {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .reticle {
+    width: 4px;
+    height: 4px;
+  }
+}

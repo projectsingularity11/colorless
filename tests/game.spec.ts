@@ -25,7 +25,14 @@ async function setup(page: Page, story?: Story, instant = true) {
   await page.evaluate(() => document.fonts.ready);
 }
 async function travel(page: Page, id: string) {
-  await page.getByRole("button", { name: "Places", exact: true }).click();
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-transition",
+    "false",
+    { timeout: 12000 },
+  );
+  if (await page.evaluate(() => !!document.pointerLockElement))
+    await page.keyboard.press("p");
+  else await page.getByRole("button", { name: "Places", exact: true }).click();
   await page.locator(`[data-place="${id}"]`).click();
   await expect(page.locator(".walking-note")).toHaveCount(0, {
     timeout: 15000,
@@ -34,6 +41,16 @@ async function travel(page: Page, id: string) {
     timeout: 5000,
   });
   await page.keyboard.press("e");
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-transition",
+    "false",
+    { timeout: 12000 },
+  );
+  await expect
+    .poll(() =>
+      page.locator(".world-fade").evaluate((e) => getComputedStyle(e).opacity),
+    )
+    .toBe("0");
 }
 async function clearDialogue(page: Page, choice = 0) {
   for (let i = 0; i < 80; i++) {
@@ -64,7 +81,7 @@ const tomorrow: Story = {
 test("complete first-person story, reflection, paper garden, bedtime, honest ending and replay", async ({
   page,
 }) => {
-  test.setTimeout(180000);
+  test.setTimeout(600000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await setup(page);
@@ -107,7 +124,18 @@ test("complete first-person story, reflection, paper garden, bedtime, honest end
   await travel(page, "bed");
   await expect(page.locator(".spoken")).toContainText("quilt");
   await clearDialogue(page);
-  await expect(page.locator(".scene-time")).toContainText("TUESDAY");
+  await expect(page.locator(".scene-time")).toContainText("TUESDAY", {
+    timeout: 20000,
+  });
+  await expect
+    .poll(
+      () =>
+        page
+          .locator(".world-fade")
+          .evaluate((e) => getComputedStyle(e).opacity),
+      { timeout: 15000 },
+    )
+    .toBe("0");
   await travel(page, "route-tory");
   await clearDialogue(page);
   await travel(page, "bench");
@@ -178,10 +206,10 @@ test("title desktop/mobile, supplied art, fullscreen, sound controls and touch m
   await page
     .getByRole("button", { name: "Move forward" })
     .dispatchEvent("pointercancel", { pointerId: 1 });
-  await expect(page.locator('.portrait-hint')).toBeVisible();
-  await page.screenshot({path:'.impeccable/review/mobile-exploration.png'});
+  await expect(page.locator(".portrait-hint")).toBeVisible();
+  await page.screenshot({ path: ".impeccable/review/mobile-exploration.png" });
   await travel(page, "notebook");
-  await expect(page.locator('.portrait-hint')).toHaveCount(0);
+  await expect(page.locator(".portrait-hint")).toHaveCount(0);
   await page.screenshot({ path: ".impeccable/review/mobile-dialogue.png" });
   await clearDialogue(page);
   await page.keyboard.press("Escape");
@@ -258,7 +286,10 @@ test("original score and mumble voices produce sound; master mute silences the o
   });
   await page.evaluate(() => {
     const native = window.AudioContext;
-    const target = window as unknown as { __analyser: AnalyserNode };
+    const target = window as unknown as {
+      __analyser: AnalyserNode;
+      __nativeOutput: AudioDestinationNode;
+    };
     window.AudioContext = class extends native {
       analyser: AnalyserNode;
       constructor() {
@@ -267,6 +298,7 @@ test("original score and mumble voices produce sound; master mute silences the o
         this.analyser.fftSize = 2048;
         this.analyser.connect(super.destination);
         target.__analyser = this.analyser;
+        target.__nativeOutput = super.destination;
       }
       get destination() {
         return (this.analyser || super.destination) as AudioDestinationNode;
@@ -284,13 +316,200 @@ test("original score and mumble voices produce sound; master mute silences the o
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("Sound Original music").check();
   await expect.poll(rms, { timeout: 5000 }).toBeGreaterThan(0.00001);
+  await page.keyboard.press("m");
+  await expect.poll(rms, { timeout: 3000 }).toBeLessThan(0.000001);
+  await page.keyboard.press("m");
+  await expect.poll(rms, { timeout: 5000 }).toBeGreaterThan(0.00001);
   await page.getByRole("slider", { name: "Music volume" }).fill("0");
+  await expect.poll(rms, { timeout: 3000 }).toBeLessThan(0.000001);
   await page.getByRole("button", { name: "Back to the story" }).click();
   await page.getByRole("button", { name: "Continue your story" }).click();
   await travel(page, "mina");
+  // Record actual output on the audio thread: software WebGL can block JS sampling
+  // throughout an entire short syllable. Worklet messages retain its measured peak.
+  await page.evaluate(async () => {
+    const target = window as unknown as {
+      __analyser: AnalyserNode;
+      __nativeOutput: AudioDestinationNode;
+      __voicePeak: number;
+      __stopVoiceCapture: () => void;
+    };
+    target.__voicePeak = 0;
+    const context = target.__analyser.context as AudioContext;
+    const url = URL.createObjectURL(
+      new Blob(
+        [
+          `
+      class OutputMeter extends AudioWorkletProcessor {
+        process(inputs) {
+          const data=inputs[0]?.[0];
+          if(data){let sum=0; for(const v of data)sum+=v*v;
+            const rms=Math.sqrt(sum/data.length);
+            if(rms>0.000001)this.port.postMessage(rms);
+          }
+          return true;
+        }
+      }
+      registerProcessor('colorless-output-meter',OutputMeter);
+    `,
+        ],
+        { type: "application/javascript" },
+      ),
+    );
+    await context.audioWorklet.addModule(url);
+    URL.revokeObjectURL(url);
+    const meter = new AudioWorkletNode(context, "colorless-output-meter");
+    meter.port.onmessage = (e) => {
+      target.__voicePeak = Math.max(target.__voicePeak, e.data);
+    };
+    target.__analyser.connect(meter);
+    meter.connect(target.__nativeOutput);
+    target.__stopVoiceCapture = () => {
+      target.__analyser.disconnect(meter);
+      meter.disconnect();
+      meter.port.close();
+    };
+  });
   await page.keyboard.press("Enter");
   await expect(page.locator(".choices")).toBeVisible();
-  await expect.poll(rms, { timeout: 3000 }).toBeGreaterThan(0.00001);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => (window as unknown as { __voicePeak: number }).__voicePeak,
+        ),
+      { timeout: 5000 },
+    )
+    .toBeGreaterThan(0.00001);
+  await page.evaluate(() =>
+    (
+      window as unknown as { __stopVoiceCapture: () => void }
+    ).__stopVoiceCapture(),
+  );
   await page.keyboard.press("m");
   await expect.poll(rms, { timeout: 3000 }).toBeLessThan(0.000001);
+});
+
+test("true 3D mouse-look, fixed model orientation, physical doors and a persistent notebook", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  await setup(page, {
+    ...initialStory,
+    scene: "morning",
+    bag: true,
+    incident: true,
+    blankPage: true,
+  });
+  await page.getByRole("button", { name: "Continue your story" }).click();
+  await page.getByRole("button", { name: "Click once to look freely" }).click();
+  await expect
+    .poll(() => page.evaluate(() => !!document.pointerLockElement))
+    .toBe(true);
+  const before = await page
+    .locator("canvas.world")
+    .getAttribute("data-diagnostics");
+  await page.mouse.move(300, 240);
+  await expect
+    .poll(async () => {
+      const d = JSON.parse(
+        (await page.locator("canvas.world").getAttribute("data-diagnostics"))!,
+      );
+      return d.yaw;
+    })
+    .not.toBe(JSON.parse(before!).yaw);
+  await page.keyboard.press("Escape");
+  if (await page.getByRole("dialog", { name: "A moment to breathe" }).count())
+    await page.getByRole("button", { name: "Keep going" }).click();
+  await travel(page, "door");
+  await expect(page.locator(".scene-time")).toContainText("HALLWAY");
+  await page.keyboard.press("j");
+  await page
+    .getByRole("button", { name: "Collected moments", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "A page of your own" })
+    .fill("My words matter. Even if I need a minute.");
+  await page.getByRole("button", { name: "Keep my note" }).click();
+  await expect(page.getByRole("status")).toContainText("note is kept");
+  await page.reload();
+  await page.getByRole("button", { name: "Continue your story" }).click();
+  await page.keyboard.press("j");
+  await page
+    .getByRole("button", { name: "Collected moments", exact: true })
+    .click();
+  await expect(page.getByRole("textbox")).toHaveValue(
+    "My words matter. Even if I need a minute.",
+  );
+});
+
+test("all modeled interactions have reachable unobstructed surfaces", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await page.route("**/src/main.tsx", (r) =>
+    r.fulfill({ contentType: "application/javascript", body: "" }),
+  );
+  await page.goto("/");
+  const failures = await page.evaluate(async () => {
+    const { World3D } = await import("/src/game/three/world.ts");
+    const { initialStory } = await import("/src/game/state.ts");
+    const { places, pathTo, spawnCamera, approachPoint, angleTo } =
+      await import("/src/game/camera.ts");
+    const base = {
+      ...initialStory,
+      incident: true,
+      blankPage: true,
+      bag: true,
+    };
+    const variants = [
+      initialStory,
+      { ...base, scene: "hallway" },
+      { ...base, scene: "garden" },
+      { ...base, scene: "garden", tory: true },
+      { ...base, scene: "garden", tory: true, pieces: 1 },
+      { ...base, scene: "garden", tory: true, pieces: 2 },
+      { ...base, scene: "garden", tory: true, carrying: true },
+      { ...base, scene: "garden", tory: true, pieces: 3, gardenDone: true },
+      { ...base, scene: "evening", journalPacked: true },
+      { ...base, scene: "tomorrow" },
+      { ...base, scene: "tomorrow", connected: "Tory" },
+    ];
+    const world = new World3D(
+        document.createElement("canvas"),
+        initialStory,
+        false,
+      ),
+      failures = [];
+    for (const story of variants) {
+      world.rebuild(story, false);
+      for (const p of places(story)) {
+        const a = world.anchor(p.id);
+        if (!a) {
+          failures.push(`${story.scene}:${p.id} missing anchor`);
+          continue;
+        }
+        const target = { ...p, worldX: a.x, z: a.z };
+        const path = pathTo(
+          story.scene,
+          spawnCamera(story.scene),
+          approachPoint(target, story.scene, world.colliders()),
+          world.colliders(),
+        );
+        if (!path.length) {
+          failures.push(`${story.scene}:${p.id} unreachable`);
+          continue;
+        }
+        const cam = path.at(-1),
+          yaw = angleTo(cam, a),
+          pitch = Math.atan2(a.y - 1.64, Math.hypot(a.x - cam.x, a.z - cam.z));
+        world.setCamera({ ...cam, yaw }, pitch);
+        if (world.focused(story)?.id !== p.id)
+          failures.push(`${story.scene}:${p.id} obstructed`);
+      }
+    }
+    world.dispose();
+    return failures;
+  });
+  expect(failures).toEqual([]);
 });

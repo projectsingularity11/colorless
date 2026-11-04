@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import GameCanvas from "./components/GameCanvas";
 import Overlay from "./components/Overlay";
 import Portrait from "./components/Portrait";
+import { readPersonalNote, writePersonalNote } from "./game/journal";
 import Dialogue from "./components/Dialogue";
 import {
   initialStory,
@@ -153,7 +154,10 @@ export default function App() {
   const [ending, setEnding] = useState(0);
   const [seated, setSeated] = useState(false);
   const [storageOk, setStorageOk] = useState(true);
-  const [sceneFade, setSceneFade] = useState(false);
+  const [pendingScene, setPendingScene] = useState<Story["scene"] | null>(null);
+  const [personalNote, setPersonalNote] = useState(readPersonalNote);
+  const [noteSaved, setNoteSaved] = useState(false);
+  const [journalPage, setJournalPage] = useState<"words" | "memories">("words");
   const keys = useRef(new Set<string>()),
     move = useRef(0),
     interactRef = useRef<Interactable | null>(null),
@@ -164,8 +168,8 @@ export default function App() {
   dialogRef.current = dialog;
   modeRef.current = mode;
   modalRef.current = modal;
-  const latest = useRef({ story, settings });
-  latest.current = { story, settings };
+  const latest = useRef({ story, settings, pendingScene });
+  latest.current = { story, settings, pendingScene };
   const act = (e: StoryEvent) => setStory((s) => progress(s, e));
   const talk = (conversation: Conversation, done = () => {}) => {
     keys.current.clear();
@@ -174,17 +178,19 @@ export default function App() {
     setDialog({ conversation, node: conversation.start, done });
   };
   const go = (scene: Story["scene"]) => {
-    setSceneFade(true);
-    act({ type: "scene", scene });
+    setPendingScene(scene);
     setNear(null);
     setDestination(null);
     setExploring(false);
+    keys.current.clear();
+    move.current = 0;
   };
-  useEffect(() => {
-    if (!sceneFade) return;
-    const t = setTimeout(() => setSceneFade(false), 650);
-    return () => clearTimeout(t);
-  }, [sceneFade]);
+  const finishSceneExit = () => {
+    if (pendingScene) {
+      act({ type: "scene", scene: pendingScene });
+      setPendingScene(null);
+    }
+  };
   useEffect(() => {
     saveSettings(settings);
     audio.configure(settings);
@@ -230,7 +236,7 @@ export default function App() {
     setDialog(null);
     setModal(null);
     setMode("play");
-    setSceneFade(true);
+    setPendingScene(null);
     void audio.setEnabled(settings.audio);
   };
   const continueGame = () => {
@@ -253,6 +259,7 @@ export default function App() {
   const interact = () => {
     if (modalRef.current || dialogRef.current || modeRef.current !== "play")
       return;
+    if (pendingScene) return;
     const target = interactRef.current;
     if (!target) return;
     const s = latest.current.story;
@@ -340,6 +347,13 @@ export default function App() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
+      const editable =
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLInputElement &&
+          ["text", "search"].includes(e.target.type)) ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable);
+      if (editable && key !== "escape") return;
+      if (latest.current.pendingScene && !["m", "f"].includes(key)) return;
       if (
         [
           "arrowleft",
@@ -400,6 +414,11 @@ export default function App() {
             target.click();
           else confirmRef.current?.();
         }
+        return;
+      }
+      if (key === "p") {
+        e.preventDefault();
+        setExploring((v) => !v);
         return;
       }
       if (key === "j") {
@@ -474,16 +493,34 @@ export default function App() {
       </header>
       <div
         ref={stageRef}
-        className={`stage ${mode === "title" ? "title-stage" : ""} ${sceneFade ? "scene-fade" : ""}`}
+        data-transition={pendingScene ? "true" : "false"}
+        aria-busy={!!pendingScene}
+        className={`stage ${mode === "title" ? "title-stage" : ""}`}
       >
         <GameCanvas
           story={story}
+          pendingScene={pendingScene}
+          onExitComplete={finishSceneExit}
+          onInteract={interact}
+          menuOpen={!!modal || exploring}
+          journalOpen={modal === "journal" || modal === "blank"}
+          speaker={
+            dialog && !dialog.conversation.lines[dialog.node].thought
+              ? dialog.conversation.lines[dialog.node].speaker
+              : null
+          }
           resetKey={resetKey}
           destination={destination}
           onArrive={() => setDestination(null)}
           settings={settings}
           title={mode === "title"}
-          blocked={!!dialog || !!modal || mode !== "play"}
+          blocked={
+            !!dialog ||
+            !!modal ||
+            exploring ||
+            !!pendingScene ||
+            mode !== "play"
+          }
           seated={seated}
           move={move}
           keys={keys}
@@ -576,7 +613,7 @@ export default function App() {
                 <button
                   className="places-button"
                   onClick={() => setExploring((e) => !e)}
-                  disabled={!!dialog || !!modal}
+                  disabled={!!dialog || !!modal || !!pendingScene}
                   aria-expanded={exploring}
                 >
                   Places{" "}
@@ -649,7 +686,8 @@ export default function App() {
               <nav className="places-menu" aria-label="Find your way">
                 <h2>Around you</h2>
                 <p>
-                  Choose a place to walk over. Or use W A S D and drag to look.
+                  Choose a place to approach. W A S D moves; click the world
+                  once for mouse-look.
                 </p>
                 {interactables(story).map((p) => (
                   <button
@@ -672,7 +710,7 @@ export default function App() {
                 <button onClick={() => setDestination(null)}>Stop</button>
               </p>
             )}
-            {!dialog && !modal && near && (
+            {!dialog && !modal && !pendingScene && near && (
               <button className="interaction-prompt" onClick={interact}>
                 <kbd>E</kbd>
                 {near.label}
@@ -683,7 +721,7 @@ export default function App() {
               <div className="walk-hint">
                 <span>
                   <kbd>A</kbd>
-                  <kbd>D</kbd> to move · W / S forward / back · drag to look
+                  <kbd>D</kbd> to move · W / S forward / back · mouse to look
                 </span>
                 <span>
                   <kbd>J</kbd> notebook
@@ -700,15 +738,17 @@ export default function App() {
                 confirmRef={confirmRef}
               />
             )}
-            {!dialog && !modal && <p className="portrait-hint">
-              Drag to look around. Places helps you find your way.
-            </p>}
+            {!dialog && !modal && (
+              <p className="portrait-hint">
+                Swipe to look. Places helps you find your way.
+              </p>
+            )}
             <div className="touch-controls" aria-label="Touch controls">
               <div className="touch-dpad">
                 <button
                   className="touch-forward"
                   aria-label="Move forward"
-                  disabled={!!dialog || !!modal}
+                  disabled={!!dialog || !!modal || !!pendingScene}
                   onPointerDown={(e) => {
                     e.currentTarget.setPointerCapture(e.pointerId);
                     keys.current.add("w");
@@ -730,7 +770,7 @@ export default function App() {
                 <button
                   className="touch-back"
                   aria-label="Move back"
-                  disabled={!!dialog || !!modal}
+                  disabled={!!dialog || !!modal || !!pendingScene}
                   onPointerDown={(e) => {
                     e.currentTarget.setPointerCapture(e.pointerId);
                     keys.current.add("s");
@@ -751,7 +791,7 @@ export default function App() {
                 </button>
                 <button
                   aria-label="Move left"
-                  disabled={!!dialog || !!modal}
+                  disabled={!!dialog || !!modal || !!pendingScene}
                   onPointerDown={(e) => {
                     e.currentTarget.setPointerCapture(e.pointerId);
                     move.current = -1;
@@ -764,7 +804,7 @@ export default function App() {
                 </button>
                 <button
                   aria-label="Move right"
-                  disabled={!!dialog || !!modal}
+                  disabled={!!dialog || !!modal || !!pendingScene}
                   onPointerDown={(e) => {
                     e.currentTarget.setPointerCapture(e.pointerId);
                     move.current = 1;
@@ -980,7 +1020,8 @@ export default function App() {
                 continue
               </p>
               <p>
-                Arrow keys — look / walk · drag — look · <kbd>J</kbd> — notebook
+                Arrow keys — look / walk · click once for mouse-look ·{" "}
+                <kbd>J</kbd> — notebook
               </p>
               <p>
                 <kbd>Esc</kbd> — pause / close · <kbd>M</kbd> — sound · F —
@@ -1015,7 +1056,8 @@ export default function App() {
             </p>
             <p className="fine-print">
               Character artwork provided for COLORLESS. Original soundtrack,
-              paper world, and little voices. Typefaces: Special Elite (Apache 2.0) and Caveat (SIL Open Font License).
+              paper world, and little voices. Typefaces: Special Elite (Apache
+              2.0) and Caveat (SIL Open Font License).
             </p>
             <button className="text-button" onClick={() => setModal(null)}>
               Return to the garden{" "}
@@ -1028,6 +1070,14 @@ export default function App() {
             <div className="pause-actions">
               <button className="primary-button" onClick={() => setModal(null)}>
                 Keep going <Arrow />
+              </button>
+              <button
+                onClick={() => {
+                  setModal(null);
+                  setExploring(true);
+                }}
+              >
+                Find a place
               </button>
               <button onClick={openJournal}>Open your notebook</button>
               <button onClick={() => setModal("settings")}>
@@ -1066,82 +1116,166 @@ export default function App() {
             onClose={() => setModal(null)}
             className="journal-overlay"
           >
+            <nav className="journal-tabs" aria-label="Notebook pages">
+              <button
+                onClick={() => setJournalPage("words")}
+                aria-pressed={journalPage === "words"}
+              >
+                Find the words
+              </button>
+              <button
+                onClick={() => setJournalPage("memories")}
+                aria-pressed={journalPage === "memories"}
+              >
+                Collected moments
+              </button>
+            </nav>
             <div className="journal-botanical" aria-hidden="true">
               <BrandFlower />
             </div>
             <p className="journal-date">
               Monday, a small collection of things.
             </p>
-            {story.board && (
-              <blockquote>
-                “You don’t have to bloom at the same time as everyone else.”
-                <cite>— The hallway noticeboard</cite>
-              </blockquote>
-            )}
-            {story.gardenDone && (
-              <p className="journal-memory">
-                A paper garden. A few gaps. Tory said those could stay.
-              </p>
-            )}
-            {story.approach && (
-              <p className="written-sentence">{sentences[story.approach]}</p>
-            )}
-            {story.scene === "evening" && !story.journalPacked ? (
+            {journalPage === "memories" ? (
+              <section className="memory-spread">
+                <p className="journal-date">Pages kept along the way</p>
+                <article>
+                  <h3>A folded corner</h3>
+                  <p>
+                    {story.blankPage
+                      ? "The morning you couldn’t write a sentence. You marked the page instead. Something happened here."
+                      : "There is room for the things you haven’t found words for yet."}
+                  </p>
+                </article>
+                {story.mina && (
+                  <article>
+                    <h3>The answer underneath</h3>
+                    <p>
+                      Mina asked. You said you were fine. There was another
+                      answer underneath it.
+                    </p>
+                  </article>
+                )}
+                {story.gardenDone && (
+                  <article>
+                    <h3>A garden with gaps</h3>
+                    <p>
+                      Tory held the crooked leaf up to the light. The gaps could
+                      stay.
+                    </p>
+                  </article>
+                )}
+                <label className="personal-note-label" htmlFor="personal-note">
+                  A page of your own{" "}
+                  <span>Optional. These words stay in this browser.</span>
+                </label>
+                <textarea
+                  id="personal-note"
+                  value={personalNote}
+                  maxLength={2000}
+                  onChange={(e) => {
+                    setPersonalNote(e.target.value);
+                    setNoteSaved(false);
+                  }}
+                  placeholder="Start anywhere. Even one word is enough."
+                />
+                <div className="note-actions">
+                  <button
+                    className="primary-button"
+                    onClick={() =>
+                      setNoteSaved(writePersonalNote(personalNote))
+                    }
+                  >
+                    Keep my note <Arrow />
+                  </button>
+                  <span role="status">
+                    {noteSaved
+                      ? "Your note is kept here."
+                      : `${personalNote.length} / 2000`}
+                  </span>
+                </div>
+              </section>
+            ) : (
               <>
-                {!journalStep ? (
+                {story.board && (
+                  <blockquote>
+                    “You don’t have to bloom at the same time as everyone else.”
+                    <cite>— The hallway noticeboard</cite>
+                  </blockquote>
+                )}
+                {story.gardenDone && (
+                  <p className="journal-memory">
+                    A paper garden. A few gaps. Tory said those could stay.
+                  </p>
+                )}
+                {story.approach && (
+                  <p className="written-sentence">
+                    {sentences[story.approach]}
+                  </p>
+                )}
+                {story.scene === "evening" && !story.journalPacked ? (
                   <>
-                    <h3>Maybe I could start with…</h3>
-                    <div className="journal-choices">
-                      <button onClick={() => setJournalStep("morning")}>
-                        This morning…
-                      </button>
-                      <button onClick={() => setJournalStep("explain")}>
-                        I don’t know how to explain it, but…
-                      </button>
-                      <button onClick={() => setJournalStep("listen")}>
-                        Could you…
-                      </button>
-                      <button
-                        className="writing-choice"
-                        onClick={() => setJournalStep("written")}
-                      >
-                        I’d rather write it down.
-                      </button>
-                    </div>
+                    {!journalStep ? (
+                      <>
+                        <h3>Maybe I could start with…</h3>
+                        <div className="journal-choices">
+                          <button onClick={() => setJournalStep("morning")}>
+                            This morning…
+                          </button>
+                          <button onClick={() => setJournalStep("explain")}>
+                            I don’t know how to explain it, but…
+                          </button>
+                          <button onClick={() => setJournalStep("listen")}>
+                            Could you…
+                          </button>
+                          <button
+                            className="writing-choice"
+                            onClick={() => setJournalStep("written")}
+                          >
+                            I’d rather write it down.
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <h3>One sentence is enough.</h3>
+                        <p className="sentence-slip">
+                          {sentences[journalStep]}
+                        </p>
+                        <p className="fine-print">
+                          You don’t have to say it perfectly. You don’t even
+                          have to say it out loud.
+                        </p>
+                        <button
+                          className="primary-button"
+                          onClick={() => finishWriting(journalStep)}
+                        >
+                          Keep these words <Arrow />
+                        </button>
+                        <button
+                          className="text-button"
+                          onClick={() => setJournalStep(null)}
+                        >
+                          Try a different beginning
+                        </button>
+                      </>
+                    )}
                   </>
                 ) : (
                   <>
-                    <h3>One sentence is enough.</h3>
-                    <p className="sentence-slip">{sentences[journalStep]}</p>
-                    <p className="fine-print">
-                      You don’t have to say it perfectly. You don’t even have to
-                      say it out loud.
+                    <p className="journal-prompt">
+                      {story.approach
+                        ? "One honest sentence. Whenever you’re ready."
+                        : "Half a page of thoughts. None of them finished. There’s still room."}
                     </p>
                     <button
-                      className="primary-button"
-                      onClick={() => finishWriting(journalStep)}
-                    >
-                      Keep these words <Arrow />
-                    </button>
-                    <button
                       className="text-button"
-                      onClick={() => setJournalStep(null)}
+                      onClick={() => setModal(null)}
                     >
-                      Try a different beginning
+                      Close the notebook{" "}
                     </button>
                   </>
                 )}
-              </>
-            ) : (
-              <>
-                <p className="journal-prompt">
-                  {story.approach
-                    ? "One honest sentence. Whenever you’re ready."
-                    : "Half a page of thoughts. None of them finished. There’s still room."}
-                </p>
-                <button className="text-button" onClick={() => setModal(null)}>
-                  Close the notebook{" "}
-                </button>
               </>
             )}
           </Overlay>

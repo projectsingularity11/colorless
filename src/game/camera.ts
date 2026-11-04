@@ -1,3 +1,4 @@
+import { solidLayout } from "./layout";
 import type { Scene, Story } from "./state";
 import { interactables, type Interactable } from "./scenes";
 export interface Vec {
@@ -53,20 +54,9 @@ export function spawnCamera(scene: Scene): Camera {
   return { x: 0, z: 5.2, yaw: 0 };
 }
 export function obstacles(scene: Scene): Box[] {
-  return scene === "morning" || scene === "evening"
-    ? [
-        { x: -4.5, z: 1.1, w: 2.4, d: 2.7 },
-        { x: -2, z: -4.5, w: 2.8, d: 1.3 },
-      ]
-    : scene === "hallway"
-      ? [{ x: -5.9, z: -3, w: 1, d: 3 }]
-      : [
-          { x: -3.8, z: -4.6, w: 1.2, d: 1.2 },
-          { x: 2.7, z: -1.9, w: 2.1, d: 0.9 },
-          { x: -0.4, z: -3.6, w: 2.7, d: 0.7 },
-        ];
+  return solidLayout(scene);
 }
-export function canWalk(p: Vec, scene: Scene) {
+export function canWalk(p: Vec, scene: Scene, boxes: Box[] = obstacles(scene)) {
   const b = roomBounds;
   if (
     p.x < b.minX + 0.3 ||
@@ -75,20 +65,28 @@ export function canWalk(p: Vec, scene: Scene) {
     p.z > b.maxZ - 0.3
   )
     return false;
-  return !obstacles(scene).some(
-    (o) =>
-      Math.abs(p.x - o.x) < o.w / 2 + 0.24 &&
-      Math.abs(p.z - o.z) < o.d / 2 + 0.24,
-  );
+  return !boxes.some((o) => {
+    const x = Math.max(Math.abs(p.x - o.x) - o.w / 2, 0),
+      z = Math.max(Math.abs(p.z - o.z) - o.d / 2, 0);
+    return x * x + z * z < 0.24 * 0.24;
+  });
 }
 export function moveCamera(
   camera: Camera,
   dx: number,
   dz: number,
   scene: Scene,
+  boxes: Box[] = obstacles(scene),
 ) {
-  if (canWalk({ x: camera.x + dx, z: camera.z }, scene)) camera.x += dx;
-  if (canWalk({ x: camera.x, z: camera.z + dz }, scene)) camera.z += dz;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.1));
+  for (let step = 0; step < steps; step++) {
+    const sx = dx / steps,
+      sz = dz / steps;
+    if (canWalk({ x: camera.x + sx, z: camera.z }, scene, boxes))
+      camera.x += sx;
+    if (canWalk({ x: camera.x, z: camera.z + sz }, scene, boxes))
+      camera.z += sz;
+  }
 }
 export function angleTo(camera: Camera, target: Vec) {
   return Math.atan2(target.x - camera.x, -(target.z - camera.z));
@@ -117,7 +115,12 @@ export function nearestPlace(story: Story, camera: Camera): Place | null {
   );
 }
 // Bounded grid A* lets point-and-click exploration respect the same collisions as keys.
-export function pathTo(scene: Scene, start: Vec, target: Vec): Vec[] {
+export function pathTo(
+  scene: Scene,
+  start: Vec,
+  target: Vec,
+  boxes: Box[] = obstacles(scene),
+): Vec[] {
   const step = 0.5;
   const snap = (p: Vec) => ({
     x: Math.round(p.x / step),
@@ -126,6 +129,23 @@ export function pathTo(scene: Scene, start: Vec, target: Vec): Vec[] {
   const key = (p: Vec) => `${p.x},${p.z}`;
   const a = snap(start),
     b = snap(target);
+  if (!canWalk({ x: b.x * step, z: b.z * step }, scene, boxes)) {
+    const candidates: Vec[] = [];
+    for (let dx = -2; dx <= 2; dx++)
+      for (let dz = -2; dz <= 2; dz++) {
+        const n = { x: b.x + dx, z: b.z + dz };
+        if (canWalk({ x: n.x * step, z: n.z * step }, scene, boxes))
+          candidates.push(n);
+      }
+    candidates.sort(
+      (p, q) =>
+        Math.hypot(p.x * step - target.x, p.z * step - target.z) -
+        Math.hypot(q.x * step - target.x, q.z * step - target.z),
+    );
+    if (!candidates.length) return [];
+    b.x = candidates[0].x;
+    b.z = candidates[0].z;
+  }
   const open = [a],
     from = new Map<string, Vec>(),
     g = new Map([[key(a), 0]]);
@@ -139,7 +159,7 @@ export function pathTo(scene: Scene, start: Vec, target: Vec): Vec[] {
         (g.get(key(q))! + Math.hypot(q.x - b.x, q.z - b.z)),
     );
     const p = open.shift()!;
-    if (Math.hypot(p.x - b.x, p.z - b.z) < 1.1) {
+    if (Math.hypot(p.x - b.x, p.z - b.z) < 0.1) {
       found = p;
       break;
     }
@@ -152,7 +172,10 @@ export function pathTo(scene: Scene, start: Vec, target: Vec): Vec[] {
     ]) {
       const n = { x: p.x + dx, z: p.z + dz },
         k = key(n);
-      if (seen.has(k) || !canWalk({ x: n.x * step, z: n.z * step }, scene))
+      if (
+        seen.has(k) ||
+        !canWalk({ x: n.x * step, z: n.z * step }, scene, boxes)
+      )
         continue;
       const cost = g.get(key(p))! + 1;
       if (cost < (g.get(k) ?? Infinity)) {
@@ -170,15 +193,51 @@ export function pathTo(scene: Scene, start: Vec, target: Vec): Vec[] {
     if (!previous) break;
     found = previous;
   }
-  return path;
+  const smooth: Vec[] = [];
+  let origin = start,
+    index = 0;
+  while (index < path.length) {
+    let far = index;
+    for (let next = index + 1; next < path.length; next++) {
+      const target = path[next],
+        distance = Math.hypot(target.x - origin.x, target.z - origin.z),
+        count = Math.max(1, Math.ceil(distance / 0.1));
+      let clear = true;
+      for (let n = 1; n <= count; n++) {
+        if (
+          !canWalk(
+            {
+              x: origin.x + ((target.x - origin.x) * n) / count,
+              z: origin.z + ((target.z - origin.z) * n) / count,
+            },
+            scene,
+            boxes,
+          )
+        ) {
+          clear = false;
+          break;
+        }
+      }
+      if (clear) far = next;
+      else break;
+    }
+    smooth.push(path[far]);
+    origin = path[far];
+    index = far + 1;
+  }
+  return smooth;
 }
-export function approachPoint(p: Place, scene: Scene): Vec {
+export function approachPoint(
+  p: Place,
+  scene: Scene,
+  boxes: Box[] = obstacles(scene),
+): Vec {
   for (const angle of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI]) {
     const point = {
       x: p.worldX + Math.sin(angle) * 1.7,
       z: p.z + Math.cos(angle) * 1.7,
     };
-    if (canWalk(point, scene)) return point;
+    if (canWalk(point, scene, boxes)) return point;
   }
   return { x: p.worldX, z: p.z + 1.7 };
 }

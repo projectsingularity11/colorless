@@ -142,3 +142,28 @@ test("a reload after the third paper piece retains its final conversation", () =
   assert.ok(validateSave({ version: 2, story: s }));
   assert.ok(interactables(s).some((i) => i.id === "display"));
 });
+test("swept player collision cannot tunnel through furniture or characters", async () => {
+  const { moveCamera, canWalk } = await import("../src/game/camera");
+  const p = { x: -2, z: 0, yaw: 0 };
+  moveCamera(p, 0, -20, "morning");
+  assert.ok(p.z > -2.1, "chair stops a large movement step");
+  assert.ok(canWalk(p, "morning"));
+  const person = { x: 0.6, z: 1, yaw: 0 };
+  moveCamera(person, 0, -8, "hallway");
+  assert.ok(person.z > -1.2, "Mina has a solid personal footprint");
+  const { solidLayout } = await import("../src/game/layout");
+  for (const [scene, kind] of [
+    ["hallway", "fountain"],
+    ["hallway", "Poppy"],
+    ["garden", "display"],
+  ] as const) {
+    const solid = solidLayout(scene).find((s) => s.kind === kind)!;
+    assert.ok(solid, `${kind} has a measured footprint`);
+    const camera = { x: solid.x, z: solid.z + 2, yaw: 0 };
+    moveCamera(camera, 0, -8, scene);
+    assert.ok(
+      camera.z >= solid.z + solid.d / 2 + 0.23,
+      `${kind} stops swept movement`,
+    );
+  }
+});
