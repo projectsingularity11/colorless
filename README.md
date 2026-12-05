@@ -13,13 +13,11 @@ npm run build
 npm run preview
 ```
 
-## What changed in the 3D edition
+## This edition
 
-The old software-projected shapes and camera-facing character images are replaced with Three.js/WebGL meshes. Flower heads, petals, eyes, limbs, leaves and satchels have volume and fixed world orientation. Wood, stone, cotton, paper, ceramic, and metal use physically based materials, local procedural surface textures, environment lighting, and actual shadow maps. The supplied PDF's character silhouettes and palettes remain the identity reference; its original drawings remain in scrapbook UI portraits only.
+Colorless is a first-person story about Sonya, a project, and two days when “I’m fine” doesn’t quite cover it. The bedroom, hallway, and courtyard use licensed photographed skies and surfaces adapted to the game’s 3D sets. CC0 skinned actors preserve collision and conversation targets while playing baked character motion. The chapter palette shifts from cool low chroma to warm choices and an open final room. The three support routes lead to route-specific codas.
 
-The bedroom has a framed bed, rounded mattress, creased sheet, draped quilt, pillows, wooden furniture, curtain folds, a ceramic plant, and a modeled hinged notebook. The courtyard has a branching tree with instanced curved leaves, dimensional bench/table/display, planting beds and architectural window frames. No world object uses a camera-facing PNG.
-
-A door rotates on its hinge before the camera passes through it and the screen fades to white. The next scene fades in. Story advancement is driven by the completed animation callback. Music and voice synthesis remain unchanged from the approved version.
+A door rotates and camera motion carries the player to the next scene; reduced-motion mode skips the animated travel, without changing progress. Some world props and the notebook retain their interactive geometry from the previous edition.
 
 ## Controls
 
@@ -45,9 +43,9 @@ The complete five-scene story includes the family incident, immediate blank-page
 
 ## Audio and assets
 
-The original local score, room reverb, interaction tones, and character mumbles are preserved. Master sound and separate music/voice volumes are in Settings. Audio begins only after a gesture. No external streams or API keys are needed.
+The piano track is Kistol’s 25-second CC0 recording “Sadness”, decoded into one looping buffer. Two recorded CC BY effects replace synthesized scene cues. Dialogue is captioned and does not require sound. Master mute and separate piano/effects levels are in Settings. Audio begins only after a gesture. No external streams or API keys are needed.
 
-Special Elite uses Apache 2.0; Caveat uses SIL OFL. Licenses are in `public/licenses`. `public/art` documents the user-supplied character reference. All world geometry and surface textures are authored locally in the project.
+Special Elite uses Apache 2.0; Caveat uses SIL OFL. Licenses are in `public/licenses`. `public/art` documents the user-supplied character reference. The exact upstream models, panoramas, maps, and recordings are in [asset credits](public/vendor/CREDITS.md).
 
 ## Modules
 
@@ -59,7 +57,7 @@ Special Elite uses Apache 2.0; Caveat uses SIL OFL. Licenses are in `public/lice
 - `src/components/GameCanvas.tsx`: first-person input, Pointer Lock, camera, assisted travel, animation-completed scene transitions.
 - `src/game/state.ts`, `dialogue.ts`, `scenes.ts`: narrative states, saves, complete dialogue and available interactions.
 - `src/game/journal.ts`: local personal-note persistence.
-- `src/game/audio.ts`: preserved original soundtrack and voices.
+- `src/game/audio.ts`: licensed recording playback and master/effects settings.
 
 ## Checks
 
@@ -68,7 +66,7 @@ npm test
 npm run test:e2e
 ```
 
-Browser tests use `/usr/bin/chromium` with SwiftShader enabled in this cloud workspace. On another machine install Playwright's Chromium and adjust `executablePath`. Functional browser checks use a moderate viewport; visual checks explicitly capture desktop and portrait sizes. No lint runner is configured.
+Browser tests support Playwright Chromium, or set `CHROMIUM_EXECUTABLE` for an installed browser. SwiftShader is enabled for cloud checks. Functional browser checks use a moderate viewport; visual checks explicitly capture desktop and portrait sizes. No lint runner is configured.
 
 ## Deploy
 
@@ -79,7 +77,7 @@ npx vercel login
 npx vercel --prod
 ```
 
-The repository is pushed to GitHub main. Direct Vercel deployment has been blocked by missing account credentials. Cloud-environment publication is a separate operation.
+Production: https://colorless-three.vercel.app. The existing Vercel project tracks GitHub main.
 
 ## Practical limits
 

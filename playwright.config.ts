@@ -9,12 +9,12 @@ export default defineConfig({
     headless: true,
     viewport: { width: 960, height: 640 },
     launchOptions: {
-      executablePath: "/usr/bin/chromium",
-      args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
+      executablePath: process.env.CHROMIUM_EXECUTABLE || undefined,
+      args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--disable-dev-shm-usage"],
     },
   },
   webServer: {
-    command: "npm run dev -- --port 5173",
+    command: "npm run dev -- --host 127.0.0.1 --port 5173",
     url: "http://127.0.0.1:5173",
     reuseExistingServer: true,
     timeout: 30000,

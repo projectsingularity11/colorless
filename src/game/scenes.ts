@@ -70,7 +70,7 @@ export function objective(s: Story): string {
           : "Put the notebook in your schoolbag.";
     case "tomorrow":
       return s.connected
-        ? "Sit with Tory for a little while."
+        ? s.connected === "Ms. Iris" ? "Take a quiet minute at the bench." : `Sit with ${s.connected} for a little while.`
         : "Choose someone. Try one honest sentence.";
   }
 }
@@ -136,7 +136,7 @@ export function interactables(s: Story): Interactable[] {
       ];
     case "tomorrow":
       return s.connected
-        ? [{ id: "bench", x: 650, label: "Sit with Tory" }]
+        ? [{ id: "bench", x: 650, label: "Sit on the bench" }]
         : [
             { id: "route-mina", x: 370, label: "Talk to Mina" },
             { id: "route-tory", x: 700, label: "Talk to Tory" },

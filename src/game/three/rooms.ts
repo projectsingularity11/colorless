@@ -13,14 +13,16 @@ import {
   clothHeight,
   mark,
 } from "./geometry";
-import { flower, plant, tree, type FlowerModel } from "./flora";
+import { flower, plant, tree } from "./flora";
+import { actor, type ActorModel } from "./cast";
+import { dress } from "./props";
 import type { Scene, Story } from "../state";
 import type { CharacterName } from "../art";
 import { solidLayout, type Solid } from "../layout";
 export interface SetWorld {
   root: T.Group;
   solids: Solid[];
-  flowers: FlowerModel[];
+  flowers: ActorModel[];
   targets: Map<string, T.Object3D>;
   anchors: Map<string, T.Vector3>;
   doors: T.Group[];
@@ -411,7 +413,7 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
     root = new T.Group(),
     targets = new Map<string, T.Object3D>(),
     anchors = new Map<string, T.Vector3>(),
-    flowers: FlowerModel[] = [],
+    flowers: ActorModel[] = [],
     doors: T.Group[] = [];
   let bookCover = new T.Group(),
     notebook = new T.Group(),
@@ -433,7 +435,7 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
   );
   sun.position.set(inside ? -8 : -4.5, 9, inside ? -9 : 2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(1536, 1536);
   sun.shadow.camera.left = -10;
   sun.shadow.camera.right = 10;
   sun.shadow.camera.top = 10;
@@ -451,14 +453,14 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
     inside ? 1.55 : 1.8,
   );
   root.add(ambient);
-  const fill = new T.PointLight("#fff0da", inside ? 7 : 1, 11, 2);
-  fill.position.set(-1.2, 3, 1);
+  const fill = new T.PointLight(sceneName === "evening" ? "#ecb388" : "#d2a685", inside ? (sceneName === "evening" ? 9 : 2.4) : 0.7, 10, 2);
+  fill.position.set(inside ? -1.16 : -3, inside ? 1.54 : 3, inside ? -4.4 : 0.8);
   root.add(fill);
   // Furniture, walls and floor are lit volumes; printed surfaces are fixed to their meshes.
   rounded(
     root,
     [13.6, 0.18, 12.8],
-    inside ? m.floor : m.stone,
+    inside ? m.floor : hall ? m.stone : m.path,
     [0, -0.1, 0.4],
     0.04,
   ).castShadow = false;
@@ -501,6 +503,11 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
     rounded(root, [0.18, 4.25, 12.8], m.wall, [-6.7, 2.125, 0.4]);
     rounded(root, [0.18, 4.25, 12.8], m.wall, [6.7, 2.125, 0.4]);
     rounded(root, [13.5, 0.12, 12.8], m.wall, [0, 4.3, 0.4]);
+    rounded(root, [13.5, 4.25, 0.18], m.wall, [0, 2.125, 6.78]);
+    for (const side of [-1,1]) {
+      rounded(root, [0.045, 0.95, 12.7], m.sageCloth, [side*6.59, 0.56, 0.4], 0.015);
+      rounded(root, [0.08, 0.055, 12.7], m.trim, [side*6.54, 1.055, 0.4], 0.015);
+    }
     for (const side of [-1, 1])
       rounded(root, [0.07, 0.16, 12.8], m.trim, [side * 6.59, 0.08, 0.4], 0.01);
     const bedroomWindow = windowModel(root, m, -4.7, -5.75);
@@ -510,6 +517,10 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
     scenery.position.set(-6, 0, -10);
     scenery.scale.setScalar(1.3);
     root.add(scenery);
+    const wash = new T.SpotLight(sceneName==="evening"?"#a4b8df":"#d3dbdc",sceneName==="evening"?15:51, 13, .59, .48, 1.6);
+    wash.position.set(-4.75,3.15,-5.35);
+    wash.target.position.set(0,.55,0.4);
+    root.add(wash, wash.target);
     register("bed", bed(root, m), [-4.4, 0.85, 1.6]);
     table(root, m, -2, -4.5, 2.8, 1.2);
     chair(root, m, -2, -2.65);
@@ -552,10 +563,15 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
       [-0.16, 0.57, 0],
       [0, 0, -0.3],
     );
+    dress(root,"desk_lamp_arm_01",[-0.89,0.94,-4.59],0.61,Math.PI*0.36,deskLamp);
+    dress(root,"side_table_01",[-3.25,0,-1.45],0.61,Math.PI*0.12);
     const p = plant(m, 1.1);
     p.position.set(-4.8, 0, -1.8);
     root.add(p);
     register("plant", p, [-4.8, 0.59, -1.8]);
+    // Keep the authored interaction silhouette even if the material set is streaming.
+    dress(root,"potted_plant_04",[-5.12,0,-2.3],0.93,0.12);
+
     const cabinet = local(root, 3.6, 0, -3.15);
     rounded(cabinet, [1.1, 0.73, 0.7], m.wood, [0, 0.365, 0], 0.04);
     for (let i = 0; i < 2; i++) {
@@ -642,10 +658,10 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
       m.wall,
       [0, 0, -5.98],
     );
-    rounded(root, [13.5, 4.8, 0.15], m.sageCloth, [0, 2.4, -7.8]);
+    if (hall) rounded(root, [13.5, 4.8, 0.15], m.sageCloth, [0, 2.4, -7.8]);
     rounded(root, [13.6, 0.22, 0.4], m.trim, [0, 3.66, -5.65]);
-    rounded(root, [13.6, 0.2, 0.28], m.darkWood, [0, 0.11, -5.64]);
-    for (let x = -6.3; x < 6.5; x += 1.3)
+    rounded(root, [13.6, 0.2, 0.28], m.foundation, [0, 0.11, -5.64]);
+    for (let x = -6.3; hall && x < 6.5; x += 1.3)
       for (let z = -5.3; z < 6.5; z += 1.3) {
         const tile = rounded(
           root,
@@ -660,6 +676,11 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
       rounded(root, [0.2, 4.7, 12.8], m.wall, [-6.7, 2.35, 0.4]);
       rounded(root, [0.2, 4.7, 12.8], m.wall, [6.7, 2.35, 0.4]);
       rounded(root, [13.4, 0.12, 12.8], m.wall, [0, 4.7, 0.4]);
+      rounded(root, [13.4, 4.68, 0.18], m.wall, [0, 2.34, 6.78]);
+      for (const side of [-1,1]) {
+        rounded(root, [0.05, 1.05, 12.7], m.sageCloth, [side*6.58, 0.61, 0.4], 0.02);
+        rounded(root, [0.1, 0.065, 12.7], m.trim, [side*6.53, 1.17, 0.4], 0.02);
+      }
       for (let z = -4; z < 3.1; z += 0.65) {
         const locker = local(root, -5.85, 0, z);
         rounded(locker, [0.85, 2.55, 0.62], m.sageCloth, [0, 1.275, 0], 0.025);
@@ -733,6 +754,12 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
       }
       rounded(root, [13.6, 0.38, 0.4], m.stone, [0, 0.19, 6.7], 0.04);
       const oak = tree(m);
+      for(const [x,z,scale,yaw] of [
+        [-5.8,-2.1,0.75,0.3],[-6.11,0.8,0.97,0.8],[-5.95,3.5,0.68,-0.2],
+        [6.07,-1,0.58,0.8],[6.08,2.25,0.84,1.7],[5.92,4.85,0.71,-0.1],
+      ]) dress(root,"flower_ursinia",[x,0,z],scale,yaw);
+      dress(root,"potted_plant_04",[5.7,0.46,1],1.2,.55);
+      dress(root,"potted_plant_04",[-5.6,0.46,-0.4],1.0,-.45);
       oak.position.set(-3.8, 0, -4.3);
       root.add(oak);
       register("tree", oak, [-3.8, 1.1, -4.3]);
@@ -763,9 +790,7 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
         [5.7, 1],
       ]) {
         rounded(root, [0.8, 0.48, 1], m.stone, [x, 0.24, z], 0.065);
-        const p = plant(m, 1.45);
-        p.position.set(x, 0.48, z);
-        root.add(p);
+
       }
       poster(
         root,
@@ -811,11 +836,12 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
             ["Ms. Iris", 4, -2.3, "route-iris", -0.25],
           ]
         : [["Tory", -0.6, -1.7, "tory", 0.1]];
-    if (title) cast.push(["Sonya", 2.5, 0.3, "title-sonya", -0.25]);
+    if (title) {
+      cast.splice(0,cast.length, ["Sonya", 2.3, 0.25, "title-sonya", 2.46]);
+    }
     for (const [name, x, z, id, angle] of cast) {
-      const f = flower(name, m);
+      const f = actor(name, angle);
       f.root.position.set(x, 0, z);
-      f.root.rotation.y = angle;
       root.add(f.root);
       flowers.push(f);
       register(id, f.root, [x, 1.6, z + 0.2]);

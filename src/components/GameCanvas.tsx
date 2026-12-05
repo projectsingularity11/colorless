@@ -115,7 +115,8 @@ export default function GameCanvas(props: GameCanvasProps) {
     document.addEventListener("pointerlockchange", pointerChange);
     document.addEventListener("mousemove", look);
     const frame = (now: number) => {
-      const dt = last ? Math.min((now - last) / 1000, 0.12) : 0;
+      const elapsed = last ? Math.max(0, (now-last)/1000) : 0;
+      const dt = Math.min(elapsed,0.12);
       last = now;
       const p = latest.current,
         k = p.keys.current,
@@ -128,7 +129,10 @@ export default function GameCanvas(props: GameCanvasProps) {
         !exit.current &&
         entering.current <= 0;
       time += document.hidden ? 0 : dt;
-      if (p.pendingScene && !exit.current) {
+      if(p.pendingScene && p.settings.reducedMotion) {
+        if(fade.current) fade.current.style.opacity="0";
+        p.onExitComplete();
+      } else if (p.pendingScene && !exit.current) {
         exit.current = {
           time: 0,
           start: { ...cam },
@@ -141,7 +145,7 @@ export default function GameCanvas(props: GameCanvasProps) {
       }
       if (exit.current) {
         const transition = exit.current;
-        transition.time += dt;
+        transition.time += Math.min(0.6,elapsed);
         const t = transition.time;
         const isBed = p.story.scene === "evening";
         engine.doorOpenness(isBed ? 0 : ease(Math.min(1, t / 0.9)));
@@ -176,7 +180,7 @@ export default function GameCanvas(props: GameCanvasProps) {
           p.onExitComplete();
         }
       } else if (entering.current > 0) {
-        entering.current = Math.max(0, entering.current - dt);
+        entering.current = Math.max(0, entering.current - Math.min(0.6,elapsed));
         if (fade.current)
           fade.current.style.opacity = String(ease(entering.current / 0.75));
       }
@@ -267,7 +271,7 @@ export default function GameCanvas(props: GameCanvasProps) {
         p.onNear(n);
       }
       renderTime += dt;
-      const frameLimit = p.menuOpen ? 12 : engine.frameLimit;
+      const frameLimit = p.menuOpen || p.title ? 12 : engine.frameLimit;
       if (renderTime >= 1 / frameLimit) {
         engine.update(
           p.story,
@@ -309,7 +313,8 @@ export default function GameCanvas(props: GameCanvasProps) {
     path.current = [];
     destination.current = null;
     exit.current = null;
-    entering.current = props.title ? 0 : 0.75;
+    entering.current = props.title || props.settings.reducedMotion ? 0 : 0.65;
+    if(fade.current && entering.current===0) fade.current.style.opacity = "0";
     props.keys.current.clear();
     props.move.current = 0;
     props.onNear(null);

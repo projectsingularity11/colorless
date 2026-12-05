@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Line } from "../game/dialogue";
 import { audio } from "../game/audio";
-import Portrait from "./Portrait";
-import type { CharacterName } from "../game/art";
 import type { Settings } from "../game/state";
 export default function Dialogue({
   line,
@@ -70,18 +68,8 @@ export default function Dialogue({
         }
       }}
     >
-      <div className="speaker-portrait">
-        {line.speaker === "Parent" ? (
-          <span className="offscreen-voice">from the doorway</span>
-        ) : (
-          <Portrait
-            quiet={line.speaker === "Sonya" || line.speaker === "Tory"}
-            name={(line.speaker || "Sonya") as CharacterName}
-          />
-        )}
-      </div>
       <div className="dialogue-speaker">
-        {line.thought ? "A thought, kept to yourself" : line.speaker}
+        {line.thought ? "Sonya · to herself" : line.speaker}
         <span className="speaker-rule" />
       </div>
       <p className="spoken" aria-live="polite">

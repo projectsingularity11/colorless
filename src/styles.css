@@ -1810,3 +1810,53 @@ kbd {
     height: 4px;
   }
 }
+
+/* Editorial title, with the existing world providing the backdrop. */
+.title-stage { background: #182425; }
+.title-stage::after {
+  z-index: 1;
+  background: linear-gradient(90deg, #182222fa 4%, #182222e9 25%, #192424a8 43%, #1924240c 75%),
+              linear-gradient(0deg, #1723227f, transparent 39%);
+}
+.title-copy {
+  background: none; box-shadow: none; rotate: 0; padding: 0; left: clamp(38px, 7vw, 125px);
+  color: #f0e8d7; width: min(60vw, 650px); top: 49%;
+}
+.title-copy:before,.title-copy:after { display:none; }
+.title-copy h1 {
+  font: 400 clamp(74px, 11.6vw, 186px)/.91 Georgia, serif;
+  letter-spacing: -.093em; margin: 17px 0 23px -.06em; display: block;
+}
+.title-copy .scrapbook-byline {
+  margin: 0; font: 500 10px/1.2 system-ui,sans-serif; text-transform: uppercase;
+  letter-spacing:.21em; rotate:0; color: #d9c6a0;
+}
+.title-copy .tagline { color: #ded2bd; font: 400 18px/1.5 Georgia,serif; margin:0; max-width: 25ch; }
+.title-copy .title-actions { margin: 34px 0 15px; }
+.title-copy .primary-button { background: #e6d6b9; color:#251f17; border:1px solid #f9ebd3; border-radius:2px; box-shadow: none; }
+.title-copy .primary-button:hover {background:#f5e7cc; }
+.title-copy .continue-button { color:#eedfc3; border-color:#d9c6a0; }
+.title-copy .title-nav button,.title-copy .content-note,.title-copy .fullscreen-title { color:#e9dcbf; }
+.title-copy .title-nav span { color:#b79a69; }
+.title-copy .fullscreen-title span { color:#e4d1aa; border-color:#c1b18f;}
+.title-copy .content-note p {color:#f0e4cb; background:#1a2521e8; }
+.title-copy :focus-visible {outline:2px solid #e7c77f;outline-offset:5px;}
+.stage:not(.title-stage) .world-fade {background:#202a29;}
+.ending { background: #161f1dba; }
+.game-hud > div:first-child,.game-hud button {
+  box-shadow:0 2px 14px #090c0a3d;
+}
+@media (max-width: 620px) {
+  .title-stage::after {
+    background: linear-gradient(0deg, #182322fc 3%, #192424de 39%, #19242436 82%),
+                linear-gradient(90deg,#18222262,transparent 100%);
+  }
+  .title-copy { left:7vw; width:86vw; top:auto; bottom:clamp(34px,10svh,104px); translate:0; }
+  .title-copy h1 { font-size: clamp(64px,15.5vw,113px); margin:12px 0 17px -.035em; }
+  .title-copy .title-actions {margin:24px 0 14px;}
+  .title-copy .tagline {font-size:16px;}
+}
+.title-copy .scrapbook-byline {display:block;}
+.dialogue:not(.thought) { padding-inline: clamp(18px,3.4vw,40px); }
+.dialogue .dialogue-speaker { letter-spacing:.12em; }
+.dialogue .spoken { max-width:58ch; }

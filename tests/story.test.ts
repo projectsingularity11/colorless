@@ -14,6 +14,7 @@ import {
   parent,
   blankReflection,
   bedtime,
+  bench,
 } from "../src/game/dialogue";
 import { interactables } from "../src/game/scenes";
 import {
@@ -89,18 +90,25 @@ test("all final routes and notebook approaches reach the supportive shared close
         assert.ok(l);
         if (l.choices) for (const v of l.choices) visit(v.next, [...path, id]);
         else if (l.next) visit(l.next, [...path, id]);
-        else assert.equal(l.text, "Okay. I’m here.");
+        else assert.match(l.text, /page stays open/);
       };
       visit(c.start, []);
     }
 });
 test("PDF story beats have complete data and all first-day choices stay valid", () => {
-  assert.ok(Object.keys(parent.lines).length >= 12);
+  assert.ok(Object.keys(parent.lines).length < 10);
   assert.equal(parent.lines["3"].tone, "urgent");
-  assert.ok(Object.keys(blankReflection.lines).length >= 6);
-  assert.ok(Object.keys(bedtime.lines).length >= 7);
+  assert.ok(Object.keys(blankReflection.lines).length <= 4);
+  assert.ok(Object.keys(bedtime.lines).length <= 5);
   assert.equal(mina.lines.hello.choices?.length, 3);
   assert.equal(mina.lines.hello.privateText, "This morning was hard.");
+});
+test("coda reflects the person the player chose instead of forcing Tory", () => {
+  for (const route of ["Mina","Tory","Ms. Iris"] as const) {
+    const ending = Object.values(bench(route).lines);
+    assert.ok(ending.some(l => l.speaker === route));
+    assert.ok(ending.every(l => new Set(["Sonya", route]).has(l.speaker)));
+  }
 });
 test("every place in every progression state has a collision-free reachable approach", () => {
   const variants = [

@@ -169,10 +169,10 @@ for (const route of ["Mina", "Tory", "Ms. Iris"])
           : "route-iris",
     );
     await clearDialogue(page, 1);
-    await expect(page.locator(".objective")).toContainText("Sit with Tory");
+    await expect(page.locator(".objective")).toContainText(route === "Ms. Iris" ? "quiet minute" : `Sit with ${route}`);
     await page.reload();
     await page.getByRole("button", { name: "Continue your story" }).click();
-    await expect(page.locator(".objective")).toContainText("Sit with Tory");
+    await expect(page.locator(".objective")).toContainText(route === "Ms. Iris" ? "quiet minute" : `Sit with ${route}`);
   });
 test("title desktop/mobile, supplied art, fullscreen, sound controls and touch movement", async ({
   page,
@@ -191,10 +191,10 @@ test("title desktop/mobile, supplied art, fullscreen, sound controls and touch m
     .toBe(true);
   await page.getByRole("button", { name: "Leave fullscreen" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Sound Original music").check();
+  await page.getByLabel("Sound Piano and sounds").check();
   await page.getByRole("slider", { name: "Music volume" }).fill("0.35");
   await page
-    .getByRole("slider", { name: "Character voices volume" })
+    .getByRole("slider", { name: "Sound effects volume" })
     .fill("0.25");
   await page.getByRole("button", { name: "Back to the story" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -274,122 +274,52 @@ test("typewriter confirmation and keyboard choices stay synchronized", async ({
   await expect(page.locator(".spoken .sr-only")).toContainText("Just tired.");
 });
 
-test("original score and mumble voices produce sound; master mute silences the output", async ({
-  page,
-}) => {
-  await setup(page, {
-    ...initialStory,
-    scene: "hallway",
-    bag: true,
-    incident: true,
-    blankPage: true,
-  });
+test("licensed piano decodes, streams audible audio, persists mute, and offers effects control", async ({ page }) => {
+  await setup(page);
   await page.evaluate(() => {
-    const native = window.AudioContext;
-    const target = window as unknown as {
-      __analyser: AnalyserNode;
-      __nativeOutput: AudioDestinationNode;
-    };
-    window.AudioContext = class extends native {
-      analyser: AnalyserNode;
-      constructor() {
+    const native=window.AudioContext;
+    const target=window as unknown as { __analyser:AnalyserNode; __sourceStarted:boolean; __hasLoop:boolean };
+    window.AudioContext=class extends native {
+      analyser:AnalyserNode;
+      constructor(){
         super();
-        this.analyser = super.createAnalyser();
-        this.analyser.fftSize = 2048;
+        this.analyser=super.createAnalyser();
+        this.analyser.fftSize=2048;
         this.analyser.connect(super.destination);
-        target.__analyser = this.analyser;
-        target.__nativeOutput = super.destination;
+        target.__analyser=this.analyser;
       }
-      get destination() {
-        return (this.analyser || super.destination) as AudioDestinationNode;
+      get destination(){ return (this.analyser||super.destination) as AudioDestinationNode; }
+      createBufferSource(){
+        const source=super.createBufferSource();
+        const start=source.start.bind(source);
+        source.start=(when,offset,duration)=>{
+          target.__sourceStarted=true;
+          target.__hasLoop=source.loop&&Math.abs((source.buffer?.duration??0)-25)<.12;
+          return start(...[when,offset,duration].filter((n):n is number=>typeof n==="number") as []);
+        };
+        return source;
       }
     };
   });
-  const rms = () =>
-    page.evaluate(() => {
-      const a = (window as unknown as { __analyser: AnalyserNode }).__analyser;
-      if (!a) return 0;
-      const data = new Float32Array(a.fftSize);
-      a.getFloatTimeDomainData(data);
-      return Math.sqrt(data.reduce((s, v) => s + v * v, 0) / data.length);
-    });
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Sound Original music").check();
-  await expect.poll(rms, { timeout: 5000 }).toBeGreaterThan(0.00001);
-  await page.keyboard.press("m");
-  await expect.poll(rms, { timeout: 3000 }).toBeLessThan(0.000001);
-  await page.keyboard.press("m");
-  await expect.poll(rms, { timeout: 5000 }).toBeGreaterThan(0.00001);
-  await page.getByRole("slider", { name: "Music volume" }).fill("0");
-  await expect.poll(rms, { timeout: 3000 }).toBeLessThan(0.000001);
-  await page.getByRole("button", { name: "Back to the story" }).click();
-  await page.getByRole("button", { name: "Continue your story" }).click();
-  await travel(page, "mina");
-  // Record actual output on the audio thread: software WebGL can block JS sampling
-  // throughout an entire short syllable. Worklet messages retain its measured peak.
-  await page.evaluate(async () => {
-    const target = window as unknown as {
-      __analyser: AnalyserNode;
-      __nativeOutput: AudioDestinationNode;
-      __voicePeak: number;
-      __stopVoiceCapture: () => void;
-    };
-    target.__voicePeak = 0;
-    const context = target.__analyser.context as AudioContext;
-    const url = URL.createObjectURL(
-      new Blob(
-        [
-          `
-      class OutputMeter extends AudioWorkletProcessor {
-        process(inputs) {
-          const data=inputs[0]?.[0];
-          if(data){let sum=0; for(const v of data)sum+=v*v;
-            const rms=Math.sqrt(sum/data.length);
-            if(rms>0.000001)this.port.postMessage(rms);
-          }
-          return true;
-        }
-      }
-      registerProcessor('colorless-output-meter',OutputMeter);
-    `,
-        ],
-        { type: "application/javascript" },
-      ),
-    );
-    await context.audioWorklet.addModule(url);
-    URL.revokeObjectURL(url);
-    const meter = new AudioWorkletNode(context, "colorless-output-meter");
-    meter.port.onmessage = (e) => {
-      target.__voicePeak = Math.max(target.__voicePeak, e.data);
-    };
-    target.__analyser.connect(meter);
-    meter.connect(target.__nativeOutput);
-    target.__stopVoiceCapture = () => {
-      target.__analyser.disconnect(meter);
-      meter.disconnect();
-      meter.port.close();
-    };
+  const rms=()=>page.evaluate(()=>{
+    const a=(window as unknown as {__analyser:AnalyserNode}).__analyser;
+    if(!a)return 0;
+    const d=new Float32Array(a.fftSize);
+    a.getFloatTimeDomainData(d);
+    return Math.sqrt(d.reduce((s,v)=>s+v*v,0)/d.length);
   });
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".choices")).toBeVisible();
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          () => (window as unknown as { __voicePeak: number }).__voicePeak,
-        ),
-      { timeout: 5000 },
-    )
-    .toBeGreaterThan(0.00001);
-  await page.evaluate(() =>
-    (
-      window as unknown as { __stopVoiceCapture: () => void }
-    ).__stopVoiceCapture(),
-  );
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
+  await page.getByLabel("Sound Piano and sounds").check();
+  await expect.poll(()=>page.evaluate(()=>(window as unknown as {__hasLoop:boolean}).__hasLoop),{timeout:20000}).toBe(true);
+  await expect.poll(rms,{timeout:15000}).toBeGreaterThan(.00002);
+  await page.getByRole("slider",{name:"Sound effects volume"}).fill("0.20");
   await page.keyboard.press("m");
-  await expect.poll(rms, { timeout: 3000 }).toBeLessThan(0.000001);
+  await expect.poll(rms,{timeout:3500}).toBeLessThan(.000001);
+  await page.reload();
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
+  await expect(page.getByLabel("Sound Piano and sounds")).not.toBeChecked();
+  await expect(page.getByRole("slider",{name:"Sound effects volume"})).toHaveValue("0.2");
 });
-
 test("true 3D mouse-look, fixed model orientation, physical doors and a persistent notebook", async ({
   page,
 }) => {

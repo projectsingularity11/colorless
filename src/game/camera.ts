@@ -51,7 +51,10 @@ export function places(s: Story): Place[] {
   }));
 }
 export function spawnCamera(scene: Scene): Camera {
-  return { x: 0, z: 5.2, yaw: 0 };
+  if (scene === "morning") return { x: 1.56, z: 2.7, yaw: 0.19 };
+  if (scene === "evening") return { x: 0.3, z: 2.65, yaw: -0.14 };
+  if (scene === "hallway") return { x: 1.04, z: 3.5, yaw: -0.07 };
+  return { x: 0.15, z: 3.45, yaw: -0.12 };
 }
 export function obstacles(scene: Scene): Box[] {
   return solidLayout(scene);

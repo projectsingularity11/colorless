@@ -44,7 +44,7 @@ export const initialStory: Story = {
   ended: false,
 };
 export const sentences: Record<Approach, string> = {
-  morning: "This morning was hard, and I’m still upset.",
+  morning: "Yesterday morning was hard. I keep thinking about it.",
   explain: "I don’t know how to explain it, but I don’t feel okay.",
   listen: "Could you listen for a minute?",
   written: "I wrote something down. Could you read it with me?",

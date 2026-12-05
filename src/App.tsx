@@ -332,7 +332,7 @@ export default function App() {
       }
       case "bench":
         setSeated(true);
-        talk(bench, () => {
+        talk(bench(s.connected!), () => {
           act({ type: "end" });
           setEnding(0);
           setMode("ending");
@@ -529,24 +529,10 @@ export default function App() {
         />
         {mode === "title" && (
           <section className="title-copy">
-            <div className="title-flower">
-              <BrandFlower />
-            </div>
-            <p className="scrapbook-byline">a story to unfold</p>
-            <h1>
-              {"COLORLESS".split("").map((letter, i) => (
-                <span
-                  key={i}
-                  style={{ rotate: `${[-2, 1, -1, 2, 0, -2, 1, -1, 2][i]}deg` }}
-                >
-                  {letter}
-                </span>
-              ))}
-            </h1>
+            <p className="scrapbook-byline">A short first-person story</p>
+            <h1>Colorless</h1>
             <p className="tagline">
-              Some things are hard to say.
-              <br />
-              There’s room for them here.
+              A short story about the words that get stuck.
             </p>
             <div className="title-actions">
               <button
@@ -583,22 +569,6 @@ export default function App() {
               </p>
             </details>
           </section>
-        )}
-        {mode === "title" && (
-          <div
-            className="title-keepsakes"
-            aria-label="A few faces from our story"
-          >
-            <div className="polaroid sonya-photo">
-              <Portrait name="Sonya" />
-              <p>Sonya, on a softer day.</p>
-            </div>
-            <div className="polaroid tory-photo">
-              <Portrait name="Tory" />
-              <p>there’s room for the gaps.</p>
-            </div>
-            <span className="paper-leaf-mark" />
-          </div>
         )}
         {mode === "play" && (
           <>
@@ -843,7 +813,7 @@ export default function App() {
                   : setMode("credits")
               }
             >
-              Take your time. <span>Continue </span>
+              Continue <span aria-hidden="true">→</span>
             </button>
             <div
               className="ending-dots"
@@ -860,9 +830,7 @@ export default function App() {
             <BrandFlower />
             <h1>COLORLESS</h1>
             <p className="tagline">
-              Not all the way.
-              <br />
-              But not alone.
+              The light got through.
             </p>
             <div className="credits-names">
               <p>
@@ -899,8 +867,7 @@ export default function App() {
               <p>I was trying to—</p>
             </div>
             <p className="journal-prompt">
-              You know that something happened. You don’t have a sentence for it
-              yet.
+              The pencil is still in your hand.
             </p>
             <button
               className="primary-button"
@@ -922,7 +889,7 @@ export default function App() {
             <label className="setting-row">
               <span>
                 Sound{" "}
-                <small>Original music, paper sounds & little voices</small>
+                <small>Piano and sounds</small>
               </span>
               <input
                 type="checkbox"
@@ -935,7 +902,7 @@ export default function App() {
             <label className="setting-row">
               <span>
                 Music volume{" "}
-                <small>A soft piano, strings, and room to breathe</small>
+                <small>Sadness, piano by Kistol</small>
               </span>
               <input
                 type="range"
@@ -954,12 +921,12 @@ export default function App() {
             </label>
             <label className="setting-row">
               <span>
-                Character voices{" "}
-                <small>Gentle mumble speech; zero turns it off</small>
+                Sound effects{" "}
+                <small>Paper and room sounds</small>
               </span>
               <input
                 type="range"
-                aria-label="Character voices volume"
+                aria-label="Sound effects volume"
                 min="0"
                 max="1"
                 step="0.05"
@@ -1055,9 +1022,8 @@ export default function App() {
               to hear them.
             </p>
             <p className="fine-print">
-              Character artwork provided for COLORLESS. Original soundtrack,
-              paper world, and little voices. Typefaces: Special Elite (Apache
-              2.0) and Caveat (SIL Open Font License).
+              Original character drawings provided for Colorless. Animated models by Quaternius. Environments and materials by Poly Haven. “Sadness” by Kistol (CC0). “Oculus Audio Pack 01” by Oculus VR, LLC (CC BY 4.0); selected effects were transcoded.{" "}
+              <a href="/vendor/CREDITS.md" target="_blank" rel="noreferrer">Full asset credits and licenses</a>.
             </p>
             <button className="text-button" onClick={() => setModal(null)}>
               Return to the garden{" "}
@@ -1288,10 +1254,10 @@ export default function App() {
         </span>
         <span>
           {mode === "title"
-            ? "Take your time. There’s no wrong way to begin."
+            ? "A first-person story."
             : !storageOk
               ? "Saving unavailable in this browser."
-              : "No wrong choices. One small thing at a time."}
+              : ""}
         </span>
       </footer>
     </main>
