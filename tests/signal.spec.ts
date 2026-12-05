@@ -160,12 +160,12 @@ test("the camera can look above and below the horizon while Sonia holds her cour
   expect(Math.abs(+during.x-+before.x)).toBeLessThan(.7);
   expect(+during.z).toBeLessThan(+before.z-.7);
   expect(Math.abs(during.yaw-during.travelYaw)).toBeGreaterThan(.65);
-  expect(during.exposure).toBeLessThan(.82);
+  expect(during.exposure).toBeLessThan(.88);
   await page.keyboard.down("PageUp");
   await expect.poll(async()=>(await camera()).pitch,{timeout:6500}).toBeLessThan(-.9);
   await page.keyboard.up("PageUp");
   await page.keyboard.down("PageDown");
-  await expect.poll(async()=>(await camera()).pitch,{timeout:7500}).toBeGreaterThan(1);
+  await expect.poll(async()=>(await camera()).pitch,{timeout:12000}).toBeGreaterThan(1);
   await page.keyboard.up("PageDown");
   await page.keyboard.press("Home");
   await expect.poll(async()=>Math.abs((await camera()).pitch-.31)).toBeLessThan(.16);

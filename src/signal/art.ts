@@ -78,7 +78,7 @@ const materialsFor = (color: string, light = false, surface?:Surface) => {
 export function gradeMaterials(open:number){
   for(const [m,base] of hues){
     const light=base.luma;
-    m.color.copy(base.color).lerp(colorSample.setRGB(light*1.012,light,light*.981),.67-open*.33).multiplyScalar(.79+open*.12);
+    m.color.copy(base.color).lerp(colorSample.setRGB(light*1.012,light,light*.981),.63-open*.33).multiplyScalar(.85+open*.11);
     m.emissiveIntensity=base.emissive*(.25+open*.29);
   }
 }
@@ -485,7 +485,7 @@ export function buildCity(scene:T.Scene,detail=1) {
   box(set,-7.7,.008,-17.8,3.8,.012,5.0,"#7a8a7e",.005,false,"paver");
   box(set,-7.7,2.49,-17.8,4.32,.2,2.4,"#a5c9d5",.12);
   for(const x of [-9.47,-5.93])box(set,x,1.27,-18.72,.11,2.54,.13,"#71729e",.04);
-  sign(set,"Skyline Station","Quay Line",-7.7,2.53,-16.49,3.88,.64,"#c9b99a","#35443e");
+  sign(set,"Skyline Station","Quay Line",-7.7,2.53,-16.518,3.88,.64,"#c9b99a","#35443e");
   for(const side of [-1,1]){
     const frame=group(set,side*26.2,0,-12.4);
     for(const dz of [-1.20,1.20])box(frame,0,3.28,dz,.56,6.56,.31,"#89877c",.06,false,"stone");

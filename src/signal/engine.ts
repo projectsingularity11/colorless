@@ -127,7 +127,7 @@ export class CityEngine {
     this.configure(hooks.read().quality);
     this.renderer.outputColorSpace=T.SRGBColorSpace;
     this.renderer.toneMapping=T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure=.72;
+    this.renderer.toneMappingExposure=.78;
     this.renderer.shadowMap.type=T.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate=false;
     if(!this.shadeLow){
@@ -268,7 +268,7 @@ export class CityEngine {
     this.camera.aspect=width/height;this.camera.updateProjectionMatrix();
     this.renderer.setSize(width,height,false);
   };
-  private locomotion(state:Frame,dt:number){
+  private locomotion(state:Frame,dt:number,lookDt:number){
     const allowed=!state.blocked;
     const {keys,thumb,orbit,jump,center}=state.controls;
     if(allowed && (orbit.x||orbit.z)){
@@ -278,9 +278,9 @@ export class CityEngine {
     orbit.x=orbit.z=0;
     const turn=Number(keys.has("r"))-Number(keys.has("q"));
     if(allowed){
-      this.yaw+=turn*dt*1.55*state.quality.sensitivity;
+      this.yaw+=turn*lookDt*1.55*state.quality.sensitivity;
       const tilt=Number(keys.has("pagedown"))-Number(keys.has("pageup"));
-      this.pitch=clamp(this.pitch+tilt*dt*1.33,-1.48,1.37);
+      this.pitch=clamp(this.pitch+tilt*lookDt*1.33,-1.48,1.37);
       if(center!==this.centerIntent){this.yaw=this.heading;this.pitch=.31;}
     }
     this.centerIntent=center;
@@ -481,7 +481,7 @@ export class CityEngine {
       return;
     }
     this.configure(state.quality);
-    const speed=this.locomotion(state,dt);
+    const speed=this.locomotion(state,dt,clamp(elapsed,.001,.32));
     const flower=this.sonia;
     flower.root.position.copy(this.pos);
     if(this.room)flower.root.position.y+=this.room==="quay"?.047:.031;
@@ -509,13 +509,13 @@ export class CityEngine {
       const open=stampGrade/28;
       gradeMaterials(open);
       this.sky.material.uniforms.dawn.value=open*.54;
-      this.sky.material.uniforms.top.value.set("#535d62").lerp(new T.Color("#637c84"),open);
-      this.sky.material.uniforms.horizon.value.set("#81847a").lerp(new T.Color("#ab9780"),open);
+      this.sky.material.uniforms.top.value.set("#5e686d").lerp(new T.Color("#6c8289"),open);
+      this.sky.material.uniforms.horizon.value.set("#85897c").lerp(new T.Color("#af9e87"),open);
       (this.scene.fog as T.FogExp2).color.set("#757a72").lerp(new T.Color("#91958a"),open);
       this.sun.color.set("#e4e2d9").lerp(new T.Color("#f8e5c8"),open);
-      this.sun.intensity=1.95+open*.61;
-      this.ambient.intensity=1.25+open*.35;
-      this.renderer.toneMappingExposure=.66+open*.13;
+      this.sun.intensity=2.04+open*.64;
+      this.ambient.intensity=1.30+open*.36;
+      this.renderer.toneMappingExposure=.75+open*.13;
     }
     this.dust.rotation.y=state.reduced?0:this.time*.009;
     if(!this.room&&state.progress.stage>=stages.board&&Math.hypot(this.pos.x-rail.x,this.pos.z-rail.z)<6)this.city.tram.position.x=T.MathUtils.lerp(this.city.tram.position.x,rail.x,1-Math.exp(-dt*.85));
