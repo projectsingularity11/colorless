@@ -15,7 +15,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Build setup caches the credited recordings and fonts in `public/signal`. The built game serves them locally. See [credits](public/signal-credits.html) for each source.
+Build setup caches the credited recording and fonts in `public/signal`. The built game serves them locally. See [credits](public/signal-credits.html) for each source.
 
 Use WASD or arrow keys to move, drag or press Q / R to look, Space to jump, E to interact, M to open the city map, I to open the bag, and Escape to pause. Touch controls support movement, camera drag, and jumping. The relays can also be reached from ground level, and the twelve foreground buildings can be entered from the street. Optional shop deliveries earn coins for souvenirs. Each shop has a resident whose conversation changes Sonia’s Inner weather and the city’s light. Dialogue reveals at reading speed by default. Settings also offers instant text, render resolution, a frame-rate cap, dynamic shadows, camera sensitivity, high contrast, and title motion. Story progress and settings save in browser storage. Earlier Colorless saves use their original independent storage keys.
 

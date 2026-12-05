@@ -97,7 +97,10 @@ export function Signal() {
       }
     })();
     const preload=window.setTimeout(()=>{void import("./engine").catch(()=>{});},650);
-    const wake=()=>{ if(!document.hidden&&current.current.view==="city"&&current.current.prefs.volume>0)localScore.start(); };
+    const wake=()=>{
+      if(document.hidden)localScore.stop();
+      else if(current.current.view==="city")localScore.start();
+    };
     document.addEventListener("visibilitychange",wake);
     return ()=>{
       document.removeEventListener("visibilitychange",wake);
@@ -114,8 +117,8 @@ export function Signal() {
   },[view,progress,room]);
   useEffect(()=>{
     try{localStorage.setItem(preferencesKey,JSON.stringify(prefs));}catch { /* Controls remain usable. */ }
-    score.current?.set(view==="city"?prefs.volume:0,progress.lit.length,progress.ending!==null,!!dialog);
-  },[view,prefs,progress.lit.length,progress.ending,!!dialog]);
+    score.current?.set(view==="city"?prefs.volume:0,!!dialog);
+  },[view,prefs.volume,!!dialog]);
   useEffect(()=>{
     if(overlay||dialog||view==="title"||loading){
       controls.current.keys.clear();
@@ -132,7 +135,7 @@ export function Signal() {
     setLoadingLabel("Preparing the city");
     setLoading(true);setOverlay(null);setDialog(null);setTarget(null);setWaypoint(null);setNotice("");
     if(prefs.volume>0){
-      score.current?.set(prefs.volume,save.lit.length,save.ending!==null,false);
+      score.current?.set(prefs.volume,false);
       score.current?.start();
     }
     // Yield a paint to the loading screen before building the scene and warming its shaders.
@@ -237,7 +240,7 @@ export function Signal() {
   const setVolume=(volume:number)=>{
     setPrefs(p=>({...p,volume}));
     if(volume>0 && view==="city"){
-      score.current?.set(volume,progress.lit.length,progress.ending!==null,!!dialog);
+      score.current?.set(volume,!!dialog);
       score.current?.start();
     }
   };
@@ -456,9 +459,8 @@ export function Signal() {
           {overlay==="credits"&&<>
             <h2 id="sheet-title">Credits</h2><p>From the original Colorless. Game idea by Lynn Gameson. Original game by Assirem Benseddik.</p>
             <div className="credit-sources">
-              <p>Satie’s Gymnopédie No. 1 and Bach’s Prelude in C, BWV 846, performed by Kevin MacLeod. Both licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>.</p>
-              <p>AMB Outside 1 by Kresiek The Furry, CC0.</p>
-              <a href="/signal-credits.html" target="_blank" rel="noreferrer">Source recordings and font licenses</a>
+              <p>Satie’s Gymnopédie No. 1, performed by Kevin MacLeod. Licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>.</p>
+              <a href="/signal-credits.html" target="_blank" rel="noreferrer">Source recording and font licenses</a>
             </div>
             <button className="solid-button" onClick={()=>setOverlay(null)}>Back</button>
           </>}
