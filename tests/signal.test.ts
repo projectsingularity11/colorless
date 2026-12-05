@@ -71,3 +71,16 @@ test("the shift starts at the booth and breadcrumbs go around solid objects",()=
   const roomPath=findTrail({x:0,z:4},{x:0,z:-3},[wall],q=>Math.abs(q.x)<4.25&&Math.abs(q.z)<5);
   assert.ok(roomPath.every(point=>Math.abs(point.x)<4.25&&Math.abs(point.z)<5));
 });
+
+test("shop conversations change Inner weather once and survive a save round trip",()=>{
+  const p=through(stages.pickup);
+  const low=complete(p,"resident","tea",0);
+  const high=complete(p,"resident","tea",1);
+  assert.ok(low.weather<p.weather&&high.weather>p.weather);
+  assert.equal(low.encounters.tea,0);
+  assert.equal(high.encounters.tea,1);
+  assert.strictEqual(complete(low,"resident","tea",1),low);
+  assert.deepEqual(decodeProgress(high),high);
+  assert.equal(conversation("resident",high,"tea").choices,undefined);
+  assert.equal(Object.keys(high.encounters).length,1);
+});

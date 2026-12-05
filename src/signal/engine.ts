@@ -1,12 +1,14 @@
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { buildCity, buildRooms, flowerPalette, makeFlower, pose } from "./art";
+import type { Quality } from "./settings";
+import { hasResident, residentPosition, residents } from "./weather";
+import { buildCity, buildRooms, flowerPalette, gradeMaterials, makeFlower, pose, type Flower } from "./art";
 import { dispatch, findTrail, isBeat, nextTask, quayGate, quayLocker, rail, shopKeys, stages, rooms, spawn, terrainHeight, tower, walkable, wardKeys, wards, type Block, type Checkpoint, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
 
 export type Target = { id:TargetId; label:string };
 export interface Controls { keys:Set<string>; jump:number; thumb:Vec; orbit:Vec }
 export type View = "title" | "city";
-type Frame = { view:View; blocked:boolean; speaker:TargetId|null; progress:Progress; waypoint:Ward|null; masked:boolean; reduced:boolean; controls:Controls };
+type Frame = { view:View; blocked:boolean; speaker:TargetId|null; progress:Progress; waypoint:Ward|null; masked:boolean; reduced:boolean; controls:Controls; quality:Quality };
 type Hooks = {
   read:()=>Frame;
   target:(value:Target|null)=>void;
@@ -69,6 +71,13 @@ export class CityEngine {
   private reflectionTarget?:T.WebGLRenderTarget;
   private roomLock=0;
   private trailClock=0;
+  private trailKey="";
+  private gradeStamp=-1;
+  private residentFlowers=new Map<Room,Flower>();
+  private warmup?:Promise<unknown>;
+  private qualityKey="";
+  private resolution=1;
+  private frameLimit=60;
   private orbitLength=1;
   private orbitYaw=.07;
   private hitLabel="";
@@ -94,11 +103,12 @@ export class CityEngine {
   private jumpIntent=-1;
   private pendingJump=-Infinity;
   private onGround=true;
-  private warm=0;
+  private warm=.48;
   private time=0;
   private walkTime=0;
   private last=0;
   private lastRender=0;
+  private nextRender=0;
   private lastReport=0;
   private frame=0;
   private mode:View="title";
@@ -110,11 +120,10 @@ export class CityEngine {
     const gl=this.renderer.getContext();
     const ext=gl.getExtension("WEBGL_debug_renderer_info");
     this.shadeLow=ext ? /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))) : false;
-    this.renderer.setPixelRatio(this.shadeLow?.80:Math.min(devicePixelRatio,1.5));
+    this.configure(hooks.read().quality);
     this.renderer.outputColorSpace=T.SRGBColorSpace;
     this.renderer.toneMapping=T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure=1.30;
-    this.renderer.shadowMap.enabled=true;
+    this.renderer.toneMappingExposure=1.03;
     this.renderer.shadowMap.type=T.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate=false;
     if(!this.shadeLow){
@@ -127,9 +136,9 @@ export class CityEngine {
     this.scene.fog=new T.FogExp2("#a5a499",.019);
     this.sky=skyline(this.scene);
     this.dust=atmosphereBits(this.scene);
-    this.ambient=new T.HemisphereLight("#d7e1ff","#ba7290",2.19);
+    this.ambient=new T.HemisphereLight("#e5e6de","#7f7767",1.72);
     this.scene.add(this.ambient);
-    this.sun=new T.DirectionalLight("#ffe2bd",3.55);
+    this.sun=new T.DirectionalLight("#f6e9d5",2.93);
     this.sun.position.set(-22,38,16);
     this.sun.target.position.set(0,0,-5);
     this.sun.castShadow=true;
@@ -139,8 +148,8 @@ export class CityEngine {
     this.sun.shadow.camera.far=88;this.sun.shadow.normalBias=.035;this.sun.shadow.bias=-.00035;
     this.sun.shadow.intensity=.69;
     this.scene.add(this.sun,this.sun.target);
-    const rim=new T.DirectionalLight("#beb6fa",1.04);rim.position.set(27,12,-26);this.scene.add(rim);
-    this.city=buildCity(this.scene);
+    const rim=new T.DirectionalLight("#bac1be",.66);rim.position.set(27,12,-26);this.scene.add(rim);
+    this.city=buildCity(this.scene,this.shadeLow?.47:1);
     this.interiors=buildRooms(this.scene,[]);
     this.sonia=makeFlower(this.scene,flowerPalette.sonia,.81);
     this.people=wardKeys.map((name,i)=>{
@@ -155,10 +164,51 @@ export class CityEngine {
     this.resize();
     this.frame=requestAnimationFrame(this.tick);
   }
+  private configure(q:Quality){
+    const key=`${q.scale}:${q.fps}:${q.shadows}`;
+    if(key===this.qualityKey)return;
+    this.qualityKey=key;
+    this.resolution=q.scale==="auto"?this.shadeLow?.55:Math.min(devicePixelRatio,1.35):q.scale/100;
+    this.frameLimit=q.fps==="auto"?this.shadeLow?24:60:q.fps;
+    this.nextRender=0;
+    this.renderer.setPixelRatio(this.resolution);
+    this.renderer.shadowMap.enabled=q.shadows&&(!this.shadeLow||q.scale===100);
+    this.renderer.shadowMap.needsUpdate=true;
+  }
+  prepare(checkpoint?:Checkpoint){
+    if(checkpoint?.room)this.ensureRoom(checkpoint.room);
+    if(!this.warmup){
+      const interior=checkpoint?.room&&this.interiors.find(value=>value.id===checkpoint.room);
+      if(interior){
+        interior.set.visible=true;
+        this.warmup=this.renderer.compileAsync(this.scene,this.camera);
+        interior.set.visible=false;
+      }else this.warmup=this.renderer.compileAsync(this.scene,this.camera);
+    }
+    return this.warmup;
+  }
+  private ensureRoom(room:Room){
+    if(this.interiors.some(interior=>interior.id===room))return;
+    const [interior]=buildRooms(this.scene,[room],this.shadeLow?.47:1);
+    this.interiors.push(interior);
+    if(hasResident(room)){
+      const staff=residents[room];
+      const hue=new T.Color(staff.color);
+      const pale=hue.clone().lerp(new T.Color("#e2cfab"),.46);
+      const variant=room.length%3;
+      const flower=makeFlower(interior.set,{petals:staff.color,petalsLight:`#${pale.getHexString()}`,face:variant===0?"#b3a785":"#d8bd94",stem:variant===1?"#7d8c78":"#778b82",gear:variant===2?"#777266":"#7b796a",count:5+(room.charCodeAt(0)%4)},.74+variant*.025);
+      flower.root.position.set(residentPosition.x,.038,residentPosition.z);
+      flower.root.rotation.y=-.33;
+      flower.root.traverse(child=>{if(child instanceof T.Mesh)child.castShadow=!this.shadeLow;});
+      interior.blocks.push({...residentPosition,w:.68,d:.56,height:1.05});
+      this.residentFlowers.set(room,flower);
+    }
+    this.gradeStamp=-1;
+  }
   private get bounds():Block[]{return this.room ? this.interiors.find(interior=>interior.id===this.room)!.blocks : this.city.blocks;}
   private showRoom(room:Room|null){
     this.room=room;
-    if(room&&!this.interiors.some(interior=>interior.id===room))this.interiors.push(...buildRooms(this.scene,[room]));
+    if(room)this.ensureRoom(room);
     this.interiors.forEach(interior=>{interior.set.visible=interior.id===room;});
     this.city.set.visible=this.city.dynamic.visible=!room;
     this.people.forEach(person=>{person.flower.root.visible=!room;});
@@ -191,7 +241,7 @@ export class CityEngine {
     this.rise=0;this.onGround=true;
     this.heading=heading;
     this.aim.copy(this.pos).add(v(0,1.05,0));
-    this.orbitLength=1;this.roomLock=this.time+.82;this.trailClock=0;
+    this.orbitLength=1;this.roomLock=this.time+.82;this.trailClock=0;this.trailKey="";
     this.city.markers.forEach(marker=>{marker.visible=false;});
     this.renderer.shadowMap.needsUpdate=true;
     this.hooks.position(point);
@@ -218,12 +268,12 @@ export class CityEngine {
     const allowed=!state.blocked;
     const {keys,thumb,orbit,jump}=state.controls;
     if(allowed && (orbit.x||orbit.z)){
-      this.yaw-=orbit.x*.0054;
-      this.pitch=clamp(this.pitch+orbit.z*.0035,.14,.78);
+      this.yaw-=orbit.x*.0054*state.quality.sensitivity;
+      this.pitch=clamp(this.pitch+orbit.z*.0035*state.quality.sensitivity,.14,.78);
     }
     orbit.x=orbit.z=0;
     const turn=Number(keys.has("r"))-Number(keys.has("q"));
-    if(allowed)this.yaw+=turn*dt*1.55;
+    if(allowed)this.yaw+=turn*dt*1.55*state.quality.sensitivity;
     const forward=allowed?Number(keys.has("w")||keys.has("arrowup"))-Number(keys.has("s")||keys.has("arrowdown"))-thumb.z:0;
     const right=allowed?Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft"))+thumb.x:0;
     const norm=Math.max(1,Math.hypot(forward,right));
@@ -341,6 +391,7 @@ export class CityEngine {
         consider({id:"exit-room",label:"Board the return train"},quayGate.x,quayGate.z,0,1.85);
         if(isBeat(state.progress,"quay-locker","quay"))consider({id:"quay-locker",label:"Open the tape locker"},quayLocker.x,quayLocker.z,0,1.80);
       }else consider({id:"exit-room",label:this.room==="car"?"Return to the platform":"Go outside"},0,5.02,0,1.65);
+      if(hasResident(this.room))consider({id:"resident",label:`Talk to ${residents[this.room].name}`},residentPosition.x,residentPosition.z+.54,0,1.84);
       const label=this.room==="quay"?"Use the recording desk":this.room==="car"?"Open the arrival doors":rooms[this.room].stock?"Browse the counter":"Check the counter";
       if(this.room!=="car"||state.progress.stage>=stages.ride)
         consider({id:"room-note",label},interior.note.x,interior.note.z,0,1.9);
@@ -417,22 +468,42 @@ export class CityEngine {
       this.frame=requestAnimationFrame(this.tick);
       return;
     }
+    this.configure(state.quality);
     const speed=this.locomotion(state,dt);
     const flower=this.sonia;
     flower.root.position.copy(this.pos);
     flower.root.rotation.y=this.heading;
-    flower.smile.visible=(!state.progress.checkedIn&&!state.masked)||state.progress.ending!==null;
+    flower.smile.visible=!state.masked&&state.progress.weather>=55;
     flower.quietMouth.visible=!flower.smile.visible;
     pose(flower,this.time,dt,speed,!this.onGround,state.reduced);
     if(!flower.smile.visible)flower.head.rotation.x+=.085;
     this.patrol(state,dt);
-    const amount=!state.progress.checkedIn&&!state.masked?.36:state.progress.lit.length*.18+(state.progress.ending!==null?.30:0);
-    this.warm=T.MathUtils.lerp(this.warm,amount,dt*1.7);
-    this.sky.material.uniforms.dawn.value=this.warm;
-    this.sky.material.uniforms.top.value.set("#909aa4").lerp(new T.Color("#8cb1c2"),this.warm);
-    this.sky.material.uniforms.horizon.value.set("#b9b1a0").lerp(new T.Color("#edc49b"),this.warm);
-    this.sun.color.set("#ffe0c4").lerp(new T.Color("#ffce96"),this.warm);
-    this.ambient.intensity=1.95+this.warm*.44;
+    const indoor=this.room&&this.residentFlowers.get(this.room);
+    if(indoor){
+      pose(indoor,this.time,dt,0,false,state.reduced);
+      const bearing=state.speaker==="resident"?Math.atan2(this.pos.x-residentPosition.x,this.pos.z-residentPosition.z):-.33;
+      indoor.root.rotation.y+=deltaAngle(bearing,indoor.root.rotation.y)*(1-Math.exp(-dt*6.1));
+      if(state.speaker==="resident"&&!state.reduced){
+        indoor.head.rotation.x=-.08+Math.sin(this.time*2.1)*.050;
+        indoor.leafs[0].rotation.x=.25+Math.sin(this.time*2.3)*.11;
+      }
+    }
+    const amount=clamp((state.progress.weather-(state.masked?23:0))/100,0,1);
+    this.warm=T.MathUtils.lerp(this.warm,amount,1-Math.exp(-dt*1.65));
+    const stampGrade=Math.round(this.warm*28);
+    if(stampGrade!==this.gradeStamp){
+      this.gradeStamp=stampGrade;
+      const open=stampGrade/28;
+      gradeMaterials(open);
+      this.sky.material.uniforms.dawn.value=open*.69;
+      this.sky.material.uniforms.top.value.set("#8a918f").lerp(new T.Color("#92a6a9"),open);
+      this.sky.material.uniforms.horizon.value.set("#aca797").lerp(new T.Color("#d3bb9c"),open);
+      (this.scene.fog as T.FogExp2).color.set("#a29f92").lerp(new T.Color("#b5b6a6"),open);
+      this.sun.color.set("#e4e2d9").lerp(new T.Color("#f8e5c8"),open);
+      this.sun.intensity=2.38+open*.79;
+      this.ambient.intensity=1.54+open*.44;
+      this.renderer.toneMappingExposure=.94+open*.125;
+    }
     this.dust.rotation.y=state.reduced?0:this.time*.009;
     if(!this.room&&state.progress.stage>=stages.board&&Math.hypot(this.pos.x-rail.x,this.pos.z-rail.z)<6)this.city.tram.position.x=T.MathUtils.lerp(this.city.tram.position.x,rail.x,1-Math.exp(-dt*.85));
     else if(!state.reduced)this.city.tram.position.x=22.1*Math.sin((this.time+6)*.102);
@@ -448,23 +519,29 @@ export class CityEngine {
     if(stamp-this.trailClock>550){
       this.trailClock=stamp;
       const task=nextTask(state.progress,this.pos,state.waypoint,this.room);
-      const inBounds=(p:{x:number;z:number})=>!this.room||(this.room==="quay"?Math.abs(p.x)<11.35&&Math.abs(p.z)<10.35:Math.abs(p.x)<4.26&&Math.abs(p.z)<5.21);
-      const route=task?findTrail(this.pos,task.point,this.bounds,inBounds):[];
-      this.city.markers.forEach((marker,i)=>{
-        const step=route[i+1];
-        marker.visible=!!step;
-        if(step){marker.position.set(step.x,.124,step.z);marker.scale.setScalar(i<3?1:.79);}
-      });
+      const key=`${this.room}:${Math.round(this.pos.x)}:${Math.round(this.pos.z)}:${task?.point.x}:${task?.point.z}`;
+      if(key!==this.trailKey){
+        this.trailKey=key;
+        const inBounds=(p:{x:number;z:number})=>!this.room||(this.room==="quay"?Math.abs(p.x)<11.35&&Math.abs(p.z)<10.35:Math.abs(p.x)<4.26&&Math.abs(p.z)<5.21);
+        const route=task?findTrail(this.pos,task.point,this.bounds,inBounds):[];
+        this.city.markers.forEach((marker,i)=>{
+          const step=route[i+1];
+          marker.visible=!!step;
+          if(step){marker.position.set(step.x,.094,step.z);marker.scale.setScalar(i<3?.86:.67);}
+        });
+      }
     }
     this.cameraUpdate(state,dt);
     this.select(state);
     if(stamp-this.lastReport>155){
       this.lastReport=stamp;
-      this.canvas.dataset.world=JSON.stringify({x:this.pos.x.toFixed(2),z:this.pos.z.toFixed(2),y:this.pos.y.toFixed(2),ward:state.progress.lit.length,room:this.room,smile:flower.smile.visible,camera:this.orbitLength.toFixed(2),ground:this.onGround,jump:this.jumpIntent,people:this.people.map(p=>({ward:p.ward,x:p.flower.root.position.x.toFixed(2),z:p.flower.root.position.z.toFixed(2)}))});
+      this.canvas.dataset.world=JSON.stringify({x:this.pos.x.toFixed(2),z:this.pos.z.toFixed(2),y:this.pos.y.toFixed(2),ward:state.progress.lit.length,room:this.room,weather:state.progress.weather,fpsLimit:this.frameLimit,scale:this.resolution,shadow:this.renderer.shadowMap.enabled,smile:flower.smile.visible,camera:this.orbitLength.toFixed(2),ground:this.onGround,jump:this.jumpIntent,people:this.people.map(p=>({ward:p.ward,x:p.flower.root.position.x.toFixed(2),z:p.flower.root.position.z.toFixed(2)}))});
       this.hooks.position({x:this.pos.x,z:this.pos.z,room:this.room});
     }
-    if(stamp-this.lastRender>(this.shadeLow?43:15)){
-      const shadowCadence=this.shadeLow?270:90;
+    if(stamp>=this.nextRender-.75){
+      const interval=1000/this.frameLimit;
+      this.nextRender=Math.max(this.nextRender+interval,stamp+interval*.25);
+      const shadowCadence=this.shadeLow?420:155;
       this.renderer.shadowMap.needsUpdate=Math.floor(stamp/shadowCadence)!==Math.floor(this.lastRender/shadowCadence);
       this.renderer.render(this.scene,this.camera);
       this.lastRender=stamp;

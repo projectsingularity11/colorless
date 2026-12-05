@@ -1,3 +1,5 @@
+import { clampWeather, hasResident, readEncounters, residentExchange, residents, steadyWeather, weatherAfter, type Encounters } from "./weather";
+
 export type Ward = "canal" | "market" | "station";
 export type Line = { speaker: string; text: string };
 export type Exchange = { lines: Line[]; choices?: { text: string; reply: Line }[] };
@@ -42,7 +44,7 @@ export const rooms={
 export type Room=keyof typeof rooms;
 export const shopKeys=Object.keys(shops) as (keyof typeof shops)[];
 export const roomKeys=Object.keys(rooms) as Room[];
-export type TargetId=Ward | `relay-${Ward}` | `entry-${Room}` | "tower" | "dispatch" | "exit-room" | "room-note" | "board" | "quay-locker";
+export type TargetId=Ward | `relay-${Ward}` | `entry-${Room}` | "tower" | "dispatch" | "exit-room" | "room-note" | "board" | "quay-locker" | "resident";
 const errands={
   moss:{destination:"print",parcel:"a paper-wrapped milk order",short:"Milk order"},
   soft:{destination:"makers",parcel:"the tailor’s paper pattern",short:"Paper pattern"},
@@ -63,9 +65,11 @@ export interface Progress {
   items:Item[];
   errand:Errand|null;
   delivered:Errand[];
+  weather:number;
+  encounters:Encounters;
 }
 export const saveKey="soft-signal.v1";
-export const newProgress=():Progress=>({met:{},lit:[],checkedIn:false,ending:null,stage:0,coins:0,items:[],errand:null,delivered:[]});
+export const newProgress=():Progress=>({met:{},lit:[],checkedIn:false,ending:null,stage:0,coins:0,items:[],errand:null,delivered:[],weather:steadyWeather,encounters:{}});
 export function readProgress():Progress|null{
   try{return decodeProgress(JSON.parse(localStorage.getItem(saveKey)??"null"));}catch{return null;}
 }
@@ -87,7 +91,7 @@ export function decodeProgress(value:any):Progress|null{
     (Object.hasOwn(itemNames,item)||shopKeys.some(key=>item===`shop-${key}`&&shops[key].stock))))]:[];
   const delivered=errandKeys.filter(key=>Array.isArray(value.delivered)&&value.delivered.includes(key));
   const errand=errandKeys.find(key=>key===value.errand&&!delivered.includes(key))??null;
-  return {met,lit,checkedIn,ending,...(checkpoint?{checkpoint}:{}),coins,items,errand,delivered,
+  return {met,lit,checkedIn,ending,...(checkpoint?{checkpoint}:{}),coins,items,errand,delivered,weather:Number.isFinite(value.weather)?clampWeather(value.weather):ending!==null?76:checkedIn?38:steadyWeather,encounters:readEncounters(value.encounters),
     stage:ending!==null?stages.finished:Number.isInteger(value.stage)&&value.stage>=0&&value.stage<stages.finished?value.stage:checkedIn?1:0};
 }
 
@@ -105,8 +109,8 @@ export const story:Beat[]=[
     sonia("Excited. Also scared I’ll forget what I’m saying halfway through. Can it be both?"),
     line("Signal booth","One answer, please. Hold your smile until the light turns green."),
     sonia("I’m fine."),
-    line("Signal booth","Voice approved. Your answer will be sent to both neighborhoods at last bell."),
-    sonia("Wait. That was just so you’d let me leave."),
+    line("Signal booth","Filed as your evening bulletin. Both neighborhoods will hear the recording at last bell."),
+    sonia("Wait. I thought that was just the check-in."),
   ]},
   {id:"canal",goal:"Find Mina at Canal Garden",hint:"Ask about the recorder before the last bell.",point:wards.canal.home,lines:[
     line("Mina","You came. Good. I told everyone I was fine carrying both crates, so of course everybody left."),
@@ -157,7 +161,7 @@ export const story:Beat[]=[
     line("Iris","Sonia. You’re peeling the lining off that card with your thumbnail."),
     sonia("If I record over it, they’ll know I lied the first time."),
     line("Iris","I used to say ‘doing well’ on the Quay. I still do, sometimes. Want me to hear this take before anyone else?"),
-    sonia("Yes. Just don’t tell me I sound brave."),
+    sonia("Yes. Could you just tell me what you hear?"),
     line("Iris","I can do that. The doors are on the west platform. I’ll listen from here."),
   ]},
   {id:"board",goal:"Board the Quay Line",hint:"Follow the brass lights to the west platform.",point:rail,lines:[]},
@@ -222,6 +226,7 @@ function offer(p:Progress,room:Room|null):Errand|undefined {
 }
 const souvenir=(room:Room|null):room is keyof typeof shops=>!!room&&room in shops&&!!rooms[room].stock;
 export function conversation(id:TargetId,p:Progress,room:Room|null=null):Exchange{
+  if(id==="resident"&&hasResident(room))return residentExchange(room,p.encounters);
   if(isBeat(p,id,room))return story[p.stage];
   if(id==="room-note"&&room){
     const parcel=p.errand&&errands[p.errand].destination===room?errands[p.errand]:null;
@@ -252,6 +257,9 @@ export function conversation(id:TargetId,p:Progress,room:Room|null=null):Exchang
   return {lines:[]};
 }
 export function complete(p:Progress,id:TargetId,room:Room|null,choice?:number):Progress{
+  if(id==="resident"&&hasResident(room)&&(choice===0||choice===1)&&p.encounters[room]===undefined){
+    return {...p,weather:clampWeather(p.weather+residents[room].responses[choice].shift),encounters:{...p.encounters,[room]:choice}};
+  }
   if(!isBeat(p,id,room)){
     if(id!=="room-note")return p;
     if(p.errand&&errands[p.errand].destination===room)
@@ -277,6 +285,7 @@ export function complete(p:Progress,id:TargetId,room:Room|null,choice?:number):P
   if(p.stage===stages.locker)carry("blank");
   if(p.stage===stages.record)carry("recording");
   if(p.stage===stages.broadcast)next.ending=choice!;
+  next.weather=clampWeather(p.weather+weatherAfter(p.stage,next.ending!==null));
   return next;
 }
 

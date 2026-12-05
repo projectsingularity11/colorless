@@ -4,6 +4,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { dispatch, rail, quayDesk, quayGate, quayLocker, roomKeys, rooms, shopKeys, tower, wardKeys, wards, type Block, type Ward, type Room } from "./level";
 
 const materials = new Map<string,T.MeshStandardMaterial>();
+const hues = new Map<T.MeshStandardMaterial,{color:T.Color;luma:number;emissive:number}>();
+const colorSample=new T.Color();
 const boxes = new Map<string,T.BufferGeometry>();
 const ball = new T.SphereGeometry(1,20,12);
 const softly = new T.SphereGeometry(1,12,8);
@@ -68,9 +70,18 @@ const materialsFor = (color: string, light = false, surface?:Surface) => {
     }else if(light){m.roughness=.23;m.metalness=.12;}
     m.envMapIntensity=.42;
     materials.set(color+light+(surface??""),m);
+    const base=new T.Color(color);
+    hues.set(m,{color:base,luma:base.r*.2126+base.g*.7152+base.b*.0722,emissive:m.emissiveIntensity});
   }
   return m;
 };
+export function gradeMaterials(open:number){
+  for(const [m,base] of hues){
+    const light=base.luma;
+    m.color.copy(base.color).lerp(colorSample.setRGB(light*1.025,light,light*.955),.69-open*.42);
+    m.emissiveIntensity=base.emissive*(.44+open*.39);
+  }
+}
 const unitLeg = new T.CylinderGeometry(.056,.064,1,9);
 
 function box(parent: T.Object3D, x:number,y:number,z:number,w:number,h:number,d:number,color:string, radius=.12, light=false,surface?:Surface) {
@@ -244,18 +255,18 @@ function lamp(root:T.Group,x:number,z:number,c="#ffe5ad"){
   box(g,.32,3.21,0,.47,.11,.44,"#8e80ad",.055);
 }
 const canopyMaterial=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.79,envMapIntensity:.25});
-function tree(root:T.Group,x:number,z:number,type:number, size=1){
+function tree(root:T.Group,x:number,z:number,type:number, size=1,detail=1){
   const g=group(root,x,0,z);g.scale.setScalar(size);
   wire(g,[v(0,.2,0),v(-.04,.97,0),v(.03,2,0),v(.27,3.15,.02)],.14,"#826b59",false,"bark");
   wire(g,[v(-.02,1.5,0),v(-.46,2.05,.04),v(-.73,2.73,.09)],.075,"#826b59",false,"bark");
-  const colors=[["#647555","#839466","#a7ab75"],["#936b71","#bb8990","#cca69c"],["#5b735e","#789175","#a2a783"],["#716681","#8d8096","#b1a3ad"]][type%4];
+  const colors=[["#69735e","#839075","#a6a78c"],["#907578","#ad9092","#beaaa1"],["#657568","#7c8b78","#a1a58e"],["#797080","#918796","#ada3a9"]][type%4];
   const clusters=[[-.72,2.73,.07,.67],[.08,2.86,-.10,.83],[.75,2.80,.02,.63],[.47,3.21,.22,.64],[-.46,3.22,-.31,.63],[.13,3.53,-.13,.49],[-.01,2.75,.53,.58]];
   const shape=new T.BufferGeometry();
   const positions:number[]=[], shades:number[]=[];
   for(let cluster=0;cluster<clusters.length;cluster++){
     const [cx,cy,cz,r]=clusters[cluster];
     if(cluster<6)wire(g,[v(.02,1.92,0),v(cx*.61,cy-.36,cz*.61),v(cx,cy,cz)],.032,"#826b59",false,"bark");
-    for(let i=0;i<104;i++){
+    for(let i=0;i<Math.round(86*detail);i++){
       const n=i+cluster*123+x*19.77+z*41.63;
       const theta=fixed(n)*Math.PI*2, elevation=fixed(n+32)*2-1, ring=Math.sqrt(1-elevation*elevation);
       const spread=r*(.32+Math.pow(fixed(n+9),.44)*.73);
@@ -334,7 +345,7 @@ function stairs(root:T.Group, blocks:Block[],x:number,z:number,c:string){
   blocks.push({x,z,w:3.35,d:2.25,top:.9});
 }
 export type Relay = { ward:Ward; node:T.Group; ring:T.Mesh<T.TorusGeometry,T.MeshStandardMaterial>; emblem:T.Mesh<T.IcosahedronGeometry,T.MeshStandardMaterial> };
-export function buildCity(scene:T.Scene) {
+export function buildCity(scene:T.Scene,detail=1) {
   const set=group(scene), dynamic=group(scene), blocks:Block[]=[];
   const ground=box(set,0,-.24,0,65,.48,71,"#a29b8d",.20,false,"stone");
   ground.userData.ground=true;
@@ -363,8 +374,8 @@ export function buildCity(scene:T.Scene) {
     lamp(set,-5.1,z);lamp(set,5.1,z,"#f6d2a3");
     for(const x of [-5.1,5.1])blocks.push({x,z,w:.45,d:.45,height:3.42});
   }
-  for(const [x,z,k,size] of [[-6.1,9.8,0,1.18],[6.2,9.5,1,1.1],[-5.7,5.6,0,1],[5.65,5.55,2,1],[-18,4.0,0,1.05],[-16,1.2,0,.96],[-11,-5.7,2,1.10],[-21,-8.2,3,.96],[20,5,2,1],[20,-1.5,1,1],[8,-10,2,.91],[-8,-11.1,3,1.15],[-7.5,-19.9,2,1.20],[7.8,-24,1,1.05],[4.9,-25,0,.77]]){
-    tree(set,x,z,k,size);
+  for(const [x,z,k,size] of [[-6.1,9.8,0,1.18],[6.2,9.5,1,1.1],[-5.7,5.6,0,1],[7.05,6.1,2,.91],[-18,4.0,0,1.05],[-16,1.2,0,.96],[-11,-5.7,2,1.10],[-21,-8.2,3,.96],[23.35,8.3,2,1],[23.30,-1.20,1,.93],[8,-10,2,.91],[-8,-11.1,3,1.15],[-7.5,-19.9,2,1.20],[7.8,-24,1,1.05],[4.9,-25,0,.77]]){
+    tree(set,x,z,k,size,detail);
     blocks.push({x,z,w:.97*size,d:.97*size});
   }
   for(const [x,z,yaw] of [[-6.2,12.4,0],[5.9,12.2,0],[-18,1.3,Math.PI/2],[19,.8,-Math.PI/2],[-4.2,-17.5,Math.PI/2],[5,-23.6,-Math.PI/4]]){
@@ -516,7 +527,7 @@ export function buildCity(scene:T.Scene) {
   return {set,dynamic,blocks,relays,markers,tram,towerGlow,core};
 }
 
-function buildQuay(scene:T.Scene){
+function buildQuay(scene:T.Scene,detail:number){
   const set=group(scene),blocks:Block[]=[];
   box(set,0,-.21,0,25,.42,23,"#8f9b86",.09,false,"stone");
   const sea=new T.MeshPhysicalMaterial({color:"#587c77",metalness:.45,roughness:.21,clearcoat:.84,clearcoatRoughness:.23,envMapIntensity:1.32,bumpMap:grain("stone"),bumpScale:.035});
@@ -530,7 +541,7 @@ function buildQuay(scene:T.Scene){
     blocks.push({x:side*11.4,z:0,w:.20,d:22,height:.71});
     for(let i=0;i<4;i++){
       const x=side*(6.4+fixed(i+side)*3.2),z=4.8-i*4.7;
-      tree(set,x,z,i%3===2?1:2,.87+fixed(i+3)*.45);
+      tree(set,x,z,i%3===2?1:2,.87+fixed(i+3)*.45,detail);
       blocks.push({x,z,w:1.0,d:1.0,height:1.3});
     }
   }
@@ -583,9 +594,9 @@ function buildQuay(scene:T.Scene){
   batch(set);set.visible=false;
   return {id:"quay" as const,set,blocks,note:quayDesk,windows:[] as T.Group[]};
 }
-export function buildRooms(scene:T.Scene,keys:Room[]=roomKeys){
+export function buildRooms(scene:T.Scene,keys:Room[]=roomKeys,detail=1){
   return keys.map(id=>{
-    if(id==="quay")return buildQuay(scene);
+    if(id==="quay")return buildQuay(scene,detail);
     const spec=rooms[id], set=group(scene), blocks:Block[]=[],windows:T.Group[]=[];
     const carriage=id==="car";
     box(set,0,-.15,0,9,.30,11,"#5b594e",.08);
@@ -694,7 +705,7 @@ export const flowerPalette: Record< Ward | "sonia",FlowerColor> = {
   market:{ petals:"#e87767",petalsLight:"#ffb05f",face:"#c2ca7a",stem:"#7ca88c",gear:"#b0637d",count:9 },
   station:{ petals:"#8479c4",petalsLight:"#c6aafa",face:"#d6b9df",stem:"#81a7a2",gear:"#586391",count:7 },
 };
-export function makeFlower(scene:T.Scene, palette:FlowerColor, scale:number){
+export function makeFlower(scene:T.Object3D, palette:FlowerColor, scale:number){
   const {petals:color,petalsLight,face,stem,gear,count}=palette;
   const root=group(scene);
   root.scale.setScalar(scale);
@@ -796,7 +807,7 @@ export function pose(f:Flower,t:number,dt:number,speed:number,air:boolean,quiet:
   const run=T.MathUtils.clamp((speed-2.4)/2.5,0,1);
   f.weight=T.MathUtils.lerp(f.weight,T.MathUtils.clamp(speed/1.3,0,1),1-Math.exp(-dt*14));
   const walk=f.weight;
-  if (!air) f.phase=(phase+speed*dt/(Math.max(.56,.43+speed*.13)*(quiet?1.15:1)))%1;
+  if(!air) f.phase=(phase+Math.min(1.63,speed/(2.42+run*.88))*dt)%1;
   body.position.y=.65+(quiet?0:Math.sin(f.phase*Math.PI*4)*.028*walk)+ (air ? .025 : 0);
   body.position.y-=run*.04;
   body.rotation.x=air?-.13:walk*.06+run*.145;
@@ -805,13 +816,13 @@ export function pose(f:Flower,t:number,dt:number,speed:number,air:boolean,quiet:
   for(let i=0;i<legs.length;i++){
     const leg=legs[i];
     const p=(f.phase+i*.5)%1;
-    const contact=.65-run*.23;
+    const contact=.69-run*.20;
     const stance=p<contact;
     const swing=(p-contact)/(1-contact);
-    const stride=(.32+Math.min(3.8,speed)*.185)*walk;
+    const stride=(.43+Math.min(3.8,speed)*.19)*walk;
     const step=stance ? stride*(.5-p/contact) : stride*(-.5+(swing*swing*(3-2*swing)));
     const z=air ? (i===0?.23:-.06) : step;
-    const lift=air ? (i===0?.24:.12) : (stance ? 0 : Math.sin(swing*Math.PI)*(.16+run*.16)*walk);
+    const lift=air ? (i===0?.24:.12) : (stance ? 0 : Math.sin(swing*Math.PI)*(.095+run*.150)*walk);
     leg.shoe.position.set(leg.dir*.142,lift,z);
     leg.shoe.rotation.x=stance?0:Math.sin(swing*Math.PI*2)*(.22+run*.23);
     ankle.set(leg.dir*.142,.12+lift,z);

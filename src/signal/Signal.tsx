@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { CityEngine, type Controls, type Target } from "./engine";
+import type { CityEngine, Controls, Target } from "./engine";
+import { frameOptions, parsePreferences, preferencesKey, scaleOptions } from "./settings";
+import { weatherName } from "./weather";
+import { useTitleInk } from "./titleInk";
 import { activeErrand, complete, conversation, epilogue, itemNames, newProgress, nextTask, quayDesk, quayGate, quayLocker, rail, readProgress, shopKeys, rooms, saveKey, stages, story, tower, wardKeys, wards, type Checkpoint, type Exchange, type Item, type Line, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
 import { Score } from "./music";
 
 type Sheet = "settings" | "pause" | "map" | "restart" | "ending" | "credits" | "bag" | null;
 type Dialogue = { id:TargetId; exchange:Exchange; index:number; reply?:Line; answer?:number };
-type Preferences = { volume:number; reduced:boolean; instantText:boolean };
-const preferencesKey="soft-signal.settings.v1";
-function preferences():Preferences {
-  try {
-    const p=JSON.parse(localStorage.getItem(preferencesKey)??"null");
-    if(p&&Number.isFinite(p.volume))return {volume:Math.min(1,Math.max(0,p.volume)),reduced:!!p.reduced,instantText:p.instantText===true};
-  }catch { /* Use the system motion preference. */ }
-  return {volume:.68,reduced:window.matchMedia("(prefers-reduced-motion: reduce)").matches,instantText:false};
+function preferences(){
+  const motion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  try{return parsePreferences(JSON.parse(localStorage.getItem(preferencesKey)??"null"),motion);}
+  catch{return parsePreferences(null,motion);}
 }
 function distance(a:Vec,b:Vec){ return Math.hypot(a.x-b.x,a.z-b.z); }
 const regions: readonly [Vec,string][] = [
@@ -31,7 +30,7 @@ export function Signal() {
   const [overlay,setOverlay]=useState<Sheet>(null);
   const [dialog,setDialog]=useState<Dialogue|null>(null);
   const [target,setTarget]=useState<Target|null>(null);
-  const [ready,setReady]=useState(false);
+  const warmWorld=useRef<()=>Promise<CityEngine|null>>(()=>Promise.resolve(null));
   const [loading,setLoading]=useState(false);
   const [loadingLabel,setLoadingLabel]=useState("Opening the city");
   const [room,setRoom]=useState<Room|null>(null);
@@ -52,13 +51,16 @@ export function Signal() {
   const loadingTimer=useRef<number|undefined>(undefined);
   const controls=useRef<Controls>({keys:new Set(),jump:0,thumb:{x:0,z:0},orbit:{x:0,z:0}});
   const menu=useRef<HTMLElement>(null);
+  const titleArea=useRef<HTMLElement>(null);
+  const ink=useRef<SVGFEDisplacementMapElement>(null);
+  useTitleInk(titleArea,ink,view==="title"&&!overlay&&!loading&&prefs.liquid&&!prefs.reduced);
   const sheet=useRef<HTMLElement>(null);
   const conversationElement=useRef<HTMLElement>(null);
   const orbitPointer=useRef<{id:number;x:number;z:number}|null>(null);
   const thumbPointer=useRef<number|null>(null);
   const noticeTimer=useRef<number|undefined>(undefined);
-  const current=useRef({view,overlay,dialog,progress,prefs,target,ready,waypoint,loading,room});
-  current.current={view,overlay,dialog,progress,prefs,target,ready,waypoint,loading,room};
+  const current=useRef({view,overlay,dialog,progress,prefs,target,waypoint,loading,room});
+  current.current={view,overlay,dialog,progress,prefs,target,waypoint,loading,room};
 
   const notify=(message:string)=>{
     setNotice(message);
@@ -66,32 +68,37 @@ export function Signal() {
     noticeTimer.current=window.setTimeout(()=>setNotice(""),1950);
   };
   useEffect(()=>{
-    let world:CityEngine|undefined;
+    let world:CityEngine|undefined,build:Promise<CityEngine|null>|undefined,disposed=false;
     const localScore=new Score();
     score.current=localScore;
-    try{
-      world=new CityEngine(canvas.current!,{
-        read:()=>{
-          const s=current.current;
-          return {view:s.view,blocked:s.loading||!!s.overlay||!!s.dialog,speaker:s.dialog?.id??null,progress:s.progress,waypoint:s.waypoint,masked:s.dialog?.id==="dispatch"&&s.dialog.index>=3,reduced:s.prefs.reduced,controls:controls.current};
-        },
-        target:setTarget,
-        room:setRoom,
-        position:(p)=>{
-          lastPosition.current={x:p.x,z:p.z,room:p.room};
-          setLocation(p.room ? rooms[p.room].name : area(p));
-        },
-      });
-      engine.current=world;
-      setReady(true);
-    }catch(e){
-      console.error("The city could not load",e);setFailure(true);
-    }
+    warmWorld.current=()=>build??=(async()=>{
+      try{
+        const {CityEngine}=await import("./engine");
+        if(disposed||!canvas.current)return null;
+        world=new CityEngine(canvas.current,{
+          read:()=>{
+            const s=current.current;
+            return {view:s.view,blocked:s.loading||!!s.overlay||!!s.dialog,speaker:s.dialog?.id??null,progress:s.progress,waypoint:s.waypoint,masked:s.dialog?.id==="dispatch"&&s.dialog.index>=3,reduced:s.prefs.reduced,controls:controls.current,quality:s.prefs};
+          },
+          target:setTarget,room:setRoom,
+          position:(p)=>{
+            lastPosition.current={x:p.x,z:p.z,room:p.room};
+            setLocation(p.room?rooms[p.room].name:area(p));
+          },
+        });
+        engine.current=world;
+        return world;
+      }catch(e){
+        if(!disposed){console.error("The city could not load",e);setFailure(true);}
+        return null;
+      }
+    })();
+    const preload=window.setTimeout(()=>{void import("./engine").catch(()=>{});},650);
     const wake=()=>{ if(!document.hidden&&current.current.view==="city"&&current.current.prefs.volume>0)localScore.start(); };
     document.addEventListener("visibilitychange",wake);
     return ()=>{
       document.removeEventListener("visibilitychange",wake);
-      world?.dispose();localScore.stop();
+      disposed=true;window.clearTimeout(preload);world?.dispose();localScore.stop();
       window.clearTimeout(noticeTimer.current);
       window.clearTimeout(loadingTimer.current);
     };
@@ -115,18 +122,27 @@ export function Signal() {
     if(overlay)sheet.current?.focus();
     else if(dialog)conversationElement.current?.focus();
   },[view,overlay,dialog?.id,loading]);
-  const start=(fresh:boolean)=>{
-    if(!current.current.ready||current.current.loading)return;
+  const start=async(fresh:boolean)=>{
+    if(current.current.loading)return;
     const save=fresh?newProgress():readProgress()??found??newProgress();
     lastPosition.current=save.checkpoint??{x:0,z:12,room:null};
-    setLoadingLabel("Opening the city");setLoading(true);setOverlay(null);setDialog(null);setTarget(null);setWaypoint(null);setNotice("");
+    setLoadingLabel("Preparing the city");
+    setLoading(true);setOverlay(null);setDialog(null);setTarget(null);setWaypoint(null);setNotice("");
     if(prefs.volume>0){
       score.current?.set(prefs.volume,save.lit.length,save.ending!==null,false);
       score.current?.start();
     }
-    loadingTimer.current=window.setTimeout(()=>{
-      setProgress(save);setLocation("Signal Square");setView("city");setLoading(false);
-    },prefs.reduced?140:560);
+    // Yield a paint to the loading screen before building the scene and warming its shaders.
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+    try{
+      const world=await warmWorld.current();
+      if(!world)return;
+      setLoadingLabel("Warming the lights");
+      await world.prepare(save.checkpoint);
+      setProgress(save);setLocation("Signal Square");setView("city");
+    }catch(e){
+      console.error("The city could not prepare",e);setFailure(true);
+    }finally{setLoading(false);}
   };
   const openMap=()=>{
     const place=lastPosition.current;
@@ -230,7 +246,7 @@ export function Signal() {
       const key=e.key.toLowerCase(), state=current.current;
       const api=commands.current;
       if(state.loading)return;
-      if(e.target instanceof HTMLInputElement && key!=="escape")return;
+      if((e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement) && key!=="escape")return;
       if(key==="escape"){
         e.preventDefault();
         if(e.repeat)return;
@@ -284,8 +300,9 @@ export function Signal() {
   const game=view==="city";
   const task=nextTask(progress,lastPosition.current,waypoint,room);
   const delivery=activeErrand(progress);
+  const feeling=dialog?.id==="dispatch"&&dialog.index>=3?Math.max(0,progress.weather-23):progress.weather;
   return (
-    <main className={`signal ${game?"walking":"title-scene"}${prefs.reduced?" low-motion":""}`} data-view={view} data-ward-count={progress.lit.length} data-story-stage={progress.stage} data-room={room??"street"}>
+    <main className={`signal ${game?"walking":"title-scene"}${prefs.reduced?" low-motion":""}${prefs.contrast?" high-contrast":""}`} data-view={view} data-ward-count={progress.lit.length} data-story-stage={progress.stage} data-weather={feeling} data-room={room??"street"}>
       <canvas ref={canvas} className="city" aria-label="A stylized flower city at twilight"
         onContextMenu={e=>e.preventDefault()}
         onPointerDown={e=>{
@@ -303,19 +320,26 @@ export function Signal() {
         onPointerCancel={()=>{orbitPointer.current=null;setDragging(false);}}
         onPointerUp={()=>{orbitPointer.current=null;setDragging(false);}}
       />
-      {!game&&!loading && <section className="title-content" aria-label="Main menu">
-        <h1>Undertone</h1>
+      {!game&&!loading && <section ref={titleArea} className="title-content" aria-label="Main menu">
+        <svg className="title-filter" aria-hidden="true" width="0" height="0">
+          <filter id="undertone-ink" x="-18%" y="-45%" width="136%" height="190%" colorInterpolationFilters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".028 .072" numOctaves="2" seed="6" result="noise"/>
+            <feDisplacementMap ref={ink} in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+          </filter>
+        </svg>
+        <h1 aria-label="Undertone" data-ink>{Array.from("Undertone",(letter,index)=><span key={index} aria-hidden="true">{letter}</span>)}</h1>
         <nav ref={menu} aria-label="Game menu" className="start-menu">
-          <button disabled={!ready||!found} onClick={()=>start(false)} onFocus={()=>setMenuIndex(0)}>Continue</button>
-          <button className="play" disabled={!ready} onClick={()=>found?setOverlay("restart"):start(true)} onFocus={()=>setMenuIndex(found?1:0)}>New story</button>
-          <button onClick={()=>setOverlay("settings")} onFocus={()=>setMenuIndex(found?2:1)}>Settings</button>
-          <button onClick={()=>setOverlay("credits")} onFocus={()=>setMenuIndex(found?3:2)}>Credits</button>
+          <button disabled={!found||failure} onClick={()=>start(false)} onFocus={()=>setMenuIndex(0)}><span data-ink>Continue</span></button>
+          <button className="play" disabled={failure} onClick={()=>found?setOverlay("restart"):start(true)} onFocus={()=>setMenuIndex(found?1:0)}><span data-ink>New story</span></button>
+          <button onClick={()=>setOverlay("settings")} onFocus={()=>setMenuIndex(found?2:1)}><span data-ink>Settings</span></button>
+          <button onClick={()=>setOverlay("credits")} onFocus={()=>setMenuIndex(found?3:2)}><span data-ink>Credits</span></button>
         </nav>
       </section>}
       {loading&&<section className="loading-screen" role="status" aria-live="polite"><span aria-hidden="true"/><p>{loadingLabel}</p></section>}
       {failure&&<section className="load-error" role="alert"><h2>The city couldn’t start</h2><p>Undertone needs a browser with WebGL 2.</p><button onClick={()=>locationReload()}>Try again</button></section>}
+      {game&&!overlay&&!loading&&<div className="inner-weather" aria-label={`Inner weather: ${weatherName(feeling)}`}><span className="weather-label">Inner weather</span><span className="weather-line" aria-hidden="true"><i style={{left:`${5+feeling*.90}%`}}/></span><strong>{weatherName(feeling)}</strong></div>}
       {game && !overlay && !dialog && !loading && <>
-        <div className="walk-display">
+        <div className="walk-display" aria-label="Current objective">
           <div className="where"><i aria-hidden="true"/> {location}</div>
           <div className="guidance"><strong>{room?"Explore the room":task?.text??"The city is yours to explore."}</strong>{(room||task)&&<span>{room?"Read the note or leave through the doorway.":task?.detail}</span>}</div>
           {notice&&<div className="notice" role="status">{notice}</div>}
@@ -359,9 +383,19 @@ export function Signal() {
           <button className="close-sheet" aria-label="Close" onClick={()=>setOverlay(null)}>×</button>
           {overlay==="settings"&&<>
             <h2 id="sheet-title">Settings</h2>
-            <label className="setting"><span>Volume</span><input aria-label="Volume" type="range" min="0" max="1" step=".05" value={prefs.volume} onChange={e=>setVolume(+e.target.value)} /></label>
-            <label className="setting"><span>Reduced motion</span><input type="checkbox" checked={prefs.reduced} onChange={e=>setPrefs({...prefs,reduced:e.target.checked})}/></label>
-            <label className="setting"><span>Show dialogue instantly</span><input type="checkbox" checked={prefs.instantText} onChange={e=>setPrefs({...prefs,instantText:e.target.checked})}/></label>
+            <fieldset className="setting-section"><legend>Display</legend>
+              <label className="setting"><span>Render resolution</span><select value={prefs.scale} onChange={e=>{const value=e.target.value;setPrefs({...prefs,scale:value==="auto"?"auto":Number(value) as typeof prefs.scale});}}>{scaleOptions.map(value=><option key={value} value={value}>{value==="auto"?"Automatic":`${value}%`}</option>)}</select></label>
+              <label className="setting"><span>Frame-rate limit</span><select value={prefs.fps} onChange={e=>{const value=e.target.value;setPrefs({...prefs,fps:value==="auto"?"auto":Number(value) as typeof prefs.fps});}}>{frameOptions.map(value=><option key={value} value={value}>{value==="auto"?"Automatic":`${value} FPS`}</option>)}</select></label>
+              <label className="setting"><span>Dynamic shadows</span><input type="checkbox" checked={prefs.shadows} onChange={e=>setPrefs({...prefs,shadows:e.target.checked})}/></label>
+              <label className="setting"><span>High-contrast text</span><input type="checkbox" checked={prefs.contrast} onChange={e=>setPrefs({...prefs,contrast:e.target.checked})}/></label>
+            </fieldset>
+            <fieldset className="setting-section"><legend>Motion and sound</legend>
+              <label className="setting"><span>Volume</span><input aria-label="Volume" type="range" min="0" max="1" step=".05" value={prefs.volume} onChange={e=>setVolume(+e.target.value)} /></label>
+              <label className="setting"><span>Camera sensitivity</span><input type="range" min=".55" max="1.7" step=".05" value={prefs.sensitivity} onChange={e=>setPrefs({...prefs,sensitivity:+e.target.value})}/></label>
+              <label className="setting"><span>Reduced motion</span><input type="checkbox" checked={prefs.reduced} onChange={e=>setPrefs({...prefs,reduced:e.target.checked})}/></label>
+              <label className="setting"><span>Liquid title effect</span><input type="checkbox" disabled={prefs.reduced} checked={prefs.liquid&&!prefs.reduced} onChange={e=>setPrefs({...prefs,liquid:e.target.checked})}/></label>
+              <label className="setting"><span>Show dialogue instantly</span><input type="checkbox" checked={prefs.instantText} onChange={e=>setPrefs({...prefs,instantText:e.target.checked})}/></label>
+            </fieldset>
             <dl className="keyboard-guide"><div><dt>Move</dt><dd>WASD or arrows</dd></div><div><dt>Look</dt><dd>Drag or Q / R</dd></div><div><dt>Jump</dt><dd>Space</dd></div><div><dt>Talk or use</dt><dd>E</dd></div><div><dt>Map / bag</dt><dd>M / I</dd></div></dl>
             <button className="solid-button" onClick={()=>setOverlay(game?"pause":null)}>Back</button>
           </>}
