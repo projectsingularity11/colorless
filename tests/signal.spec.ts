@@ -62,7 +62,11 @@ test("walks the city, checks a patrol, tunes all three relays and finishes the b
   await start(page);
   const first=(await world(page)).people.find(p=>p.ward==="market")!;
   await expect.poll(async()=>JSON.stringify((await world(page)).people.find(p=>p.ward==="market")),{timeout:16000}).not.toBe(JSON.stringify(first));
-  for(const key of wardKeys){
+  for(const key of wardKeys) await test.step(wards[key].district,async()=>{
+    if(key==="station"){
+      await reach(page,async()=>({x:14.15,z:-7.35}),.8);
+      await reach(page,async()=>({x:0,z:-7.35}),.9);
+    }
     const home=wards[key].home;
     await reach(page,async()=>({x:0,z:home.z+3.2}),1);
     await reach(page,async()=>{const person=(await world(page)).people.find(p=>p.ward===key)!;return {x:+person.x,z:+person.z+1.15};},.85);
@@ -72,7 +76,7 @@ test("walks the city, checks a patrol, tunes all three relays and finishes the b
     await reach(page,async()=>({x:relay.x+side*2.27,z:relay.z+1.6}),.95);
     await reach(page,async()=>({x:relay.x+side*2.08,z:relay.z}),.46);
     await interact(page,`relay-${key}`);
-  }
+  });
   await expect(page.locator("main")).toHaveAttribute("data-ward-count","3");
   await reach(page,async()=>({x:0,z:-19}),1.05);
   await reach(page,async()=>({x:tower.x,z:tower.z+2.0}),.95);
