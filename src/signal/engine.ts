@@ -185,6 +185,7 @@ export class CityEngine {
     this.yaw=this.room?Math.PI:.07;this.orbitYaw=this.yaw;this.pitch=.31;this.rise=0;
     this.onGround=true;this.pendingJump=-Infinity;
     this.jumpIntent=this.hooks.read().controls.jump;
+    this.roomLock=this.time;
     this.aim.copy(this.pos).add(v(0,1.06,0));
   }
   private resize=()=>{
@@ -251,10 +252,10 @@ export class CityEngine {
     }
     const speed=dt>0?distance/dt:0;
     if(speed>.09)this.heading+=deltaAngle(Math.atan2(this.motion.x,this.motion.y),this.heading)*(1-Math.exp(-dt*13));
-    if(speed>.12&&this.onGround&&this.time>this.roomLock){
+    if(speed>.12&&this.onGround){
       if(this.room){
         if(this.pos.z>4.95&&Math.abs(this.pos.x)<.61)this.leave();
-      }else{
+      }else if(this.time>this.roomLock){
         const room=roomKeys.find(key=>{
           const door=rooms[key].entry;
           return Math.abs(this.pos.x-door.x)<.60&&this.pos.z<=door.z+.11&&this.pos.z>door.z-.18;

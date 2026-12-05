@@ -184,7 +184,7 @@ function house(parent:T.Group, x:number,z:number,w:number,h:number,d:number,inde
   }
   box(g,0,2.12,front+.4,w+.2,.15,.76,index%2===0?"#ea7e9a":"#88c9c0",.09);
   for(let i=0;i<grid*2;i++) if(i%2===0) box(g,(i-(grid*2-1)/2)*w/(grid*2),2.11,front+.41,w/(grid*2)*.9,.15,.78,trim,.07);
-  if(label)sign(g,label,index%2===0?"EVENING SERVICE":"HANAMI WARD",0,2.83,front+.20,Math.min(w-.48,3.2),1.13);
+  if(label)sign(g,label,index%2===0?"EVENING SERVICE":"CITY SERVICE",0,2.83,front+.20,Math.min(w-.48,3.2),1.13);
   box(g,w*.27,h+.37,.12,.62,.39,.69,"#77763f",.07);
   return room ? [
     {x:x-(w+1.46)*.25,z,w:(w-1.46)*.5,d,height:h},

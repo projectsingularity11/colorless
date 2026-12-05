@@ -126,7 +126,8 @@ export function Signal() {
     },prefs.reduced?140:560);
   };
   const openMap=()=>{
-    setOnMap(lastPosition.current);
+    const place=lastPosition.current;
+    setOnMap(place.room?rooms[place.room].entry:place);
     setOverlay("map");
   };
   const interact=()=>{
@@ -330,14 +331,14 @@ export function Signal() {
           </>}
           {overlay==="map"&&<>
             <h2 id="sheet-title">City map</h2>
-            <div className="map-area" aria-label="Map of Hanami Ward">
+            <div className="map-area" aria-label="Map of the city">
               <div className="map-track" aria-hidden="true"/>
               <div className="map-north" aria-hidden="true">N ↑</div>
               <div className="map-tower" aria-label="Lantern Tower" style={mapPosition(tower)}>✳</div>
               {wardKeys.map(key=><button style={mapPosition(wards[key].home)} className={`map-pin${progress.lit.includes(key)?" complete":""}`} aria-pressed={waypoint===key} key={key} onClick={()=>{setWaypoint(key);setOverlay(null);}}><i style={{background:wards[key].color}}/>{wards[key].district}</button>)}
               <div className="map-you" style={mapPosition(onMap)} title="You" aria-label="Your location"/>
             </div>
-            <p className="map-status"><span>Relays {progress.lit.length} / 3</span></p>
+            <p className="map-status"><span>Relays {progress.lit.length} / 3</span>{room&&<span>Inside {rooms[room].name}</span>}</p>
             <button className="solid-button" onClick={()=>setOverlay(null)}>Back to the city</button>
           </>}
           {overlay==="ending"&&progress.ending!==null&&<>

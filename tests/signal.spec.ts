@@ -11,7 +11,7 @@ async function start(page:Page) {
   await page.addInitScript(() => localStorage.setItem("soft-signal.settings.v1", JSON.stringify({volume:0,reduced:false})));
   await page.goto("/");
   await page.getByRole("heading",{name:"Unsaid"}).waitFor();
-  await page.locator("canvas[data-world]").waitFor({timeout:45000});
+  await page.locator("canvas[data-world]").waitFor({state:"attached",timeout:45000});
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog",{name:"Settings"})).toBeVisible();
