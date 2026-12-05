@@ -329,7 +329,7 @@ export class CityEngine {
       }
       for(const {ward,node} of this.city.relays)
         consider({id:`relay-${ward}`,label:state.progress.lit.includes(ward)?"Check relay":"Tune relay"},node.position.x,node.position.z,.9,2.8);
-      consider({id:"tower",label:"Use the broadcast terminal"},tower.x,tower.z+.82,0,2.45);
+      consider({id:"tower",label:"Use the broadcast terminal"},tower.x,tower.z+1.48,0,2.25);
     }
     const id=(chosen as Target|null)?.id??null;
     const label=(chosen as Target|null)?.label??"";

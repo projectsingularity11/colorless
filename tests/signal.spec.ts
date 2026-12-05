@@ -86,7 +86,10 @@ test("walks the city, checks a patrol, tunes all three relays and finishes the b
     await interact(page,key,true);
     const relay=wards[key].relay;
     const side=key==="canal"?1:-1;
-    await reach(page,async()=>({x:relay.x+side*2.27,z:relay.z+1.6}),.95);
+    if(key==="station"){
+      await reach(page,async()=>({x:3.15,z:-16.5}),.65);
+      await reach(page,async()=>({x:3.15,z:relay.z}),.65);
+    }else await reach(page,async()=>({x:relay.x+side*2.27,z:relay.z+1.6}),.95);
     await reach(page,async()=>({x:relay.x+side*2.08,z:relay.z}),.46);
     await interact(page,`relay-${key}`);
   });
