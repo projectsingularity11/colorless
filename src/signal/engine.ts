@@ -6,7 +6,7 @@ import { buildCity, buildRooms, flowerPalette, gradeMaterials, makeFlower, pose,
 import { dispatch, findTrail, isBeat, nextTask, quayGate, quayLocker, rail, shopKeys, stages, rooms, spawn, terrainHeight, tower, walkable, wardKeys, wards, type Block, type Checkpoint, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
 
 export type Target = { id:TargetId; label:string };
-export interface Controls { keys:Set<string>; jump:number; center:number; thumb:Vec; orbit:Vec }
+export interface Controls { keys:Set<string>; jump:number; thumb:Vec; orbit:Vec }
 export type View = "title" | "city";
 type Frame = { view:View; blocked:boolean; speaker:TargetId|null; progress:Progress; waypoint:Ward|null; masked:boolean; reduced:boolean; controls:Controls; quality:Quality };
 type Hooks = {
@@ -97,10 +97,6 @@ export class CityEngine {
   private height=1;
   private yaw=.07;
   private pitch=.31;
-  private centerIntent=0;
-  private travelYaw=.07;
-  private traveling=false;
-  private viewPitch=.31;
   private heading=0;
   private rise=0;
   private lastGround=0;
@@ -243,7 +239,7 @@ export class CityEngine {
     this.pos.set(point.x,0,point.z);
     this.motion.set(0,0);
     this.rise=0;this.onGround=true;
-    this.heading=heading;this.traveling=false;
+    this.heading=heading;
     this.aim.copy(this.pos).add(v(0,1.05,0));
     this.orbitLength=1;this.roomLock=this.time+.82;this.trailClock=0;this.trailKey="";
     this.city.markers.forEach(marker=>{marker.visible=false;});
@@ -255,7 +251,7 @@ export class CityEngine {
     this.showRoom(stored?.room??null);
     this.place(stored&&walkable(stored,0,this.bounds)?stored:stored?.room?{x:0,z:3.55,room:stored.room}:{...spawn,room:null},stored?.room?Math.PI:0);
     this.motion.set(0,0);
-    this.yaw=this.room?Math.PI:.07;this.orbitYaw=this.yaw;this.pitch=.31;this.viewPitch=.31;this.rise=0;
+    this.yaw=this.room?Math.PI:.07;this.orbitYaw=this.yaw;this.pitch=.31;this.rise=0;
     this.onGround=true;this.pendingJump=-Infinity;
     this.jumpIntent=this.hooks.read().controls.jump;
     this.roomLock=this.time;
@@ -268,32 +264,22 @@ export class CityEngine {
     this.camera.aspect=width/height;this.camera.updateProjectionMatrix();
     this.renderer.setSize(width,height,false);
   };
-  private locomotion(state:Frame,dt:number,lookDt:number){
+  private locomotion(state:Frame,dt:number){
     const allowed=!state.blocked;
-    const {keys,thumb,orbit,jump,center}=state.controls;
+    const {keys,thumb,orbit,jump}=state.controls;
     if(allowed && (orbit.x||orbit.z)){
       this.yaw-=orbit.x*.0054*state.quality.sensitivity;
-      this.pitch=clamp(this.pitch+orbit.z*.0048*state.quality.sensitivity,-1.48,1.37);
+      this.pitch=clamp(this.pitch+orbit.z*.0035*state.quality.sensitivity,.14,.78);
     }
     orbit.x=orbit.z=0;
     const turn=Number(keys.has("r"))-Number(keys.has("q"));
-    if(allowed){
-      this.yaw+=turn*lookDt*1.55*state.quality.sensitivity;
-      const tilt=Number(keys.has("pagedown"))-Number(keys.has("pageup"));
-      this.pitch=clamp(this.pitch+tilt*lookDt*1.33,-1.48,1.37);
-      if(center!==this.centerIntent){this.yaw=this.heading;this.pitch=.31;}
-    }
-    this.centerIntent=center;
+    if(allowed)this.yaw+=turn*dt*1.55*state.quality.sensitivity;
     const forward=allowed?Number(keys.has("w")||keys.has("arrowup"))-Number(keys.has("s")||keys.has("arrowdown"))-thumb.z:0;
     const right=allowed?Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft"))+thumb.x:0;
     const norm=Math.max(1,Math.hypot(forward,right));
     const pace=keys.has("shift")?5.55:4.22;
-    const moving=forward!==0||right!==0;
-    // Hold the travel reference through a continuous input so looking around never steers the player.
-    if(moving&&!this.traveling)this.travelYaw=this.yaw;
-    this.traveling=moving;
-    const wantX=(Math.cos(this.travelYaw)*right-Math.sin(this.travelYaw)*forward)*pace/norm;
-    const wantZ=(-Math.sin(this.travelYaw)*right-Math.cos(this.travelYaw)*forward)*pace/norm;
+    const wantX=(Math.cos(this.yaw)*right-Math.sin(this.yaw)*forward)*pace/norm;
+    const wantZ=(-Math.sin(this.yaw)*right-Math.cos(this.yaw)*forward)*pace/norm;
     const acceleration=1-Math.exp(-dt*(this.onGround?15:5.8));
     this.motion.x=T.MathUtils.lerp(this.motion.x,wantX,acceleration);
     this.motion.y=T.MathUtils.lerp(this.motion.y,wantZ,acceleration);
@@ -426,42 +412,44 @@ export class CityEngine {
     if(id!==this.current||label!==this.hitLabel){this.current=id;this.hitLabel=label;this.hooks.target(chosen);}
   }
   private cameraUpdate(state:Frame,dt:number){
-    if(state.speaker==="dispatch"){
-      const front=Math.sin(this.heading),far=Math.cos(this.heading);
+    if(state.view==="title"){
+      const compact=this.width<this.height;
+      const drift=state.reduced?0:Math.sin(this.time*.15);
+      this.cameraWant.set(compact?2.45:4.6,compact?2.61:3.06,compact?15.8:16.65+drift*.2);
+      this.cameraLook.set(compact?1.16:-.20,compact?1.42:1.91,compact?7.74:6.25);
+    }else if(state.speaker==="dispatch"){
+      const front=Math.sin(this.heading), far=Math.cos(this.heading);
       this.cameraWant.set(this.pos.x+front*1.92+far*1.60,1.54,this.pos.z+far*1.92-front*1.60);
-      this.cameraLook.set(this.pos.x,this.pos.y+1.13,this.pos.z);
+      this.cameraLook.copy(this.pos).add(v(0,1.13,0));
       this.camera.position.lerp(this.cameraWant,1-Math.exp(-dt*5));
       this.camera.lookAt(this.cameraLook);
       return;
-    }
-    const gaze=1-Math.exp(-dt*12);
-    this.aim.lerp(this.cameraLook.set(this.pos.x,this.pos.y+1.12,this.pos.z),gaze);
-    this.orbitYaw+=deltaAngle(this.yaw,this.orbitYaw)*(1-Math.exp(-dt*13));
-    this.viewPitch=T.MathUtils.lerp(this.viewPitch,this.pitch,1-Math.exp(-dt*14));
-    const distance=this.room?4.12:this.width<this.height?5.1:6.1;
-    const height=Math.max(0,this.viewPitch);
-    const lift=Math.sin(height)*distance+.54,span=Math.cos(height)*distance;
-    const sx=Math.sin(this.orbitYaw),sz=Math.cos(this.orbitYaw);
-    this.cameraWant.set(this.aim.x+sx*span,this.aim.y+lift,this.aim.z+sz*span);
-    let limit=1;
-    const blocks=this.bounds;
-    for(let t=.17;t<=1.005;t+=.025){
-      const x=T.MathUtils.lerp(this.aim.x,this.cameraWant.x,t);
-      const z=T.MathUtils.lerp(this.aim.z,this.cameraWant.z,t);
-      const y=T.MathUtils.lerp(this.aim.y,this.cameraWant.y,t);
-      if(blocks.some(b=>Math.abs(x-b.x)<b.w*.5+.21&&Math.abs(z-b.z)<b.d*.5+.21&&y<(b.height??b.top??1.18)+.17)){
-        limit=t-.045;
-        break;
+    }else{
+      const gaze=1-Math.exp(-dt*12);
+      this.aim.lerp(this.cameraLook.copy(this.pos).add(v(0,1.08,0)),gaze);
+      this.orbitYaw+=deltaAngle(this.yaw,this.orbitYaw)*(1-Math.exp(-dt*13));
+      const distance=this.room?4.12:this.width<this.height?5.1:6.1;
+      const lift=Math.sin(this.pitch)*distance+.75;
+      const span=Math.cos(this.pitch)*distance;
+      this.cameraWant.set(this.aim.x+Math.sin(this.orbitYaw)*span,this.aim.y+lift,this.aim.z+Math.cos(this.orbitYaw)*span);
+      this.cameraLook.copy(this.aim);
+      let limit=1;
+      const blocks=this.bounds;
+      for(let t=.17;t<=1.005;t+=.025){
+        const x=T.MathUtils.lerp(this.aim.x,this.cameraWant.x,t);
+        const z=T.MathUtils.lerp(this.aim.z,this.cameraWant.z,t);
+        const y=T.MathUtils.lerp(this.aim.y,this.cameraWant.y,t);
+        if(blocks.some(block=>Math.abs(x-block.x)<block.w*.5+.21&&Math.abs(z-block.z)<block.d*.5+.21&&y<(block.height??block.top??1.18)+.17)){
+          limit=t-.045;
+          break;
+        }
       }
+      this.orbitLength=limit<this.orbitLength?limit:T.MathUtils.lerp(this.orbitLength,limit,1-Math.exp(-dt*3.1));
+      this.camera.position.copy(this.cameraLook).lerp(this.cameraWant,this.orbitLength);
+      this.camera.lookAt(this.cameraLook);
+      return;
     }
-    this.orbitLength=limit<this.orbitLength?limit:T.MathUtils.lerp(this.orbitLength,limit,1-Math.exp(-dt*3.1));
-    this.camera.position.copy(this.aim).lerp(this.cameraWant,this.orbitLength);
-    this.cameraLook.copy(this.aim);
-    if(this.viewPitch<0){
-      const elevation=-Math.atan2(lift,span)-this.viewPitch;
-      const reach=7*Math.cos(elevation);
-      this.cameraLook.set(this.camera.position.x-sx*reach,this.camera.position.y+7*Math.sin(elevation),this.camera.position.z-sz*reach);
-    }
+    this.camera.position.lerp(this.cameraWant,1-Math.exp(-dt*4));
     this.camera.lookAt(this.cameraLook);
   }
   private tick=(stamp:number)=>{
@@ -481,7 +469,7 @@ export class CityEngine {
       return;
     }
     this.configure(state.quality);
-    const speed=this.locomotion(state,dt,clamp(elapsed,.001,.32));
+    const speed=this.locomotion(state,dt);
     const flower=this.sonia;
     flower.root.position.copy(this.pos);
     if(this.room)flower.root.position.y+=this.room==="quay"?.047:.031;
@@ -548,7 +536,7 @@ export class CityEngine {
     this.select(state);
     if(stamp-this.lastReport>155){
       this.lastReport=stamp;
-      this.canvas.dataset.world=JSON.stringify({x:this.pos.x.toFixed(2),z:this.pos.z.toFixed(2),y:this.pos.y.toFixed(2),ward:state.progress.lit.length,room:this.room,weather:state.progress.weather,fpsLimit:this.frameLimit,scale:this.resolution,shadow:this.renderer.shadowMap.enabled,smile:flower.smile.visible,camera:this.orbitLength.toFixed(2),pitch:this.viewPitch,yaw:this.orbitYaw,travelYaw:this.travelYaw,exposure:this.renderer.toneMappingExposure,ground:this.onGround,jump:this.jumpIntent,people:this.people.map(p=>({ward:p.ward,x:p.flower.root.position.x.toFixed(2),z:p.flower.root.position.z.toFixed(2)}))});
+      this.canvas.dataset.world=JSON.stringify({x:this.pos.x.toFixed(2),z:this.pos.z.toFixed(2),y:this.pos.y.toFixed(2),ward:state.progress.lit.length,room:this.room,weather:state.progress.weather,fpsLimit:this.frameLimit,scale:this.resolution,shadow:this.renderer.shadowMap.enabled,smile:flower.smile.visible,camera:this.orbitLength.toFixed(2),pitch:this.pitch,yaw:this.orbitYaw,exposure:this.renderer.toneMappingExposure,ground:this.onGround,jump:this.jumpIntent,people:this.people.map(p=>({ward:p.ward,x:p.flower.root.position.x.toFixed(2),z:p.flower.root.position.z.toFixed(2)}))});
       this.hooks.position({x:this.pos.x,z:this.pos.z,room:this.room});
     }
     if(stamp>=this.nextRender-.75){

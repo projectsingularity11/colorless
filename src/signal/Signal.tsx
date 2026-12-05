@@ -49,7 +49,7 @@ export function Signal() {
   const score=useRef<Score|null>(null);
   const lastPosition=useRef<Checkpoint>({x:0,z:12,room:null});
   const loadingTimer=useRef<number|undefined>(undefined);
-  const controls=useRef<Controls>({keys:new Set(),jump:0,center:0,thumb:{x:0,z:0},orbit:{x:0,z:0}});
+  const controls=useRef<Controls>({keys:new Set(),jump:0,thumb:{x:0,z:0},orbit:{x:0,z:0}});
   const menu=useRef<HTMLElement>(null);
   const titleArea=useRef<HTMLElement>(null);
   const ink=useRef<SVGFEDisplacementMapElement>(null);
@@ -290,8 +290,7 @@ export function Signal() {
       if(key==="m"){e.preventDefault();if(!e.repeat)api.openMap();return;}
       if(key==="i"){e.preventDefault();if(!e.repeat)setOverlay("bag");return;}
       if(key===" "){e.preventDefault();if(!e.repeat)controls.current.jump++;return;}
-      if(key==="home"){e.preventDefault();if(!e.repeat)controls.current.center++;return;}
-      if(["a","w","s","d","q","r","shift","arrowleft","arrowright","arrowup","arrowdown","pageup","pagedown"].includes(key)){
+      if(["a","w","s","d","q","r","shift","arrowleft","arrowright","arrowup","arrowdown"].includes(key)){
         e.preventDefault();controls.current.keys.add(key);
       }
     };
@@ -406,7 +405,7 @@ export function Signal() {
               <label className="setting"><span>Liquid title effect</span><input type="checkbox" disabled={prefs.reduced} checked={prefs.liquid&&!prefs.reduced} onChange={e=>setPrefs({...prefs,liquid:e.target.checked})}/></label>
               <label className="setting"><span>Show dialogue instantly</span><input type="checkbox" checked={prefs.instantText} onChange={e=>setPrefs({...prefs,instantText:e.target.checked})}/></label>
             </fieldset>
-            <dl className="keyboard-guide"><div><dt>Move</dt><dd>WASD or arrows</dd></div><div><dt>Look</dt><dd>Drag, Q / R, or Page Up / Down</dd></div><div><dt>Center camera</dt><dd>Home</dd></div><div><dt>Jump</dt><dd>Space</dd></div><div><dt>Talk or use</dt><dd>E</dd></div><div><dt>Map / bag</dt><dd>M / I</dd></div></dl>
+            <dl className="keyboard-guide"><div><dt>Move</dt><dd>WASD or arrows</dd></div><div><dt>Look</dt><dd>Drag or Q / R</dd></div><div><dt>Jump</dt><dd>Space</dd></div><div><dt>Talk or use</dt><dd>E</dd></div><div><dt>Map / bag</dt><dd>M / I</dd></div></dl>
             <button className="solid-button" onClick={()=>setOverlay(game?"pause":null)}>Back</button>
           </>}
           {overlay==="pause"&&<>
