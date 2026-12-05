@@ -193,6 +193,7 @@ export function relayWard(id:TargetId):Ward|null{
 export function nextTask(p:Progress,position:Vec,requested:Ward|null=null,room:Room|null=null){
   const b=story[p.stage];
   if(!b)return null;
+  if(room==="quay"&&b.room!==room)return {text:"Return to Signal Square",detail:"Follow the quay back to the train gate.",point:quayGate};
   if(room&&b.room!==room){
     return {text:room==="car"?"Return to the platform":"Head back outside",detail:"The exit is by the entrance mat.",point:{x:0,z:4.76}};
   }

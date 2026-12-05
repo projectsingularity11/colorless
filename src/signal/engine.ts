@@ -342,11 +342,11 @@ export class CityEngine {
         if(isBeat(state.progress,"quay-locker","quay"))consider({id:"quay-locker",label:"Open the tape locker"},quayLocker.x,quayLocker.z,0,1.80);
       }else consider({id:"exit-room",label:this.room==="car"?"Return to the platform":"Go outside"},0,5.02,0,1.65);
       const label=this.room==="quay"?"Use the recording desk":this.room==="car"?"Open the arrival doors":rooms[this.room].stock?"Browse the counter":"Check the counter";
-      if(this.room!=="car"||isBeat(state.progress,"room-note","car"))
+      if(this.room!=="car"||state.progress.stage>=stages.ride)
         consider({id:"room-note",label},interior.note.x,interior.note.z,0,1.9);
     }else if(state.view==="city"){
       for(const room of shopKeys){const door=rooms[room].entry;consider({id:`entry-${room}`,label:`Enter ${rooms[room].name}`},door.x,door.z+.28,0,1.65);}
-      if((state.progress.stage===stages.board||state.progress.stage===stages.ride))consider({id:"board",label:"Board the Quay Line"},rail.x,rail.z+.16,0,1.88);
+      if(state.progress.stage>=stages.board)consider({id:"board",label:"Board the Quay Line"},rail.x,rail.z+.16,0,1.88);
       consider({id:"dispatch",label:"Check in at the signal booth"},dispatch.x,dispatch.z+.16,0,1.95);
       for(const p of this.people){
         const info=wards[p.ward];
@@ -434,7 +434,7 @@ export class CityEngine {
     this.sun.color.set("#ffe0c4").lerp(new T.Color("#ffce96"),this.warm);
     this.ambient.intensity=1.95+this.warm*.44;
     this.dust.rotation.y=state.reduced?0:this.time*.009;
-    if((state.progress.stage===stages.board||state.progress.stage===stages.ride))this.city.tram.position.x=T.MathUtils.lerp(this.city.tram.position.x,rail.x,1-Math.exp(-dt*.85));
+    if(!this.room&&state.progress.stage>=stages.board&&Math.hypot(this.pos.x-rail.x,this.pos.z-rail.z)<6)this.city.tram.position.x=T.MathUtils.lerp(this.city.tram.position.x,rail.x,1-Math.exp(-dt*.85));
     else if(!state.reduced)this.city.tram.position.x=22.1*Math.sin((this.time+6)*.102);
     else this.city.tram.position.x=-10.4;
     this.city.relays.forEach(({ward,ring,emblem})=>{

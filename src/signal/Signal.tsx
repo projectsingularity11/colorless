@@ -155,6 +155,7 @@ export function Signal() {
       return;
     }
     if(id==="board"){transfer("car",complete(progress,id,room));return;}
+    if(id==="room-note"&&room==="car"&&progress.stage!==stages.ride){transfer("quay",progress);return;}
     const entry=shopKeys.find(key=>id===`entry-${key}`);
     if(entry){engine.current?.enter(entry);return;}
     const exchange=conversation(id,progress,room);
