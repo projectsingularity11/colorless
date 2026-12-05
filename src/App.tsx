@@ -353,6 +353,12 @@ export default function App() {
           ["text", "search"].includes(e.target.type)) ||
         (e.target instanceof HTMLElement && e.target.isContentEditable);
       if (editable && key !== "escape") return;
+      const nativeControl = e.target instanceof HTMLSelectElement ||
+        (e.target instanceof HTMLInputElement &&
+          ["range","checkbox","radio"].includes(e.target.type));
+      if(nativeControl && [
+        "arrowleft","arrowright","arrowup","arrowdown","home","end","pageup","pagedown"," ","enter"
+      ].includes(key)) return;
       if (latest.current.pendingScene && !["m", "f"].includes(key)) return;
       if (
         [

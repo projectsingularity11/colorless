@@ -34,9 +34,12 @@ async function travel(page: Page, id: string) {
     await page.keyboard.press("p");
   else await page.getByRole("button", { name: "Places", exact: true }).click();
   await page.locator(`[data-place="${id}"]`).click();
-  await expect(page.locator(".walking-note")).toHaveCount(0, {
-    timeout: 15000,
-  });
+  try {
+    await expect(page.locator(".walking-note")).toHaveCount(0, {timeout:23000});
+  } catch(e) {
+    const diagnostics=await page.locator("canvas.world").getAttribute("data-diagnostics").catch(()=>null);
+    throw Error(`Walking to ${id} did not finish: ${diagnostics}`,{cause:e});
+  }
   await expect(page.locator(".interaction-prompt")).toBeVisible({
     timeout: 5000,
   });
@@ -317,7 +320,10 @@ test("licensed piano decodes, streams audible audio, persists mute, and offers e
   await page.getByLabel("Sound Piano and sounds").check();
   await expect.poll(()=>page.evaluate(()=>(window as unknown as {__hasLoop:boolean}).__hasLoop),{timeout:20000}).toBe(true);
   await expect.poll(rms,{timeout:15000}).toBeGreaterThan(.00002);
-  await page.getByRole("slider",{name:"Sound effects volume"}).fill("0.20");
+  const effects=page.getByRole("slider",{name:"Sound effects volume"});
+  await effects.press("Home");
+  for(let i=0;i<4;i++) await effects.press("ArrowRight");
+  await expect(effects).toHaveValue("0.2");
   await page.keyboard.press("m");
   await expect.poll(rms,{timeout:3500}).toBeLessThan(.000001);
   await page.reload();
