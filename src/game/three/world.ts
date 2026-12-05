@@ -148,7 +148,7 @@ export class World3D {
     this.rooftop = warmBackdrop;
     this.scene.backgroundIntensity=light.backdrop;
     this.scene.backgroundBlurriness=warmBackdrop ? 0 : 0.025;
-    this.scene.backgroundRotation.y=light.yaw;
+    this.scene.backgroundRotation.y = light.yaw + (warmBackdrop ? Math.PI : 0);
     this.scene.fog=new T.FogExp2(light.sky,warmBackdrop?.021:.017);
     this.scene.environmentIntensity=light.env;
     this.renderer.toneMappingExposure=light.exposure;
