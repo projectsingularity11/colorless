@@ -7,9 +7,9 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --import tsx tests/story.test.ts",
-    "test:e2e": "playwright test",
-    "assets:prepare": "node scripts/prepare-playtest-assets.mjs",
+    "test": "node --import tsx --test tests/story.test.ts tests/signal.test.ts",
+    "test:e2e": "playwright test tests/signal.spec.ts",
+    "assets:prepare": "node scripts/prepare-signal.mjs",
     "predev": "npm run assets:prepare",
     "prebuild": "npm run assets:prepare"
   },

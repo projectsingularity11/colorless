@@ -15,3 +15,4 @@ playwright-report/
 /public/vendor/**/*.part
 /.impeccable/review/
 /public/vendor/props/schoolbag.glb
+/public/signal/
