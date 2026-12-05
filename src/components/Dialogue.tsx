@@ -7,12 +7,14 @@ export default function Dialogue({
   onAdvance,
   onChoice,
   confirmRef,
+  paused,
 }: {
   line: Line;
   settings: Settings;
   onAdvance: () => void;
   onChoice: (next: string) => void;
   confirmRef: React.RefObject<(() => void) | null>;
+  paused: boolean;
 }) {
   const [count, setCount] = useState(0);
   const [selected, setSelected] = useState(0);
@@ -31,6 +33,14 @@ export default function Dialogue({
     );
     return () => clearInterval(timer);
   }, [line, full, settings.textSpeed]);
+  const advance = useRef(onAdvance);
+  advance.current = onAdvance;
+  useEffect(() => {
+    if (paused || !settings.autoDialogue || !full || line.choices || !line.next) return;
+    const words = line.text.trim().split(/\s+/).length;
+    const timer = window.setTimeout(() => advance.current(), Math.max(2000, words * 285));
+    return () => window.clearTimeout(timer);
+  }, [line, paused, full, settings.autoDialogue]);
   const confirm = () => {
     if (!full) {
       setCount(line.text.length);
@@ -93,7 +103,6 @@ export default function Dialogue({
           {line.privateText && (
             <aside className="unsaid">
               <em>“{line.privateText}”</em>
-              <span>Not ready to say this yet.</span>
             </aside>
           )}
         </>

@@ -6,7 +6,7 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { makeMaterials, type Materials } from "./materials";
 import { buildRoom, type SetWorld } from "./rooms";
-import { animateActor, releaseActor, warmCastAssets } from "./cast";
+import { animateActor, releaseActor } from "./cast";
 import { places, type Camera, type Place } from "../camera";
 import type { Story, Settings } from "../state";
 const grade = {
@@ -89,7 +89,6 @@ export class World3D {
       return map;
     };
     this.skies = {dull:sky("residential-garden"),warm:sky("garden-nook")};
-    void warmCastAssets();
     this.set = buildRoom(story, this.m, title);
     if(this.software) this.set.sun.shadow.mapSize.set(768,768);
     this.renderer.shadowMap.needsUpdate=true;

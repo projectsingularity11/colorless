@@ -579,9 +579,10 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
     const p = plant(m, 1.1);
     p.position.set(-4.8, 0, -1.8);
     root.add(p);
-    register("plant", p, [-4.8, 0.59, -1.8]);
-    // Keep the authored interaction silhouette even if the material set is streaming.
-    dress(root,"potted_plant_04",[-5.12,0,-2.3],0.93,0.12);
+    const plantHit = mesh(root, new T.BoxGeometry(0.58, 0.88, 0.55), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), [-4.8, 0.44, -1.8]);
+    plantHit.castShadow = false;
+    register("plant", plantHit, [-4.8, 0.59, -1.8]);
+    dress(root, "potted_plant_04", [-4.8, 0, -1.8], 0.93, 0.12, p);
 
     const cabinet = local(root, 3.6, 0, -3.15);
     rounded(cabinet, [1.1, 0.73, 0.7], m.wood, [0, 0.365, 0], 0.04);
@@ -721,7 +722,7 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
         -2.6,
         1.8,
         -5.6,
-        ["YOU DON’T HAVE", "TO BLOOM AT THE", "SAME TIME."],
+        ["PAPER GARDEN", "AT LUNCH · ROOFTOP", "BRING SCISSORS"],
         1.9,
         1.45,
       );
@@ -806,16 +807,6 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
         rounded(root, [0.8, 0.48, 1], m.stone, [x, 0.24, z], 0.065);
 
       }
-      poster(
-        root,
-        m,
-        1.8,
-        2.1,
-        -5.57,
-        ["BLOOMFIELD", "leave room to grow"],
-        1.15,
-        1.5,
-      );
       for (let i = 0; i < 7; i++) {
         const x = -4.7 + i * 0.69;
         const y = 3.2 + Math.sin(i) * 0.15;
@@ -841,21 +832,22 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
       ? [
           ["Mina", 0.6, -1.7, "mina", -0.1],
           ["Blue", -3.8, 2.6, "classmate", 0.65],
-          ["Poppy", 4.8, 1.7, "classmate", -0.5],
+          ["Poppy", 5.7, 1.22, "classmate", -0.5],
         ]
       : sceneName === "tomorrow"
         ? [
             ["Mina", -3.8, -1.2, "route-mina", 0.1],
-            ["Tory", 0.3, -2.3, "route-tory", -0.15],
+            ["Tory", 0.8, -2.3, "route-tory", -0.15],
             ["Ms. Iris", 4, -2.3, "route-iris", -0.25],
           ]
         : [["Tory", -0.6, -1.7, "tory", 0.1]];
     if (title) {
-      cast.splice(0,cast.length, ["Sonya", 2.3, 0.25, "title-sonya", 2.46]);
+      cast.splice(0, cast.length, ["Sonya", 1.44, -0.6, "title-sonya", -0.54]);
     }
     for (const [name, x, z, id, angle] of cast) {
-      const f = actor(name, angle);
-      f.root.position.set(x, 0, z);
+      const f = actor(name, angle, m, hall ? 0.0175 : -0.01);
+      f.root.position.x = x;
+      f.root.position.z = z;
       root.add(f.root);
       flowers.push(f);
       register(id, f.root, [x, 1.6, z + 0.2]);

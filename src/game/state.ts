@@ -20,6 +20,7 @@ export interface Story {
 }
 export interface Settings {
   audio: boolean;
+  autoDialogue: boolean;
   reducedMotion: boolean;
   textSpeed: "gentle" | "quick" | "instant";
   largeText: boolean;
@@ -131,6 +132,7 @@ export function saveStory(s: Story): boolean {
 export function loadSettings(): Settings {
   const fallback: Settings = {
     audio: true,
+    autoDialogue: true,
     reducedMotion:
       typeof matchMedia !== "undefined" &&
       matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -152,6 +154,7 @@ export function loadSettings(): Settings {
           ? Math.max(0, Math.min(1, s.voiceVolume))
           : 0.55,
       audio: typeof s.audio === "boolean" ? s.audio : fallback.audio,
+      autoDialogue: typeof s.autoDialogue === "boolean" ? s.autoDialogue : false,
       reducedMotion:
         typeof s.reducedMotion === "boolean"
           ? s.reducedMotion

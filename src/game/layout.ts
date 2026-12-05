@@ -30,7 +30,7 @@ export function solidLayout(scene: Scene): Solid[] {
       { kind: "lockers", x: -5.85, z: -0.7, w: 0.9, d: 7.6 },
       { kind: "bench", x: 3.9, z: 1.6, w: 2.4, d: 0.65 },
       { kind: "fountain", x: -4.8, z: -1.8, w: 0.65, d: 0.6 },
-      { kind: "Poppy", x: 4.8, z: 1.7, w: 1.1, d: 0.6 },
+      { kind: "Poppy", x: 5.7, z: 1.22, w: 1.1, d: 0.6 },
       { kind: "Mina", x: 0.6, z: -1.7, w: 1.3, d: 0.7 },
       { kind: "Blue", x: -3.8, z: 2.6, w: 1.1, d: 0.6 },
     ];
@@ -39,7 +39,7 @@ export function solidLayout(scene: Scene): Solid[] {
     ...(scene === "tomorrow"
       ? [
           { kind: "Mina", x: -3.8, z: -1.2, w: 1.3, d: 0.7 },
-          { kind: "Tory", x: 0.3, z: -2.3, w: 1.3, d: 0.7 },
+          { kind: "Tory", x: 0.8, z: -2.3, w: 1.3, d: 0.7 },
           { kind: "Iris", x: 4, z: -2.3, w: 1.3, d: 0.7 },
         ]
       : [{ kind: "Tory", x: -0.6, z: -1.7, w: 1.3, d: 0.7 }]),

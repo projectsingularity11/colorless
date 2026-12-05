@@ -19,6 +19,7 @@ class ColorlessAudio {
   private enabled=false;
   private scene:Scene="morning";
   private connected=false;
+  private speaking=false;
   private settings:Pick<Settings,"musicVolume"|"voiceVolume">={musicVolume:.55,voiceVolume:.55};
 
   private create() {
@@ -42,7 +43,7 @@ class ColorlessAudio {
     this.effects=effects;
   }
   private musicLevel() {
-    return level[this.scene] * this.settings.musicVolume * (this.connected ? 1.07 : 1);
+    return level[this.scene] * this.settings.musicVolume * (this.connected ? 1.07 : 1) * (this.speaking ? 0.54 : 1);
   }
   private buffer(cue:Cue) {
     const context=this.context;
@@ -96,12 +97,13 @@ class ColorlessAudio {
   }
   private syncLevels() {
     if(!this.context) return;
-    this.music?.gain.setTargetAtTime(this.musicLevel(),this.context.currentTime,.18);
+    this.music?.gain.setTargetAtTime(this.musicLevel(),this.context.currentTime,this.speaking ? .12 : .42);
     this.effects?.gain.setTargetAtTime(this.settings.voiceVolume*.38,this.context.currentTime,.05);
   }
   configure(s:Settings){ this.settings=s; this.syncLevels(); }
   mood(scene:Scene){ this.scene=scene; this.syncLevels(); }
   connection(value:boolean){ this.connected=value; this.syncLevels(); }
+  dialogue(value:boolean){ this.speaking=value; this.syncLevels(); }
   private async cue(name:"door"|"paper",scale:number) {
     if(!this.enabled || !this.context || !this.effects || this.settings.voiceVolume===0) return;
     const buffer=await this.buffer(name);

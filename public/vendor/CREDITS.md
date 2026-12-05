@@ -21,7 +21,7 @@ The following assets are from [Poly Haven](https://polyhaven.com/) under [CC0 1.
 
 ## Character models and animation
 
-Animated models by [Quaternius](https://quaternius.com/), distributed by Poly Pizza under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). Only animations used in the game were retained. The game changes clothing colors through material instances.
+Animated models by [Quaternius](https://quaternius.com/), distributed by Poly Pizza under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). Only animations used in the game were retained. Colorless displays the supplied-design flower bodies. The Woman Casual standing clip supplies limited head and leaf-arm rotations. The donor mesh and leg and root tracks are not rendered or applied.
 
 - `cast/woman.glb`: [Woman Casual](https://poly.pizza/m/jpKRgGDxhk).
 - `cast/man.glb`: [Man](https://poly.pizza/m/HMnuH5geEG).

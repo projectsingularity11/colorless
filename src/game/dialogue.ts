@@ -43,7 +43,7 @@ export const inspections: Record<string, string> = {
   locked: "Your schoolbag is still by the door. One thing at a time.",
   fountain: "A little water. A little breath. The bell can wait a moment.",
   board:
-    "Paper garden on the courtyard table. Bring scissors. Scraps welcome.",
+    "Paper garden at lunch. Rooftop table. Bring scissors. Scraps welcome.",
   outsideLocked: "Mina catches your eye. Maybe just a hello, before you go.",
   tree: "The leaves have nothing to say. For a moment, that feels like company.",
   window:
@@ -134,7 +134,7 @@ export function finalConversation(route: Route, approach: Approach): Conversatio
           ]
         : [
             ["Sonya", "Ms. Iris? Can I miss the first minute of class?"],
-            ["Ms. Iris", "I can give you five. What’s up?"],
+            ["Ms. Iris", "Give me a second to prop the door. Is that graphite all down your thumb?"],
             ["Sonya", sentence],
           ];
   const conv = sequence(opening);
@@ -143,7 +143,7 @@ export function finalConversation(route: Route, approach: Approach): Conversatio
     speaker: route,
     text: route === "Mina" ? "Do you want me to do something, or just stay?" :
       route === "Tory" ? "Okay. What do I do with my hands?" :
-        "We can stay right here. Or I can get us a quieter spot.",
+        "I can hear you here. The door tends to slam. Do you want to move?",
     choices: (route === "Ms. Iris"
       ? ["A quiet minute.", "Help finding the words.", "Could someone come with me?"]
       : ["Can you listen?", "Could we just sit for a bit?", "I wrote something down."])
@@ -152,7 +152,7 @@ export function finalConversation(route: Route, approach: Approach): Conversatio
   const answers: Record<Route, string[]> = {
     Mina: ["Yes. I put the folder down.", "I saved the seat, remember?", "I don’t have to read it out loud, do I?"],
     Tory: ["I’m listening. The joke can wait.", "Okay. Give me half the bench.", "Even the crossed-out part? No? Okay."],
-    "Ms. Iris": ["I’ll keep an eye on the door.", "Give me the word you have, not the one you think you should have.", "Yes. And I can explain why you’re late."],
+    "Ms. Iris": ["I’ll keep an eye on the door.", "You started to tell me just now. Can we go back to that bit?", "Yes. And I can explain why you’re late."],
   };
   answers[route].forEach((text, i) => {
     conv.lines[`answer${i}`] = { speaker: route, text, next: "here" };
@@ -169,7 +169,7 @@ export function bench(route: Route): Conversation {
     ["Sonya", "The paper flower is still there. One petal holds away from the board.", true],
     route === "Mina" ? ["Mina", "I tried to fix the folder. It looks worse. Want to see?"] :
       route === "Tory" ? ["Tory", "I thought about fixing the leaf. I had breakfast instead."] :
-        ["Ms. Iris", "I opened the classroom. You can come when you’re ready."],
+        ["Ms. Iris", "I’ve wedged the door with the blue chair. If you hear it scrape, that’s all it is."],
     ["Sonya", "Can we stay until the bell?"],
     [route, "Yeah."],
   ]);

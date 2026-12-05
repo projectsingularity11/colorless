@@ -261,8 +261,11 @@ export default function GameCanvas(props: GameCanvasProps) {
           }
         }
       }
-      const view = p.title ? { x: 2.4, z: 5.4, yaw: -0.12 } : cam;
-      engine.setCamera(view, p.title ? -0.025 : pitch.current, p.seated);
+      const portrait = c.clientWidth < c.clientHeight;
+      const view = p.title
+        ? portrait ? { x: 1.1, z: 2.5, yaw: 0.1 } : { x: -0.15, z: 3.2, yaw: -0.12 }
+        : cam;
+      engine.setCamera(view, p.title ? (portrait ? -0.24 : -0.078) : pitch.current, p.seated);
       const n = !p.title && !exit.current ? engine.focused(p.story) : null;
       p.interactRef.current = n;
       const signature = n ? `${n.id}:${n.label}` : "";

@@ -211,6 +211,8 @@ export default function App() {
       move.current = 0;
     }
   }, [modal, dialog, mode]);
+  const dialogueOpen = !!dialog;
+  useEffect(() => { audio.dialogue(dialogueOpen); }, [dialogueOpen]);
   const advance = () => {
     const d = dialogRef.current;
     if (!d) return;
@@ -331,7 +333,6 @@ export default function App() {
         break;
       }
       case "bench":
-        setSeated(true);
         talk(bench(s.connected!), () => {
           act({ type: "end" });
           setEnding(0);
@@ -535,11 +536,7 @@ export default function App() {
         />
         {mode === "title" && (
           <section className="title-copy">
-            <p className="scrapbook-byline">A short first-person story</p>
             <h1>Colorless</h1>
-            <p className="tagline">
-              Sonya knows what to say when someone else needs help.
-            </p>
             <div className="title-actions">
               <button
                 className="primary-button"
@@ -553,18 +550,8 @@ export default function App() {
                 </button>
               )}
             </div>
-            <button
-              className="fullscreen-title"
-              onClick={() => void toggleFullscreen()}
-            >
-              {fullscreen || theater
-                ? "Leave fullscreen"
-                : "Play in fullscreen"}{" "}
-              <span>F</span>
-            </button>
             <nav className="title-nav" aria-label="Title menu">
               <button onClick={() => setModal("settings")}>Settings</button>
-              <span aria-hidden="true">/</span>
               <button onClick={() => setModal("credits")}>Credits</button>
             </nav>
             <details className="content-note">
@@ -712,6 +699,7 @@ export default function App() {
                 onAdvance={advance}
                 onChoice={choose}
                 confirmRef={confirmRef}
+                paused={!!modal}
               />
             )}
             {!dialog && !modal && (
@@ -812,7 +800,6 @@ export default function App() {
         )}
         {mode === "ending" && (
           <section className="ending" aria-label="A few words to take with you">
-            <BrandFlower />
             <p key={ending} aria-live="polite">
               {endingLines[ending]}
             </p>
@@ -825,20 +812,12 @@ export default function App() {
             >
               Continue <span aria-hidden="true">→</span>
             </button>
-            <div
-              className="ending-dots"
-              aria-label={`Reflection ${ending + 1} of ${endingLines.length}`}
-            >
-              {endingLines.map((_, i) => (
-                <i key={i} className={i === ending ? "current" : ""} />
-              ))}
-            </div>
           </section>
         )}
         {mode === "credits" && (
           <section className="end-credits">
-            <BrandFlower />
-            <h1>COLORLESS</h1>
+            <Portrait name="Sonya" quiet />
+            <h1>Colorless</h1>
             <p className="tagline">
               The light got through.
             </p>
@@ -895,7 +874,6 @@ export default function App() {
             title="Make yourself comfortable"
             onClose={() => setModal(null)}
           >
-            <p className="overlay-intro">A story at your own pace.</p>
             <label className="setting-row">
               <span>
                 Sound{" "}
@@ -959,6 +937,14 @@ export default function App() {
                 onChange={(e) =>
                   setSettings({ ...settings, reducedMotion: e.target.checked })
                 }
+              />
+            </label>
+            <label className="setting-row">
+              <span>Auto dialogue <small>Pause at choices and the end of an exchange</small></span>
+              <input
+                type="checkbox"
+                checked={settings.autoDialogue}
+                onChange={(e) => setSettings({ ...settings, autoDialogue: e.target.checked })}
               />
             </label>
             <label className="setting-row">

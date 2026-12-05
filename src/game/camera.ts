@@ -39,7 +39,7 @@ const locations: Record<string, Vec> = {
   window: { x: -4.8, z: -4.4 },
   bed: { x: -4.4, z: 1.6 },
   "route-mina": { x: -3.8, z: -1.2 },
-  "route-tory": { x: 0.3, z: -2.3 },
+  "route-tory": { x: 0.8, z: -2.3 },
   "route-iris": { x: 4, z: -2.3 },
   bench: { x: -0.4, z: -2.5 },
 };
