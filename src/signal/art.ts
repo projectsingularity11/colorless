@@ -78,8 +78,8 @@ const materialsFor = (color: string, light = false, surface?:Surface) => {
 export function gradeMaterials(open:number){
   for(const [m,base] of hues){
     const light=base.luma;
-    m.color.copy(base.color).lerp(colorSample.setRGB(light*1.025,light,light*.955),.69-open*.42);
-    m.emissiveIntensity=base.emissive*(.44+open*.39);
+    m.color.copy(base.color).lerp(colorSample.setRGB(light*1.012,light,light*.981),.67-open*.33).multiplyScalar(.79+open*.12);
+    m.emissiveIntensity=base.emissive*(.25+open*.29);
   }
 }
 const unitLeg = new T.CylinderGeometry(.056,.064,1,9);
@@ -116,18 +116,77 @@ function wire(parent:T.Object3D,points:T.Vector3[],radius:number,color:string,gl
   return tube;
 }
 const v = (x:number,y:number,z:number) => new T.Vector3(x,y,z);
-function sign(parent:T.Object3D, title:string, label:string, x:number,y:number,z:number,w:number,h:number, ink="#fff4d6", background="#242447") {
-  const canvas = document.createElement("canvas");
-  canvas.width=512; canvas.height=192;
-  const c=canvas.getContext("2d")!;
-  c.fillStyle=background;c.fillRect(0,0,512,192);
-  c.fillStyle=ink;c.fillRect(26,24,9,144);
-  c.font="800 49px system-ui";c.fillText(title,56,96,434);
-  c.font="650 25px system-ui";c.fillText(label,59,142,419);
+function sign(parent:T.Object3D,title:string,label:string,x:number,y:number,z:number,w:number,h:number,ink="#c9b691",background="#353a32"){
+  const canvas=document.createElement("canvas");
+  canvas.width=768;canvas.height=Math.round(768*h/w);
+  const c=canvas.getContext("2d")!,width=canvas.width,height=canvas.height;
+  c.fillStyle=background;c.fillRect(0,0,width,height);
+  c.lineWidth=2;c.strokeStyle="#a3947259";c.strokeRect(10,10,width-20,height-20);
+  c.fillStyle=ink;c.textAlign="center";c.textBaseline="middle";
+  const face=title.toLowerCase().replace(/(^|[\s/-])([a-z])/g,(_,lead:string,letter:string)=>lead+letter.toUpperCase());
+  const size=Math.min(Math.round(height*(label?.34:.53)),width/(face.length*.46));
+  c.font=`585 ${size}px Fraunces, Georgia, serif`;
+  c.fillText(face,width*.5,height*(label?.405:.52),width-62);
+  if(label){
+    c.fillStyle="#b3a589";
+    c.font=`600 ${Math.round(height*.132)}px Hanken, Arial, sans-serif`;
+    c.fillText(label.toUpperCase(),width*.5,height*.735,width-67);
+  }
+  for(const corner of [[18,18],[width-18,18],[18,height-18],[width-18,height-18]]){
+    c.beginPath();c.arc(corner[0],corner[1],3.1,0,Math.PI*2);c.fill();
+  }
   const texture=new T.CanvasTexture(canvas);
-  texture.colorSpace=T.SRGBColorSpace;
-  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,toneMapped:false}));
+  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+  box(parent,x,y,z-.045,w+.027,h+.027,.076,"#514739",.031,false,"wood");
+  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,color:"#d9d3bd",toneMapped:false}));
   mesh.position.set(x,y,z);parent.add(mesh);
+}
+
+function wayfinding(parent:T.Group,title:string,label:string,x:number,z:number,w:number,h:number){
+  const y=2.20;
+  for(const side of [-1,1]){
+    const gx=x+side*(w*.39);
+    box(parent,gx,(y+h*.48)*.5,z-.11,.108,y+h*.48,.12,"#514c3e",.023,false,"wood");
+    box(parent,gx,.075,z-.11,.24,.15,.24,"#676456",.031,false,"stone");
+  }
+  sign(parent,title,label,x,y,z,w,h,"#cfbd98","#343d36");
+}
+
+function paving(parent:T.Group){
+  const tiles=[
+    {x:0,z:1,w:55,d:6.4,color:"#4c534d",surface:"asphalt"},
+    {x:0,z:0,w:7.20,d:62,color:"#4c534d",surface:"asphalt"},
+    {x:-4.34,z:0,w:1.46,d:61,color:"#8e8372",surface:"paver"},
+    {x:4.34,z:0,w:1.46,d:61,color:"#8e8372",surface:"paver"},
+    {x:0,z:8.79,w:15.25,d:9.35,color:"#97856c",surface:"paver"},
+    {x:-17,z:-2,w:13.7,d:13.2,color:"#857d6b",surface:"paver"},
+    {x:15,z:1,w:12,d:8.8,color:"#857767",surface:"paver"},
+    {x:0,z:-15.6,w:17.1,d:9.9,color:"#747d71",surface:"paver"},
+    {x:0,z:-24.7,w:12,d:8.6,color:"#83786e",surface:"paver"},
+    ...[[-15,1.2,7.8,4.6],[-16,-7,7.2,3.8],[-7.8,9.6,3.6,5],[7.9,9.5,3.6,5.1],[11,-16,4.5,3.5],[-10,-22,4,3]].map(([x,z,w,d])=>({x,z,w,d,color:"#657258",surface:"grass"})),
+  ] as {x:number;z:number;w:number;d:number;color:string;surface:Surface}[];
+  const breaks=(center:"x"|"z",span:"w"|"d",edge:number)=>[...new Set([-edge,edge,...tiles.flatMap(tile=>[tile[center]-tile[span]/2,tile[center]+tile[span]/2])])].sort((a,b)=>a-b);
+  const xs=breaks("x","w",35), zs=breaks("z","d",36);
+  tiles.reverse();
+  const buckets=new Map<string,{mat:T.MeshStandardMaterial;pos:number[];uv:number[]}>();
+  for(let i=1;i<xs.length;i++)for(let j=1;j<zs.length;j++){
+    const x0=xs[i-1],x1=xs[i],z0=zs[j-1],z1=zs[j],x=(x0+x1)*.5,z=(z0+z1)*.5;
+    const tile=tiles.find(t=>Math.abs(x-t.x)<t.w*.5&&Math.abs(z-t.z)<t.d*.5);
+    const color=tile?.color??"#777461",surface=tile?.surface??"paver",key=color+surface;
+    const bucket=buckets.get(key)??{mat:materialsFor(color,false,surface),pos:[],uv:[]};
+    const repeat=surface==="grass"?.23:surface==="asphalt"?.105:.39;
+    for(const [px,pz] of [[x0,z0],[x0,z1],[x1,z1],[x0,z0],[x1,z1],[x1,z0]]){
+      bucket.pos.push(px,.001,pz);bucket.uv.push(px*repeat,pz*repeat);
+    }
+    buckets.set(key,bucket);
+  }
+  for(const {mat,pos,uv} of buckets.values()){
+    const geom=new T.BufferGeometry();
+    geom.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+    geom.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    geom.computeVertexNormals();
+    const mesh=new T.Mesh(geom,mat);mesh.userData.ground=true;parent.add(mesh);
+  }
 }
 function batch(source:T.Group) {
   source.updateMatrixWorld(true);
@@ -155,8 +214,8 @@ function batch(source:T.Group) {
     source.add(mesh);
   }
 }
-const shopColors = ["#a8adb0","#b4a590","#a9998c","#a2a99b","#9ca5a2","#af9981"];
-const trim = "#eed9c0";
+const shopColors = ["#677976","#967e68","#8c7064","#78836e","#677c7d","#947b62"];
+const trim = "#c5ad8c";
 const asphalt = "#666c64";
 const concrete = "#b1aa96";
 const vegetation = ["#a187a2","#c29ba6","#799076","#a5a878"];
@@ -199,15 +258,15 @@ function house(parent:T.Group, x:number,z:number,w:number,h:number,d:number,inde
     for(const side of [-1,1])box(g,side*(w+1.46)*.25,.145,0,(w-1.46)*.5+.07,.29,d+.14,"#797060",.04,false,"paver");
   }else box(g,0,.16,0,w+.2,.32,d+.15,"#797060",.05,false,"paver");
   box(g,0,1.7,front+.04,w-.4,.11,.16,trim,.045);
-  box(g,0,2.52,front+.03,w-.58,.12,.16,trim,.045);
+  box(g,0,2.94,front+.020,w-.58,.080,.13,"#877e6a",.028);
   const grid = Math.max(2,Math.floor(w/1.45));
-  if(h>3) for(let y=3.08;y<h-.45;y+=1.28) {
+  if(h>3) for(let y=3.49;y<h-.46;y+=1.28) {
     for(let i=0;i<grid;i++) {
       if(portal && Math.abs(front-railZ)<railHalf+.19 && y>4.3 && y<6.8) continue;
       const col=(i-(grid-1)/2)*(w/grid);
       const amber = fixed(i+index*9+y)>.53;
       box(g,col,y,front+.035,.99,.79,.17,"#545277",.055);
-      box(g,col,y,front+.13,.81,.63,.06,amber?"#ffcc92":"#a8cbec",.05,amber);
+      box(g,col,y,front+.13,.81,.63,.06,amber?"#bc9764":"#789698",.05,amber);
       box(g,col,y,front+.17,.055,.66,.037,"#68688d",.01);
       box(g,col,y-.42,front+.13,1.05,.105,.28,trim,.05);
     }
@@ -216,8 +275,8 @@ function house(parent:T.Group, x:number,z:number,w:number,h:number,d:number,inde
   for(const side of [-1,1]){
     for(let course=0;course<Math.floor((h-2.8)/.76);course++)
       box(g,side*(w*.5-.17),2.76+course*.77,front+.055,.32,.66,.19,index%2===0?"#ab9d83":"#8d8d77",.024,false,"brick");
-    box(g,side*(w*.5-.42),2.43,front+.22,.14,.34,.25,"#626252",.035);
-    box(g,side*(w*.5-.42),2.45,front+.36,.086,.22,.085,"#f0c793",.02,true);
+    box(g,side*(w*.5-.18),2.30,front+.215,.13,.29,.16,"#494c42",.03);
+    box(g,side*(w*.5-.18),2.30,front+.315,.082,.17,.069,"#bd9868",.019,true);
     const pipe=side*(w*.5-.08);
     wire(g,[v(pipe,.35,front+.10),v(pipe,2.84,front+.11),v(pipe,h-.15,front+.11)],.032,mullion);
   }
@@ -229,16 +288,18 @@ function house(parent:T.Group, x:number,z:number,w:number,h:number,d:number,inde
   const xx=w*.26;
   for(const side of [-1,1]){
     box(g,side*xx,1.04,front+.07,w*.32,1.53,.15,"#5f638e",.12);
-    box(g,side*xx,1.11,front+.16,w*.27,1.1,.06,side===1?"#f8cb92":"#a7d4e9",.055,true);
+    box(g,side*xx,1.11,front+.16,w*.27,1.1,.06,side===1?"#a9825f":"#718f8f",.055,true);
     box(g,side*xx,1.08,front+.21,.075,1.3,.09,trim,.025);
     box(g,side*xx,.96,front+.24,w*.29,.045,.088,mullion,.014);
     box(g,side*xx,.43,front+.28,w*.32,.19,.31,"#817763",.04,false,"paver");
     if(index%3===2)for(let i=0;i<3;i++)box(g,side*xx+(i-1)*.19,.73,front+.226,.13,.25,.063,["#859873","#a17261","#c6ab6f"][i],.026);
     if(index%3===1)for(let i=0;i<4;i++)box(g,side*xx+(i-1.5)*.18,1.43,front+.22,.15,.15,.064,"#ac8668",.025,false,"wood");
   }
-  box(g,0,2.12,front+.4,w+.2,.15,.76,index%2===0?"#ea7e9a":"#88c9c0",.09);
-  for(let i=0;i<grid*2;i++) if(i%2===0) box(g,(i-(grid*2-1)/2)*w/(grid*2),2.11,front+.41,w/(grid*2)*.9,.15,.78,trim,.07);
-  if(label)sign(g,label,room?"DOOR OPEN":"",0,2.83,front+.20,Math.min(w-.48,3.2),1.13, "#f2e8cb",index%3===0?"#58584c":index%3===1?"#6c4e40":"#42615b");
+  for(let i=0;i<grid*2;i++){
+    const panel=w/(grid*2),cloth=i%2===0?"#b09b7d":index%2===0?"#865e5c":"#56776d";
+    box(g,(i-(grid*2-1)/2)*panel,2.10,front+.37,panel-.006,.095,.73,cloth,.018,false,"cloth");
+  }
+  if(label)sign(g,label,"",0,2.56,front+.17,Math.min(w-1.13,3.50),.53,"#cbb78e",index%3===0?"#3d463d":index%3===1?"#4d3831":"#2e4843");
   box(g,w*.27,h+.37,.12,.62,.39,.69,"#77763f",.07);
   return room ? [
     {x:x-(w+1.46)*.25,z,w:(w-1.46)*.5,d,height:h},
@@ -347,34 +408,24 @@ function stairs(root:T.Group, blocks:Block[],x:number,z:number,c:string){
 export type Relay = { ward:Ward; node:T.Group; ring:T.Mesh<T.TorusGeometry,T.MeshStandardMaterial>; emblem:T.Mesh<T.IcosahedronGeometry,T.MeshStandardMaterial> };
 export function buildCity(scene:T.Scene,detail=1) {
   const set=group(scene), dynamic=group(scene), blocks:Block[]=[];
-  const ground=box(set,0,-.24,0,65,.48,71,"#a29b8d",.20,false,"stone");
+  const ground=box(set,0,-.12,0,245,.18,245,"#616650",0,false);
   ground.userData.ground=true;
-  for(const side of [-1,1])for(let section=0;section<7;section++){
-    const z=(section-3)*8.25;
-    box(set,side*1.8,.012,z,3.6,.022,8.25,asphalt,0,false,"asphalt");
-    box(set,side*4.10,.039,z,.76,.074,8.23,"#978e79",.02,false,"paver");
-    box(set,side*3.67,.048,z,.13,.093,8.24,"#a69d87",.014,false,"stone");
-    if(Math.abs(z)>4.7)box(set,side*5.08,.029,z,1.12,.052,8.16,"#b3a88f",.02,false,"paver");
+  paving(set);
+  for(let i=-27;i<=25;i+=3.35)for(const x of [-2.68,2.68]){
+    if(i>3.65&&i<14.0)continue;
+    box(set,x,.010,i,.075,.009,1.10,"#998367",.006);
   }
-  for(let i=0;i<8;i++)box(set,(i-3.5)*6.65,.016,1,6.65,.028,6.4,asphalt,0,false,"asphalt");
-  for(let x=-3;x<=3;x++)for(let z=0;z<3;z++)box(set,x*2.18,.041,5.65+z*3.25,2.176,.07,3.247,"#ae9d82",.023,false,"paver");
-  for(const x of [-3.65,3.65])for(let i=-4;i<=4;i++){
-    box(set,x,.077,9+i*.97,.17,.026,.59,"#746e62",.005,false,"asphalt");
-    for(let j=0;j<4;j++)box(set,x,.094,9+i*.97+(j-1.5)*.13,.15,.009,.026,"#9d967d",.006);
-  }
-  for(let i=-27;i<=25;i+=3.35) for(const x of [-2.68,2.68])box(set,x,.032,i,.096,.025,1.31,"#f0ca9e",.02);
-  for(const [x,z,w,d] of [[-15,1.2,7.8,4.6],[-16,-7,7.2,3.8],[-7.8,9.6,3.6,5.0],[7.9,9.5,3.6,5.1],[11,-16,4.5,3.5],[-10,-22,4,3]])box(set,x,.040,z,w,.074,d,"#83946f",.085,false,"grass");
-  for (const [x,z] of [[0,4.6],[0,-3.05],[-4.1,1],[4.1,1]]) {
-    const g=group(set,x,.041,z);
+  for(const [x,z] of [[0,3.45],[0,-3.05],[-4.95,1],[4.95,1]]){
+    const g=group(set,x,.009,z);
     if(x!==0)g.rotateY(Math.PI/2);
-    for(let i=-3;i<=3;i++)box(g,i*.72,0,0,.40,.02,1.93,"#e8d7cb",.04);
+    for(let i=-3;i<=3;i++)box(g,i*.62,0,0,.30,.006,1.46,"#ac9e82",.005);
   }
   for(let i=0;i<6;i++){
     const z=9.9-i*5.5;
     lamp(set,-5.1,z);lamp(set,5.1,z,"#f6d2a3");
     for(const x of [-5.1,5.1])blocks.push({x,z,w:.45,d:.45,height:3.42});
   }
-  for(const [x,z,k,size] of [[-6.1,9.8,0,1.18],[6.2,9.5,1,1.1],[-5.7,5.6,0,1],[7.05,6.1,2,.91],[-18,4.0,0,1.05],[-16,1.2,0,.96],[-11,-5.7,2,1.10],[-21,-8.2,3,.96],[23.35,8.3,2,1],[23.30,-1.20,1,.93],[8,-10,2,.91],[-8,-11.1,3,1.15],[-7.5,-19.9,2,1.20],[7.8,-24,1,1.05],[4.9,-25,0,.77]]){
+  for(const [x,z,k,size] of [[-7.35,10.25,0,1.15],[7.45,10.4,1,1.04],[-6.95,6.1,0,.97],[7.05,6.1,2,.91],[-18,4.0,0,1.05],[-16,1.2,0,.96],[-11,-5.7,2,1.10],[-21,-8.2,3,.96],[23.35,8.3,2,1],[23.30,-1.20,1,.93],[8,-10,2,.91],[-8,-11.1,3,1.15],[-7.5,-19.9,2,1.20],[7.8,-24,1,1.05],[4.9,-25,0,.77]]){
     tree(set,x,z,k,size,detail);
     blocks.push({x,z,w:.97*size,d:.97*size});
   }
@@ -384,7 +435,6 @@ export function buildCity(scene:T.Scene,detail=1) {
   }
 
   // Canal Garden is below a pink canopy, with a reflection channel and a boardwalk.
-  box(set,-20,.03,-2,11.8,.08,13.2,"#a39a85",.18,false,"paver");
   const water=box(set,-23.65,.037,-4.2,3.6,.045,17.5,"#526d6d",.22);
   const canalWater=new T.MeshPhysicalMaterial({color:"#537474",metalness:.32,roughness:.23,clearcoat:.76,clearcoatRoughness:.20,envMapIntensity:1.12,bumpMap:grain("stone"),bumpScale:.03});
   water.material=canalWater;
@@ -397,29 +447,34 @@ export function buildCity(scene:T.Scene,detail=1) {
   box(set,-23.7,.19,-1.2,4.75,.37,2.03,"#bb8e91",.12);
   for(let i=-3;i<=3;i++)box(set,-23.7+i*.63,.379,-1.2,.055,.021,1.9,"#9d7391",.02);
   lamp(set,-19.4,2);lamp(set,-18.8,-5.8,"#d2c4ff");
-  sign(set,"CANAL GARDEN","01  ·  BOARDWALK",-15,2.76,-7.5,3.9,1.27,"#edf3dc","#527988");
+  wayfinding(set,"Canal Garden","Boardwalk",-15,-7.5,3.48,.86);
+  for(const x of [-16.36,-13.64])blocks.push({x,z:-7.61,w:.16,d:.16,height:2.74});
 
   // Market stalls, strings of lanterns and a warmer pool of color.
-  box(set,15,.036,1,12,.065,8.8,"#a6a092",.22,false,"paver");
   for(const [i,x,z] of [[0,11.0,5.9],[1,15.1,5.7],[2,19.1,6.2],[3,21,1.1],[4,11.5,-4.7]]){
     stall(set,x,z,i);
     blocks.push({x,z,w:2.5,d:1.45});
   }
   for(const z of [-2.4,4.0]){
-    for(const x of [9.1,20.2])box(set,x,1.81,z,.10,3.62,.10,"#625b86",.04);
-    wire(set,[v(9.1,3.6,z),v(13,3.0,z),v(16.5,3.03,z),v(20.2,3.6,z)],.026,"#6a5d84");
+    const cableHeight=(x:number)=>3.17+.0128*(x-14.65)**2;
+    for(const x of [9.1,20.2]){
+      const h=cableHeight(x);
+      box(set,x,h*.5,z,.10,h,.10,"#5e574c",.032);
+      blocks.push({x,z,w:.15,d:.15,height:h});
+    }
+    wire(set,[9.1,11.8,14.65,17.4,20.2].map(x=>v(x,cableHeight(x),z)),.018,"#625448");
     for(let i=0;i<8;i++){
-      const x=9.45+i*1.48;
-      const near=Math.abs(x-14.65)/5.5;
-      const h=2.77+near*near*.60;
-      box(set,x,h,z,.45,.51,.35,i%2===0?"#ffc38c":"#fa9cb6",.14,true);
-      box(set,x,h+.29,z,.27,.093,.23,"#957884",.035);
+      const x=9.47+i*1.46,y=cableHeight(x);
+      box(set,x,y-.096,z,.043,.192,.047,"#695845",.012);
+      box(set,x,y-.218,z,.22,.063,.19,"#6d5844",.025);
+      box(set,x,y-.434,z,.35,.405,.29,i%2===0?"#b18c64":"#a6706e",.10,true);
+      box(set,x,y-.652,z,.24,.048,.21,"#6d5844",.025);
     }
   }
-  sign(set,"LANTERN MARKET","02  ·  OPEN LATE",15,3.15,-7.0,4.2,1.36,"#ffecca","#875f86");
+  wayfinding(set,"Lantern Market","Evening stalls",15,-7.0,3.81,.87);
+  for(const x of [13.51,16.49])blocks.push({x,z:-7.11,w:.16,d:.16,height:2.73});
 
   // Station and the overhead tram line.
-  box(set,0,.04,-15,16.4,.08,10.2,"#94998e",.22,false,"paver");
   for(const x of [-13,13]){
     box(set,x,2.10,-12.4,.48,4.2,.52,"#76739f",.10);
     blocks.push({x,z:-12.4,w:.48,d:.52});
@@ -427,10 +482,10 @@ export function buildCity(scene:T.Scene,detail=1) {
   box(set,0,4.41,-12.4,55,.40,2.2,"#79749f",.13);
   box(set,0,4.60,-11.5,55,.07,.15,"#f6cd9c",.03,true);
   box(set,0,4.62,-13.2,46,.07,.15,"#a8bed6",.03);
-  box(set,-7.7,.08,-17.8,3.8,.16,5.0,"#92a0c0",.12);
+  box(set,-7.7,.008,-17.8,3.8,.012,5.0,"#7a8a7e",.005,false,"paver");
   box(set,-7.7,2.49,-17.8,4.32,.2,2.4,"#a5c9d5",.12);
   for(const x of [-9.47,-5.93])box(set,x,1.27,-18.72,.11,2.54,.13,"#71729e",.04);
-  sign(set,"SKYLINE STATION","03  ·  EAST PLATFORM",-7.7,2.67,-16.48,3.4,1.05,"#eaf4fe","#4f628b");
+  sign(set,"Skyline Station","Quay Line",-7.7,2.53,-16.49,3.88,.64,"#c9b99a","#35443e");
   for(const side of [-1,1]){
     const frame=group(set,side*26.2,0,-12.4);
     for(const dz of [-1.20,1.20])box(frame,0,3.28,dz,.56,6.56,.31,"#89877c",.06,false,"stone");
@@ -462,27 +517,39 @@ export function buildCity(scene:T.Scene,detail=1) {
     const room=shopKeys.find(key=>rooms[key].entry.x===x&&Math.abs(rooms[key].entry.z-z-d/2)<.12);
     blocks.push(...house(set,x,z,w,h,d,n,label??undefined,room));
   }
-  for(let i=0;i<30;i++){
-    const x=(i%15-7)*7+(fixed(i)*3);
-    const z=i<15?-37-fixed(i+5)*10:-49-fixed(i+5)*12;
-    const h=4.1+fixed(i+23)*21;
-    const w=3.4+fixed(i+2)*4;
-    const colors=["#8588be","#9693c9","#7a7eaf","#a198c3"];
-    box(set,x,h/2-2,z,w,h,4.5,colors[i%4],.19).userData.distant=true;
-    box(set,x,h-1.9,z,w+.2,.19,4.9,"#a89ac1",.07).userData.distant=true;
-    for(let j=1;j<Math.min(8,h/2);j++)box(set,x+.3,h-j*1.40-1.5,z+2.29,w*.53,.17,.035,i%3===0?"#d8c0e3":"#e7c7c6",.02).userData.distant=true;
-    if(i%3===0)box(set,x,h-.85,z,.10,2.1,.10,"#beb1df",.02).userData.distant=true;
+  const horizon=group(scene);
+  const nearStone=["#52615d","#596666","#655f59","#566461"];
+  const farStone=["#606e6d","#626b6c","#676b68","#69706b"];
+  for(let side=0;side<4;side++)for(let row=0;row<3;row++){
+    const range=[43,70,102][row], frontage=row===0?8.4:11.7;
+    const sideAxis=side%2===0,signOfSide=side<2?-1:1;
+    for(let i=-6;i<=6;i++){
+      const n=(i+6)*71+row*121+side*179;
+      const across=i*frontage+(row%2)*3.8+(fixed(n+4)-.5)*2.1;
+      if(row===0&&Math.abs(across)<4.0)continue;
+      const depth=range+fixed(n+23)*6.7;
+      const x=sideAxis?across:signOfSide*depth,z=sideAxis?signOfSide*depth:across;
+      if(row===0&&!sideAxis&&Math.abs(z+12.4)<5.2)continue;
+      const height=9+row*5+fixed(n+17)*(row===0?12:19),width=(row===0?4.7:5.7)+fixed(n+7)*3.4;
+      const groupAt=group(horizon,x,0,z);
+      if(!sideAxis)groupAt.rotation.y=signOfSide<0?Math.PI*.5:-Math.PI*.5;
+      else if(signOfSide>0)groupAt.rotation.y=Math.PI;
+      const color=(row===0?nearStone:farStone)[Math.floor(fixed(n+12)*4)];
+      const part=(px:number,py:number,pz:number,w:number,h:number,depth:number,tone:string)=>{
+        box(groupAt,px,py,pz,w,h,depth,tone,0).userData.distant=true;
+      };
+      part(0,height*.45,0,width,height*.90,5.8,color);
+      part(width*.07,height*.92,-.26,width*.73,height*.15,4.62,color);
+      if(row<2)for(let floor=2;floor<height*.8;floor+=2.1){
+        const lit=fixed(n+floor)>.67;
+        part(0,floor,2.912,width*.68,.19,.028,lit?"#9d8d6f":"#465955");
+      }
+      if(fixed(n+11)>.48)part(width*.18,height*1.04,-.42,.17,height*.13,.18,"#74776f");
+    }
   }
-  for(const side of [-1,1])for(let i=0;i<8;i++){
-    const x=side*(31+fixed(i+side*3)*7);
-    const z=-30+i*6;
-    if(Math.abs(z+12.4)<3.5)continue;
-    const h=7+fixed(i*17)*10;
-    box(set,x,h/2-2,z,5,h,4.4,shopColors[(i+2)%6],.21).userData.distant=true;
-  }
+  batch(horizon);
 
   // The tower is a public landmark. Its loose rings brighten as the neighbors contribute.
-  box(set,0,.032,-24.7,12,.064,8.6,"#bbadc7",.03);
   box(set,0,.41,-26.35,6.2,.68,3.3,"#7287ba",.27);
   box(set,0,3.0,-27.18,2.15,5.9,2.13,"#8ea1ce",.22);
   for(let i=0;i<3;i++)box(set,0,1.27+i*1.41,-26.065,1.42,.19,.105,"#efc2d0",.04,true);
@@ -523,7 +590,7 @@ export function buildCity(scene:T.Scene,detail=1) {
     const marker=new T.Mesh(new T.CircleGeometry(.19,12),materialsFor("#dec271",true));
     marker.rotation.x=-Math.PI/2; marker.visible=false;scene.add(marker);return marker;
   });
-  batch(set);
+  batch(set);set.add(horizon);
   return {set,dynamic,blocks,relays,markers,tram,towerGlow,core};
 }
 
@@ -531,8 +598,8 @@ function buildQuay(scene:T.Scene,detail:number){
   const set=group(scene),blocks:Block[]=[];
   box(set,0,-.21,0,25,.42,23,"#8f9b86",.09,false,"stone");
   const sea=new T.MeshPhysicalMaterial({color:"#587c77",metalness:.45,roughness:.21,clearcoat:.84,clearcoatRoughness:.23,envMapIntensity:1.32,bumpMap:grain("stone"),bumpScale:.035});
+  const water=box(set,0,-.24,0,190,.15,190,"#587c77",0);water.material=sea;water.userData.ground=true;
   for(const side of [-1,1]){
-    const water=box(set,side*19,-.22,0,14,.14,64,"#587c77",.17);water.material=sea;
     for(let i=0;i<12;i++){
       const z=i*1.8-9.9;
       box(set,side*11.35,.36,z,.20,.72,.23,"#7d6b53",.045,false,"wood");
@@ -807,7 +874,7 @@ export function pose(f:Flower,t:number,dt:number,speed:number,air:boolean,quiet:
   const run=T.MathUtils.clamp((speed-2.4)/2.5,0,1);
   f.weight=T.MathUtils.lerp(f.weight,T.MathUtils.clamp(speed/1.3,0,1),1-Math.exp(-dt*14));
   const walk=f.weight;
-  if(!air) f.phase=(phase+Math.min(1.63,speed/(2.42+run*.88))*dt)%1;
+  if(!air) f.phase=(phase+Math.min(1.92,speed/(2.20+run*.81))*dt)%1;
   body.position.y=.65+(quiet?0:Math.sin(f.phase*Math.PI*4)*.028*walk)+ (air ? .025 : 0);
   body.position.y-=run*.04;
   body.rotation.x=air?-.13:walk*.06+run*.145;
@@ -816,10 +883,10 @@ export function pose(f:Flower,t:number,dt:number,speed:number,air:boolean,quiet:
   for(let i=0;i<legs.length;i++){
     const leg=legs[i];
     const p=(f.phase+i*.5)%1;
-    const contact=.69-run*.20;
+    const contact=.65-run*.175;
     const stance=p<contact;
     const swing=(p-contact)/(1-contact);
-    const stride=(.43+Math.min(3.8,speed)*.19)*walk;
+    const stride=(.41+Math.min(3.8,speed)*.19)*walk;
     const step=stance ? stride*(.5-p/contact) : stride*(-.5+(swing*swing*(3-2*swing)));
     const z=air ? (i===0?.23:-.06) : step;
     const lift=air ? (i===0?.24:.12) : (stance ? 0 : Math.sin(swing*Math.PI)*(.095+run*.150)*walk);

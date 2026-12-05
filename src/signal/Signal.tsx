@@ -49,7 +49,7 @@ export function Signal() {
   const score=useRef<Score|null>(null);
   const lastPosition=useRef<Checkpoint>({x:0,z:12,room:null});
   const loadingTimer=useRef<number|undefined>(undefined);
-  const controls=useRef<Controls>({keys:new Set(),jump:0,thumb:{x:0,z:0},orbit:{x:0,z:0}});
+  const controls=useRef<Controls>({keys:new Set(),jump:0,center:0,thumb:{x:0,z:0},orbit:{x:0,z:0}});
   const menu=useRef<HTMLElement>(null);
   const titleArea=useRef<HTMLElement>(null);
   const ink=useRef<SVGFEDisplacementMapElement>(null);
@@ -73,7 +73,10 @@ export function Signal() {
     score.current=localScore;
     warmWorld.current=()=>build??=(async()=>{
       try{
-        const {CityEngine}=await import("./engine");
+        const [{CityEngine}]=await Promise.all([
+          import("./engine"),
+          Promise.allSettled([document.fonts.load("585 24px Fraunces"),document.fonts.load("600 14px Hanken")]),
+        ]);
         if(disposed||!canvas.current)return null;
         world=new CityEngine(canvas.current,{
           read:()=>{
@@ -287,7 +290,8 @@ export function Signal() {
       if(key==="m"){e.preventDefault();if(!e.repeat)api.openMap();return;}
       if(key==="i"){e.preventDefault();if(!e.repeat)setOverlay("bag");return;}
       if(key===" "){e.preventDefault();if(!e.repeat)controls.current.jump++;return;}
-      if(["a","w","s","d","q","r","shift","arrowleft","arrowright","arrowup","arrowdown"].includes(key)){
+      if(key==="home"){e.preventDefault();if(!e.repeat)controls.current.center++;return;}
+      if(["a","w","s","d","q","r","shift","arrowleft","arrowright","arrowup","arrowdown","pageup","pagedown"].includes(key)){
         e.preventDefault();controls.current.keys.add(key);
       }
     };
@@ -337,11 +341,17 @@ export function Signal() {
       </section>}
       {loading&&<section className="loading-screen" role="status" aria-live="polite"><span aria-hidden="true"/><p>{loadingLabel}</p></section>}
       {failure&&<section className="load-error" role="alert"><h2>The city couldn’t start</h2><p>Undertone needs a browser with WebGL 2.</p><button onClick={()=>locationReload()}>Try again</button></section>}
-      {game&&!overlay&&!loading&&<div className="inner-weather" aria-label={`Inner weather: ${weatherName(feeling)}`}><span className="weather-label">Inner weather</span><span className="weather-line" aria-hidden="true"><i style={{left:`${5+feeling*.90}%`}}/></span><strong>{weatherName(feeling)}</strong></div>}
+      {game&&!overlay&&!loading&&<aside className="inner-weather" aria-label={`Inner weather: ${weatherName(feeling)}`}>
+        <div className="weather-heading"><span className="weather-label">Inner weather</span><strong aria-live="polite">{weatherName(feeling)}</strong></div>
+        <div className="weather-line" role="meter" aria-label="Sonia’s Inner weather" aria-valuenow={feeling} aria-valuemin={0} aria-valuemax={100} aria-valuetext={weatherName(feeling)}>
+          <span className="weather-fill" style={{width:`${feeling}%`}}/>
+          <i aria-hidden="true" style={{left:`${3+feeling*.94}%`}}/>
+        </div>
+      </aside>}
       {game && !overlay && !dialog && !loading && <>
         <div className="walk-display" aria-label="Current objective">
-          <div className="where"><i aria-hidden="true"/> {location}</div>
-          <div className="guidance"><strong>{room?"Explore the room":task?.text??"The city is yours to explore."}</strong>{(room||task)&&<span>{room?"Read the note or leave through the doorway.":task?.detail}</span>}</div>
+          <div className="where">{location}</div>
+          <div className="guidance"><strong>{task?.text??"The city is yours to explore."}</strong>{task&&<span>{task.detail}</span>}</div>
           {notice&&<div className="notice" role="status">{notice}</div>}
         </div>
         {target&&<button className="interact" data-target={target.id} onClick={interact}><kbd>E</kbd>{target.label}</button>}
@@ -369,7 +379,7 @@ export function Signal() {
         </div>
       </>}
       {spoken && !overlay && <section ref={conversationElement} className="dialogue-window" tabIndex={-1} aria-label="Conversation">
-        <header className="speaker"><i style={{background:face(spoken.speaker)}}/>{spoken.speaker}</header>
+        <header className="speaker"><i aria-hidden="true" style={{background:face(spoken.speaker)}}/><span>{spoken.speaker}</span></header>
         <p className="spoken-line" key={spokenKey}>
           <span className="sr-only" aria-live="polite">{spoken.text}</span>
           <span className="line-height" aria-hidden="true">{spoken.text}</span>
@@ -396,7 +406,7 @@ export function Signal() {
               <label className="setting"><span>Liquid title effect</span><input type="checkbox" disabled={prefs.reduced} checked={prefs.liquid&&!prefs.reduced} onChange={e=>setPrefs({...prefs,liquid:e.target.checked})}/></label>
               <label className="setting"><span>Show dialogue instantly</span><input type="checkbox" checked={prefs.instantText} onChange={e=>setPrefs({...prefs,instantText:e.target.checked})}/></label>
             </fieldset>
-            <dl className="keyboard-guide"><div><dt>Move</dt><dd>WASD or arrows</dd></div><div><dt>Look</dt><dd>Drag or Q / R</dd></div><div><dt>Jump</dt><dd>Space</dd></div><div><dt>Talk or use</dt><dd>E</dd></div><div><dt>Map / bag</dt><dd>M / I</dd></div></dl>
+            <dl className="keyboard-guide"><div><dt>Move</dt><dd>WASD or arrows</dd></div><div><dt>Look</dt><dd>Drag, Q / R, or Page Up / Down</dd></div><div><dt>Center camera</dt><dd>Home</dd></div><div><dt>Jump</dt><dd>Space</dd></div><div><dt>Talk or use</dt><dd>E</dd></div><div><dt>Map / bag</dt><dd>M / I</dd></div></dl>
             <button className="solid-button" onClick={()=>setOverlay(game?"pause":null)}>Back</button>
           </>}
           {overlay==="pause"&&<>

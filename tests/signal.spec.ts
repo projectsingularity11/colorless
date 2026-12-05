@@ -136,3 +136,37 @@ test("title ink, rendering controls, and a resident change the saved weather",as
   expect(p.encounters.tea).toBe(0);
   expect(p.weather).toBe(before-9);
 });
+
+test("the camera can look above and below the horizon while Sonia holds her course",async({page})=>{
+  test.setTimeout(100_000);
+  await preferences(page,true);
+  await page.addInitScript(({saveKey,p})=>{
+    if(!localStorage.getItem(saveKey))localStorage.setItem(saveKey,JSON.stringify(p));
+  },{saveKey,p:{...newProgress(),checkpoint:street(2.1,13.8)}});
+  await page.goto("/");
+  await page.getByRole("button",{name:"Continue",exact:true}).click();
+  const meter=page.getByRole("meter",{name:"Sonia’s Inner weather"});
+  await expect(meter).toBeVisible({timeout:30000});
+  await expect(meter).toHaveAttribute("aria-valuenow","60");
+  const camera=async()=>JSON.parse((await page.locator("canvas").getAttribute("data-world"))??"{}") as {x:string;z:string;yaw:number;pitch:number;travelYaw:number;exposure:number};
+  await expect.poll(async()=>Number((await camera()).x)).toBeGreaterThan(1.8);
+  const before=await camera();
+  await page.keyboard.down("w");
+  await page.keyboard.down("q");
+  await expect.poll(async()=>Math.abs((await camera()).yaw-before.yaw),{timeout:5000}).toBeGreaterThan(.7);
+  const during=await camera();
+  await page.keyboard.up("q");
+  await page.keyboard.up("w");
+  expect(Math.abs(+during.x-+before.x)).toBeLessThan(.7);
+  expect(+during.z).toBeLessThan(+before.z-.7);
+  expect(Math.abs(during.yaw-during.travelYaw)).toBeGreaterThan(.65);
+  expect(during.exposure).toBeLessThan(.82);
+  await page.keyboard.down("PageUp");
+  await expect.poll(async()=>(await camera()).pitch,{timeout:6500}).toBeLessThan(-.9);
+  await page.keyboard.up("PageUp");
+  await page.keyboard.down("PageDown");
+  await expect.poll(async()=>(await camera()).pitch,{timeout:7500}).toBeGreaterThan(1);
+  await page.keyboard.up("PageDown");
+  await page.keyboard.press("Home");
+  await expect.poll(async()=>Math.abs((await camera()).pitch-.31)).toBeLessThan(.16);
+});
