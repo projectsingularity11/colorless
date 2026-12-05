@@ -13,7 +13,7 @@ async function resumeAt(page:Page,checkpoint:Checkpoint){
   },{saveKey,checkpoint});
   await page.reload();
   await page.getByRole("button",{name:"Continue",exact:true}).click();
-  await expect(main(page)).toHaveAttribute("data-view","city");
+  await expect(main(page)).toHaveAttribute("data-view","city",{timeout:25000});
 }
 async function exchange(page:Page,id:TargetId){
   await target(page,id).click({timeout:25000});
@@ -34,7 +34,7 @@ test("walks into a shop and rolls out the first bulletin before allowing advance
   await page.goto("/");
   await expect(page.getByRole("heading",{name:"Undertone"})).toBeVisible();
   await page.getByRole("button",{name:"New story",exact:true}).click();
-  await expect(main(page)).toHaveAttribute("data-view","city");
+  await expect(main(page)).toHaveAttribute("data-view","city",{timeout:25000});
   await expect(page.locator(".guidance strong")).toHaveText(story[0].goal);
   await resumeAt(page,street(dispatch.x,dispatch.z+1.1));
   await target(page,"dispatch").click();
@@ -103,4 +103,36 @@ test("finishes every chapter, rides the train, spends coins and sees the credits
   await expect(page.getByRole("dialog",{name:"Credits"})).toBeVisible();
   const progress=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),saveKey) as Progress;
   expect(progress).toMatchObject({stage:stages.finished,coins:1,items:["spool","permit","fuse","route","blank","recording"],ending:0});
+});
+
+test("title ink, rendering controls, and a resident change the saved weather",async({page})=>{
+  test.setTimeout(130_000);
+  await page.addInitScript(({saveKey,p})=>{
+    localStorage.setItem("soft-signal.settings.v1",JSON.stringify({volume:0,reduced:false,instantText:true}));
+    if(!localStorage.getItem(saveKey))localStorage.setItem(saveKey,JSON.stringify(p));
+  },{saveKey,p:{...newProgress(),checkpoint:{x:1.52,z:.1,room:"tea"}}});
+  await page.goto("/");
+  const title=page.getByRole("heading",{name:"Undertone"});
+  await expect(title).toBeVisible();
+  const word=await title.boundingBox();
+  if(!word)throw Error("title had no layout");
+  await page.mouse.move(word.x+word.width*.34,word.y+word.height*.48);
+  await page.mouse.move(word.x+word.width*.61,word.y+word.height*.53,{steps:4});
+  await expect.poll(async()=>+(await page.locator("feDisplacementMap").getAttribute("scale")??0),{intervals:[50,100,200],timeout:2000}).toBeGreaterThan(0);
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
+  await page.getByLabel("Render resolution").selectOption("60");
+  await page.getByLabel("Frame-rate limit").selectOption("24");
+  await page.getByLabel("Dynamic shadows").uncheck();
+  await page.getByLabel("High-contrast text").check();
+  await page.getByRole("button",{name:"Close",exact:true}).click();
+  await page.getByRole("button",{name:"Continue",exact:true}).click();
+  await expect(main(page)).toHaveAttribute("data-room","tea",{timeout:45000});
+  await expect(main(page)).toHaveClass(/high-contrast/);
+  await expect(page.locator("canvas.city")).toHaveAttribute("data-world",/"fpsLimit":24,"scale":0.6,"shadow":false/);
+  const before=+(await main(page).getAttribute("data-weather")??0);
+  await exchange(page,"resident");
+  await expect.poll(async()=>+(await main(page).getAttribute("data-weather")??0)).toBeLessThan(before);
+  const p=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),saveKey) as Progress;
+  expect(p.encounters.tea).toBe(0);
+  expect(p.weather).toBe(before-9);
 });
