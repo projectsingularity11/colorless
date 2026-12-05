@@ -411,22 +411,22 @@ export class CityEngine {
       this.mode=state.view;
       if(state.view==="city")this.reset();
     }
+    // The title has a black backdrop. Keep its hidden WebGL canvas idle.
     const player=state.view==="city";
-    const speed=player?this.locomotion(state,dt):0;
-    const flower=this.sonia;
-    if(player){
-      flower.root.position.copy(this.pos);
-      flower.root.rotation.y=this.heading;
-    }else{
-      flower.root.position.set(1.42,0,10.45);
-      flower.root.rotation.y=.35+Math.sin(this.time*.58)*.15*Number(!state.reduced);
+    if(!player){
+      this.frame=requestAnimationFrame(this.tick);
+      return;
     }
-    flower.smile.visible=!player||(!state.progress.checkedIn&&!state.masked)||state.progress.ending!==null;
+    const speed=this.locomotion(state,dt);
+    const flower=this.sonia;
+    flower.root.position.copy(this.pos);
+    flower.root.rotation.y=this.heading;
+    flower.smile.visible=(!state.progress.checkedIn&&!state.masked)||state.progress.ending!==null;
     flower.quietMouth.visible=!flower.smile.visible;
-    pose(flower,this.time,dt,speed,player&&!this.onGround,state.reduced);
+    pose(flower,this.time,dt,speed,!this.onGround,state.reduced);
     if(!flower.smile.visible)flower.head.rotation.x+=.085;
     this.patrol(state,dt);
-    const amount=state.view==="title"?.50:!state.progress.checkedIn&&!state.masked?.36:state.progress.lit.length*.18+(state.progress.ending!==null?.30:0);
+    const amount=!state.progress.checkedIn&&!state.masked?.36:state.progress.lit.length*.18+(state.progress.ending!==null?.30:0);
     this.warm=T.MathUtils.lerp(this.warm,amount,dt*1.7);
     this.sky.material.uniforms.dawn.value=this.warm;
     this.sky.material.uniforms.top.value.set("#909aa4").lerp(new T.Color("#8cb1c2"),this.warm);
@@ -447,7 +447,7 @@ export class CityEngine {
     if(!state.reduced)this.city.towerGlow.rotation.y=this.time*.29;
     if(stamp-this.trailClock>550){
       this.trailClock=stamp;
-      const task=player?nextTask(state.progress,this.pos,state.waypoint,this.room):null;
+      const task=nextTask(state.progress,this.pos,state.waypoint,this.room);
       const inBounds=(p:{x:number;z:number})=>!this.room||(this.room==="quay"?Math.abs(p.x)<11.35&&Math.abs(p.z)<10.35:Math.abs(p.x)<4.26&&Math.abs(p.z)<5.21);
       const route=task?findTrail(this.pos,task.point,this.bounds,inBounds):[];
       this.city.markers.forEach((marker,i)=>{
@@ -461,7 +461,7 @@ export class CityEngine {
     if(stamp-this.lastReport>155){
       this.lastReport=stamp;
       this.canvas.dataset.world=JSON.stringify({x:this.pos.x.toFixed(2),z:this.pos.z.toFixed(2),y:this.pos.y.toFixed(2),ward:state.progress.lit.length,room:this.room,smile:flower.smile.visible,camera:this.orbitLength.toFixed(2),ground:this.onGround,jump:this.jumpIntent,people:this.people.map(p=>({ward:p.ward,x:p.flower.root.position.x.toFixed(2),z:p.flower.root.position.z.toFixed(2)}))});
-      if(player)this.hooks.position({x:this.pos.x,z:this.pos.z,room:this.room});
+      this.hooks.position({x:this.pos.x,z:this.pos.z,room:this.room});
     }
     if(stamp-this.lastRender>(this.shadeLow?43:15)){
       const shadowCadence=this.shadeLow?270:90;
