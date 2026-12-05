@@ -45,6 +45,7 @@ export default function GameCanvas(props: GameCanvasProps) {
     camera = useRef<Camera>(spawnCamera(props.story.scene)),
     pitch = useRef(0),
     jump = useRef(spawnJump()),
+    jumpInput = useRef({ seen: -Infinity, received: -Infinity }),
     path = useRef<Vec[]>([]),
     destination = useRef<string | null>(null),
     drag = useRef<{ x: number; y: number } | null>(null),
@@ -206,8 +207,12 @@ export default function GameCanvas(props: GameCanvasProps) {
         const dx = Math.sin(cam.yaw) * forward * speed + Math.cos(cam.yaw) * strafe * speed;
         const dz = -Math.cos(cam.yaw) * forward * speed + Math.sin(cam.yaw) * strafe * speed;
         if (canJump(p.story.scene)) {
-          const request = destination.current ? -Infinity : p.jumpRequest.current;
-          moveOnRoof(jump.current, cam, dx, dz, dt, p.story.scene, engine.colliders(), request, now / 1000);
+          const intent = p.jumpRequest.current;
+          if (jumpInput.current.seen !== intent) {
+            jumpInput.current = { seen: intent, received: Number.isFinite(intent) ? time : -Infinity };
+          }
+          const request = destination.current ? -Infinity : jumpInput.current.received;
+          moveOnRoof(jump.current, cam, dx, dz, dt, p.story.scene, engine.colliders(), request, time);
         } else moveCamera(cam, dx, dz, p.story.scene, engine.colliders());
         if (destination.current) {
           const target = places(p.story).find(
@@ -315,6 +320,7 @@ export default function GameCanvas(props: GameCanvasProps) {
     camera.current = spawnCamera(props.story.scene);
     pitch.current = 0;
     jump.current = spawnJump();
+    jumpInput.current = { seen: -Infinity, received: -Infinity };
     props.jumpRequest.current = -Infinity;
     path.current = [];
     destination.current = null;

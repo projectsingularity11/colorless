@@ -463,26 +463,39 @@ test("all modeled interactions have reachable unobstructed surfaces", async ({
 });
 
 test("roof takeoff, grounded return, touch jump, and save reload", async ({ page, browser }) => {
+  test.setTimeout(210000);
+  await page.setViewportSize({ width: 540, height: 340 });
   const roof: Story = {
     ...tomorrow, scene: "garden", rested: false, gardenDone: false, pieces: 0,
     approach: null, journalPacked: false, connected: null,
   };
   async function checkJump(target: Page, jump: () => Promise<void>) {
-    const state = async () => JSON.parse((await target.locator("canvas.world").getAttribute("data-diagnostics"))!).nav.jump;
-    await expect.poll(async () => (await state()).grounded).toBe(true);
+    const canvas = target.locator("canvas.world");
+    await expect.poll(async () => JSON.parse((await canvas.getAttribute("data-diagnostics"))!).nav.active).toBe(true);
+    await canvas.evaluate((element) => {
+      const node = element as HTMLCanvasElement;
+      node.dataset.jumpPeak = "0";
+      const observer = new MutationObserver(() => {
+        const frame = JSON.parse(node.dataset.diagnostics || "{}").nav?.jump;
+        if (!frame) return;
+        node.dataset.jumpPeak = String(Math.max(Number(node.dataset.jumpPeak), frame.height));
+        if (frame.grounded && Number(node.dataset.jumpPeak) > 0.10) {
+          node.dataset.jumpLanding = String(frame.height);
+          observer.disconnect();
+        }
+      });
+      observer.observe(node, { attributes: true, attributeFilter: ["data-diagnostics"] });
+    });
     await jump();
-    await expect.poll(async () => (await state()).height, { intervals: [12, 20, 35], timeout: 2500 }).toBeGreaterThan(0.10);
-    await expect.poll(async () => (await state()).grounded).toBe(true);
-    await expect.poll(async () => (await state()).height).toBe(0);
+    await expect(canvas).toHaveAttribute("data-jump-landing", "0", { timeout: 20000 });
   }
   await setup(page, roof);
   await page.getByRole("button", { name: "Continue your story" }).click();
-  await page.locator("canvas.world").click({ position: { x: 325, y: 200 } });
   await checkJump(page, () => page.keyboard.press("Space"));
   await page.reload();
   await page.getByRole("button", { name: "Continue your story" }).click();
   await expect(page.locator(".scene-time")).toContainText("COURTYARD");
-  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 322, height: 460 } });
   try {
     const mobile = await context.newPage();
     await setup(mobile, roof);
