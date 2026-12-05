@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { CityEngine, type Controls, type Target } from "./engine";
-import { conversation, epilogue, newProgress, nextTask, readProgress, relayWard, roomKeys, rooms, saveKey, tower, wardKeys, wards, type Checkpoint, type Exchange, type Line, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
+import { activeErrand, complete, conversation, epilogue, itemNames, newProgress, nextTask, quayDesk, quayGate, quayLocker, rail, readProgress, shopKeys, rooms, saveKey, stages, story, tower, wardKeys, wards, type Checkpoint, type Exchange, type Item, type Line, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
 import { Score } from "./music";
 
-type Sheet = "settings" | "pause" | "map" | "restart" | "ending" | "credits" | null;
+type Sheet = "settings" | "pause" | "map" | "restart" | "ending" | "credits" | "bag" | null;
 type Dialogue = { id:TargetId; exchange:Exchange; index:number; reply?:Line; answer?:number };
-type Preferences = { volume:number; reduced:boolean };
+type Preferences = { volume:number; reduced:boolean; instantText:boolean };
 const preferencesKey="soft-signal.settings.v1";
 function preferences():Preferences {
   try {
     const p=JSON.parse(localStorage.getItem(preferencesKey)??"null");
-    if(p&&Number.isFinite(p.volume))return {volume:Math.min(1,Math.max(0,p.volume)),reduced:!!p.reduced};
+    if(p&&Number.isFinite(p.volume))return {volume:Math.min(1,Math.max(0,p.volume)),reduced:!!p.reduced,instantText:p.instantText===true};
   }catch { /* Use the system motion preference. */ }
-  return {volume:.68,reduced:window.matchMedia("(prefers-reduced-motion: reduce)").matches};
+  return {volume:.68,reduced:window.matchMedia("(prefers-reduced-motion: reduce)").matches,instantText:false};
 }
 function distance(a:Vec,b:Vec){ return Math.hypot(a.x-b.x,a.z-b.z); }
 const regions: readonly [Vec,string][] = [
@@ -33,6 +33,7 @@ export function Signal() {
   const [target,setTarget]=useState<Target|null>(null);
   const [ready,setReady]=useState(false);
   const [loading,setLoading]=useState(false);
+  const [loadingLabel,setLoadingLabel]=useState("Opening the city");
   const [room,setRoom]=useState<Room|null>(null);
   const [failure,setFailure]=useState(false);
   const [menuIndex,setMenuIndex]=useState(0);
@@ -40,6 +41,8 @@ export function Signal() {
   const [location,setLocation]=useState("Signal Square");
   const [waypoint,setWaypoint]=useState<Ward|null>(null);
   const [onMap,setOnMap]=useState<Vec>({x:0,z:12});
+  const [mapSide,setMapSide]=useState<"square"|"quay">("square");
+  const [reveal,setReveal]=useState({line:"",length:0,ready:false});
   const [notice,setNotice]=useState("");
   const [dragging,setDragging]=useState(false);
   const canvas=useRef<HTMLCanvasElement>(null);
@@ -70,7 +73,7 @@ export function Signal() {
       world=new CityEngine(canvas.current!,{
         read:()=>{
           const s=current.current;
-          return {view:s.view,blocked:!!s.overlay||!!s.dialog,speaker:s.dialog?.id??null,progress:s.progress,waypoint:s.waypoint,masked:s.dialog?.id==="dispatch"&&s.dialog.index>=3,reduced:s.prefs.reduced,controls:controls.current};
+          return {view:s.view,blocked:s.loading||!!s.overlay||!!s.dialog,speaker:s.dialog?.id??null,progress:s.progress,waypoint:s.waypoint,masked:s.dialog?.id==="dispatch"&&s.dialog.index>=3,reduced:s.prefs.reduced,controls:controls.current};
         },
         target:setTarget,
         room:setRoom,
@@ -98,7 +101,7 @@ export function Signal() {
       try {localStorage.setItem(saveKey,JSON.stringify({...progress,checkpoint:lastPosition.current}));} catch { /* Progress still works in memory. */ }
       setFound(progress);
     }
-  },[view,progress]);
+  },[view,progress,room]);
   useEffect(()=>{
     try{localStorage.setItem(preferencesKey,JSON.stringify(prefs));}catch { /* Controls remain usable. */ }
     score.current?.set(view==="city"?prefs.volume:0,progress.lit.length,progress.ending!==null,!!dialog);
@@ -116,7 +119,7 @@ export function Signal() {
     if(!current.current.ready||current.current.loading)return;
     const save=fresh?newProgress():readProgress()??found??newProgress();
     lastPosition.current=save.checkpoint??{x:0,z:12,room:null};
-    setLoading(true);setOverlay(null);setDialog(null);setTarget(null);setWaypoint(null);setNotice("");
+    setLoadingLabel("Opening the city");setLoading(true);setOverlay(null);setDialog(null);setTarget(null);setWaypoint(null);setNotice("");
     if(prefs.volume>0){
       score.current?.set(prefs.volume,save.lit.length,save.ending!==null,false);
       score.current?.start();
@@ -127,41 +130,74 @@ export function Signal() {
   };
   const openMap=()=>{
     const place=lastPosition.current;
-    setOnMap(place.room?rooms[place.room].entry:place);
+    setOnMap(place.room==="quay"?place:place.room?rooms[place.room].entry:place);
+    setMapSide(place.room==="quay"?"quay":"square");
     setOverlay("map");
   };
+  const transfer=(to:"car"|"quay"|null,p:Progress)=>{
+    setLoadingLabel(to==="car"?"Boarding the Quay Line":to==="quay"?"Arriving at Lowwater Quay":"Returning to Signal Square");
+    setLoading(true);setTarget(null);setWaypoint(null);
+    loadingTimer.current=window.setTimeout(()=>{
+      engine.current?.arrive(to);
+      setProgress({...p,checkpoint:lastPosition.current});
+      setLoading(false);
+    },prefs.reduced?160:1050);
+  };
   const interact=()=>{
-    const {view,overlay,dialog,progress,target}=current.current;
-    if(view!=="city"||overlay||dialog||!target)return;
-    if(target.id==="exit-room"){engine.current?.leave();return;}
-    const entry=roomKeys.find(key=>target.id===`entry-${key}`);
+    const {view,overlay,dialog,progress,target,room,loading}=current.current;
+    if(view!=="city"||overlay||dialog||loading||!target)return;
+    const id=target.id;
+    if(id==="exit-room"){
+      if(room==="quay"){
+        if(progress.stage<stages.return){notify("Record the bulletin before taking the return train.");return;}
+        transfer(null,complete(progress,id,room));
+      }else engine.current?.leave();
+      return;
+    }
+    if(id==="board"){transfer("car",complete(progress,id,room));return;}
+    const entry=shopKeys.find(key=>id===`entry-${key}`);
     if(entry){engine.current?.enter(entry);return;}
-    const exchange=conversation(target.id,progress,current.current.room);
+    const exchange=conversation(id,progress,room);
+    if(!exchange.lines.length)return;
     setChoiceIndex(0);
-    setDialog({id:target.id,exchange,index:0});
+    setReveal({line:"",length:0,ready:false});
+    setDialog({id,exchange,index:0});
   };
   const finish=(state:Dialogue)=>{
-    const id=state.id, which=relayWard(id);
-    const p=current.current.progress;
-    if(id==="dispatch"&&!p.checkedIn){
-      setProgress({...p,checkedIn:true});
-    }else if(which&&p.met[which]!==undefined&&!p.lit.includes(which)){
-      setProgress({...p,lit:[...p.lit,which]});
-      notify(`${wards[which].district} is back on the air`);
-      if(waypoint===which)setWaypoint(null);
-    }else if(id==="tower"&&state.answer!==undefined&&p.lit.length===3){
-      setProgress({...p,ending:state.answer});
-      setOverlay("ending");
-    }else if(id!=="tower"&&!which&&state.answer!==undefined){
-      const ward=id as Ward;
-      setProgress({...p,met:{...p.met,[ward]:state.answer}});
-      setWaypoint(ward);
-    }
+    const {progress:p,room}=current.current;
+    const next=complete(p,state.id,room,state.answer);
     setDialog(null);
+    if(next===p)return;
+    if(p.stage===stages.ride&&room==="car"){transfer("quay",next);return;}
+    setProgress(next);setWaypoint(null);
+    if(next.ending!==null){setOverlay("ending");return;}
+    if(next.errand&&!p.errand)notify(`Packed ${activeErrand(next)?.parcel}`);
+    if(p.coins!==next.coins||next.items.length>p.items.length){
+      const item=next.items.find(value=>!p.items.includes(value));
+      if(item)notify(`Packed ${displayItem(item)}${next.coins>p.coins?" and earned three coins":""}`);
+      else if(next.coins>p.coins)notify("Delivered · earned two coins");
+    }
   };
+  const spoken=dialog?.reply??dialog?.exchange.lines[dialog.index];
+  const spokenKey=spoken&&dialog?`${dialog.id}:${dialog.index}:${dialog.reply?"reply":"line"}:${spoken.text}`:"";
+  const lineReady=prefs.instantText||(reveal.line===spokenKey&&reveal.ready);
+  useEffect(()=>{
+    if(!spoken||prefs.instantText)return;
+    const line=spoken.text,begin=performance.now();
+    const delay=Math.min(4400,Math.max(700,line.length*37));
+    let timer=0;
+    const render=()=>{
+      const t=Math.min(1,(performance.now()-begin)/delay);
+      setReveal({line:spokenKey,length:Math.floor(t*line.length),ready:t===1});
+      if(t<1)timer=window.setTimeout(render,34);
+    };
+    render();
+    return ()=>window.clearTimeout(timer);
+  },[spokenKey,prefs.instantText]);
   const step=(choice?:number)=>{
     const d=current.current.dialog;
-    if(!d)return;
+    if(!d||!lineReady)return;
+    setReveal({line:"",length:0,ready:false});
     if(d.reply){finish(d);return;}
     if(d.index<d.exchange.lines.length-1){
       setDialog({...d,index:d.index+1});
@@ -185,8 +221,8 @@ export function Signal() {
       score.current?.start();
     }
   };
-  const commands=useRef({interact,step,openMap,choiceIndex,menuIndex,start});
-  commands.current={interact,step,openMap,choiceIndex,menuIndex,start};
+  const commands=useRef({interact,step,openMap,choiceIndex,menuIndex,start,lineReady});
+  commands.current={interact,step,openMap,choiceIndex,menuIndex,start,lineReady};
   useEffect(()=>{
     const down=(e:KeyboardEvent)=>{
       if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -217,7 +253,7 @@ export function Signal() {
         return;
       }
       if(state.dialog){
-        const d=state.dialog, choosing=!d.reply&&d.index===d.exchange.lines.length-1&&d.exchange.choices;
+        const d=state.dialog, choosing=api.lineReady&&!d.reply&&d.index===d.exchange.lines.length-1&&d.exchange.choices;
         if(choosing&&(key==="arrowdown"||key==="arrowup"||key==="w"||key==="s")){
           e.preventDefault();
           const next=(api.choiceIndex+(key==="arrowdown"||key==="s"?1:-1)+choosing.length)%choosing.length;
@@ -232,6 +268,7 @@ export function Signal() {
       if((key==="enter"||key===" ")&&e.target instanceof HTMLButtonElement)return;
       if(key==="e"){e.preventDefault();if(!e.repeat)api.interact();return;}
       if(key==="m"){e.preventDefault();if(!e.repeat)api.openMap();return;}
+      if(key==="i"){e.preventDefault();if(!e.repeat)setOverlay("bag");return;}
       if(key===" "){e.preventDefault();if(!e.repeat)controls.current.jump++;return;}
       if(["a","w","s","d","q","r","shift","arrowleft","arrowright","arrowup","arrowdown"].includes(key)){
         e.preventDefault();controls.current.keys.add(key);
@@ -242,12 +279,12 @@ export function Signal() {
     window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);
     return ()=>{window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);};
   },[]);
-  const spoken=dialog?.reply??dialog?.exchange.lines[dialog.index];
   const choices=dialog&&!dialog.reply&&dialog.index===dialog.exchange.lines.length-1?dialog.exchange.choices:undefined;
   const game=view==="city";
-  const task=nextTask(progress,lastPosition.current,waypoint);
+  const task=nextTask(progress,lastPosition.current,waypoint,room);
+  const delivery=activeErrand(progress);
   return (
-    <main className={`signal ${game?"walking":"title-scene"}${prefs.reduced?" low-motion":""}`} data-view={view} data-ward-count={progress.lit.length} data-room={room??"street"}>
+    <main className={`signal ${game?"walking":"title-scene"}${prefs.reduced?" low-motion":""}`} data-view={view} data-ward-count={progress.lit.length} data-story-stage={progress.stage} data-room={room??"street"}>
       <canvas ref={canvas} className="city" aria-label="A stylized flower city at twilight"
         onContextMenu={e=>e.preventDefault()}
         onPointerDown={e=>{
@@ -266,7 +303,7 @@ export function Signal() {
         onPointerUp={()=>{orbitPointer.current=null;setDragging(false);}}
       />
       {!game&&!loading && <section className="title-content" aria-label="Main menu">
-        <h1>Unsaid</h1>
+        <h1>Undertone</h1>
         <nav ref={menu} aria-label="Game menu" className="start-menu">
           <button disabled={!ready||!found} onClick={()=>start(false)} onFocus={()=>setMenuIndex(0)}>Continue</button>
           <button className="play" disabled={!ready} onClick={()=>found?setOverlay("restart"):start(true)} onFocus={()=>setMenuIndex(found?1:0)}>New story</button>
@@ -274,9 +311,9 @@ export function Signal() {
           <button onClick={()=>setOverlay("credits")} onFocus={()=>setMenuIndex(found?3:2)}>Credits</button>
         </nav>
       </section>}
-      {loading&&<section className="loading-screen" role="status" aria-live="polite"><span aria-hidden="true"/><p>Opening the city</p></section>}
-      {failure&&<section className="load-error" role="alert"><h2>The city couldn’t start</h2><p>Unsaid needs a browser with WebGL 2.</p><button onClick={()=>locationReload()}>Try again</button></section>}
-      {game && !overlay && !dialog && <>
+      {loading&&<section className="loading-screen" role="status" aria-live="polite"><span aria-hidden="true"/><p>{loadingLabel}</p></section>}
+      {failure&&<section className="load-error" role="alert"><h2>The city couldn’t start</h2><p>Undertone needs a browser with WebGL 2.</p><button onClick={()=>locationReload()}>Try again</button></section>}
+      {game && !overlay && !dialog && !loading && <>
         <div className="walk-display">
           <div className="where"><i aria-hidden="true"/> {location}</div>
           <div className="guidance"><strong>{room?"Explore the room":task?.text??"The city is yours to explore."}</strong>{(room||task)&&<span>{room?"Read the note or leave through the doorway.":task?.detail}</span>}</div>
@@ -285,6 +322,7 @@ export function Signal() {
         {target&&<button className="interact" data-target={target.id} onClick={interact}><kbd>E</kbd>{target.label}</button>}
         <nav aria-label="Game controls" className="field-nav">
           <button type="button" onClick={openMap} aria-label="Open city map"><span>Map</span></button>
+          <button type="button" onClick={()=>setOverlay("bag")} aria-label="Open bag"><span>Bag</span></button>
           <button type="button" onClick={()=>setOverlay("pause")} aria-label="Pause game"><span>Pause</span></button>
         </nav>
         <div className="walk-controls" aria-label="Touch controls">
@@ -307,9 +345,13 @@ export function Signal() {
       </>}
       {spoken && !overlay && <section ref={conversationElement} className="dialogue-window" tabIndex={-1} aria-label="Conversation">
         <header className="speaker"><i style={{background:face(spoken.speaker)}}/>{spoken.speaker}</header>
-        <p key={spoken.text} aria-live="polite">{spoken.text}</p>
-        {choices?<div className="answers">{choices.map((c,i)=><button className={`answer${choiceIndex===i?" chosen":""}`} key={c.text} onFocus={()=>setChoiceIndex(i)} onClick={()=>step(i)}><span>{c.text}</span></button>)}</div>:
-          <button className="advance" onClick={()=>step()}>{dialog!.reply||dialog!.index===dialog!.exchange.lines.length-1?"Done":"Continue"}</button>}
+        <p className="spoken-line" key={spokenKey}>
+          <span className="sr-only" aria-live="polite">{spoken.text}</span>
+          <span className="line-height" aria-hidden="true">{spoken.text}</span>
+          <span className="line-ink" aria-hidden="true">{lineReady?spoken.text:spoken.text.slice(0,reveal.line===spokenKey?reveal.length:0)}</span>
+        </p>
+        {choices?<div className="answers">{choices.map((c,i)=><button className={`answer${choiceIndex===i?" chosen":""}`} key={c.text} disabled={!lineReady} onFocus={()=>setChoiceIndex(i)} onClick={()=>step(i)}><span>{c.text}</span></button>)}</div>:
+          <button className="advance" disabled={!lineReady} onClick={()=>step()}>{dialog!.reply||dialog!.index===dialog!.exchange.lines.length-1?"Done":"Continue"}</button>}
       </section>}
       {overlay&&<div className="veil">
         <section className={`sheet ${overlay==="map"?"map-sheet":""}`} ref={sheet} role="dialog" aria-modal="true" tabIndex={-1} aria-labelledby="sheet-title">
@@ -318,27 +360,49 @@ export function Signal() {
             <h2 id="sheet-title">Settings</h2>
             <label className="setting"><span>Volume</span><input aria-label="Volume" type="range" min="0" max="1" step=".05" value={prefs.volume} onChange={e=>setVolume(+e.target.value)} /></label>
             <label className="setting"><span>Reduced motion</span><input type="checkbox" checked={prefs.reduced} onChange={e=>setPrefs({...prefs,reduced:e.target.checked})}/></label>
-            <dl className="keyboard-guide"><div><dt>Move</dt><dd>WASD or arrows</dd></div><div><dt>Look</dt><dd>Drag or Q / R</dd></div><div><dt>Jump</dt><dd>Space</dd></div><div><dt>Talk or use</dt><dd>E</dd></div><div><dt>Map</dt><dd>M</dd></div></dl>
+            <label className="setting"><span>Show dialogue instantly</span><input type="checkbox" checked={prefs.instantText} onChange={e=>setPrefs({...prefs,instantText:e.target.checked})}/></label>
+            <dl className="keyboard-guide"><div><dt>Move</dt><dd>WASD or arrows</dd></div><div><dt>Look</dt><dd>Drag or Q / R</dd></div><div><dt>Jump</dt><dd>Space</dd></div><div><dt>Talk or use</dt><dd>E</dd></div><div><dt>Map / bag</dt><dd>M / I</dd></div></dl>
             <button className="solid-button" onClick={()=>setOverlay(game?"pause":null)}>Back</button>
           </>}
           {overlay==="pause"&&<>
             <h2 id="sheet-title">Paused</h2>
-            <div className="sheet-actions"><button className="solid-button" onClick={()=>setOverlay(null)}>Keep walking</button><button onClick={openMap}>City map</button><button onClick={()=>setOverlay("settings")}>Settings</button><button onClick={home}>Save and return to title</button></div>
+            <div className="sheet-actions"><button className="solid-button" onClick={()=>setOverlay(null)}>Keep walking</button><button onClick={openMap}>City map</button><button onClick={()=>setOverlay("bag")}>Bag</button><button onClick={()=>setOverlay("settings")}>Settings</button><button onClick={home}>Save and return to title</button></div>
           </>}
           {overlay==="restart"&&<>
             <h2 id="sheet-title">Start a new adventure?</h2><p>This will replace your current adventure.</p>
             <div className="sheet-actions"><button className="solid-button" onClick={()=>start(true)}>Start over</button><button onClick={()=>setOverlay(null)}>Keep my story</button></div>
           </>}
           {overlay==="map"&&<>
-            <h2 id="sheet-title">City map</h2>
-            <div className="map-area" aria-label="Map of the city">
-              <div className="map-track" aria-hidden="true"/>
-              <div className="map-north" aria-hidden="true">N ↑</div>
-              <div className="map-tower" aria-label="Lantern Tower" style={mapPosition(tower)}>✳</div>
-              {wardKeys.map(key=><button style={mapPosition(wards[key].home)} className={`map-pin${progress.lit.includes(key)?" complete":""}`} aria-pressed={waypoint===key} key={key} onClick={()=>{setWaypoint(key);setOverlay(null);}}><i style={{background:wards[key].color}}/>{wards[key].district}</button>)}
-              <div className="map-you" style={mapPosition(onMap)} title="You" aria-label="Your location"/>
+            <h2 id="sheet-title">The two shores</h2>
+            <div className="map-switch" aria-label="Choose a neighborhood">
+              <button aria-pressed={mapSide==="square"} onClick={()=>setMapSide("square")}>Signal Square</button>
+              <button aria-pressed={mapSide==="quay"} onClick={()=>setMapSide("quay")}>Lowwater Quay</button>
             </div>
-            <p className="map-status"><span>Relays {progress.lit.length} / 3</span>{room&&<span>Inside {rooms[room].name}</span>}</p>
+            <div className={`map-area map-${mapSide}`} aria-label={mapSide==="square"?"Map of Signal Square":"Map of Lowwater Quay"}>
+              <div className="map-track" aria-hidden="true"/><div className="map-north" aria-hidden="true">N</div>
+              {mapSide==="square"?<>
+                {shopKeys.map(key=><i className="map-building" style={mapPosition(rooms[key].entry)} title={rooms[key].name} key={key}/>)}
+                <span className="map-landmark" style={mapPosition(tower)}>Lantern Tower</span>
+                <span className="map-landmark" style={mapPosition(rail)}>Quay Line</span>
+                {wardKeys.map(key=><button style={mapPosition(wards[key].home)} className="map-pin" aria-pressed={waypoint===key} key={key} onClick={()=>{setWaypoint(waypoint===key?null:key);setOverlay(null);}}><i style={{background:wards[key].color}}/>{wards[key].district}</button>)}
+                {task&&room!=="quay"&&<i className="map-objective" style={mapPosition(story[progress.stage].point)} aria-label="Story objective"/>}
+              </>:<>
+                <span className="map-landmark" style={mapPosition(quayDesk,true)}>Recording desk</span>
+                <span className="map-landmark" style={mapPosition(quayLocker,true)}>Tape locker</span>
+                <span className="map-landmark" style={mapPosition(quayGate,true)}>Return train</span>
+                {room==="quay"&&task&&<i className="map-objective" style={mapPosition(task.point,true)} aria-label="Story objective"/>}
+              </>}
+              {((room==="quay")===(mapSide==="quay"))&&<div className="map-you" style={mapPosition(onMap,mapSide==="quay")} title="You" aria-label="Your location"/>}
+            </div>
+            <p className="map-status"><span>{task?.text??"The broadcast is complete."}</span>{room&&<span>{rooms[room].name}</span>}</p>
+            <div className="sheet-actions">{waypoint&&<button onClick={()=>{setWaypoint(null);setOverlay(null);}}>Clear map pin</button>}<button className="solid-button" onClick={()=>setOverlay(null)}>Back to the city</button></div>
+          </>}
+          {overlay==="bag"&&<>
+            <h2 id="sheet-title">Sonia’s bag</h2>
+            <p className="bag-balance"><i aria-hidden="true"/><strong>{progress.coins}</strong> {progress.coins===1?"coin":"coins"}</p>
+            {task&&<div className="bag-task"><span>Current errand</span><strong>{task.text}</strong></div>}
+            {delivery&&<div className="bag-task"><span>Delivery · two coins</span><strong>{delivery.parcel} to {delivery.destination}</strong></div>}
+            {progress.items.length?<ul className="bag-items">{progress.items.map(item=><li key={item}>{displayItem(item)}</li>)}</ul>:<p>Nothing packed yet.</p>}
             <button className="solid-button" onClick={()=>setOverlay(null)}>Back to the city</button>
           </>}
           {overlay==="ending"&&progress.ending!==null&&<>
@@ -359,5 +423,9 @@ export function Signal() {
     </main>
   );
 }
-function mapPosition(p:Vec){return {left:`${50+p.x*1.56}%`,top:`${52+p.z*1.55}%`};}
+function mapPosition(p:Vec,quay=false){return {left:`${50+p.x*(quay?3.7:1.56)}%`,top:`${52+p.z*(quay?4.2:1.55)}%`};}
+function displayItem(item:Item){
+  const shop=shopKeys.find(key=>item===`shop-${key}`);
+  return shop?rooms[shop].stock!.name:itemNames[item];
+}
 function locationReload(){window.location.reload();}

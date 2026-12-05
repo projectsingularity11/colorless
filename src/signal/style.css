@@ -105,3 +105,32 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #d3ad
  .title-content h1{font-size:clamp(54px,10vw,99px);margin-bottom:16px}
  .start-menu button{min-height:38px}
 }
+
+.sr-only{width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);position:absolute;white-space:nowrap}
+.spoken-line{position:relative}
+.line-height{visibility:hidden}
+.line-ink{position:absolute;inset:0}
+.dialogue-window button:disabled{opacity:.48}
+.map-switch{display:flex;gap:22px;margin-bottom:12px}
+.map-switch button{min-height:42px;padding:0 0 2px;color:#d5cbb1;border-bottom:1px solid transparent}
+.map-switch button[aria-pressed=true]{border-color:#d4b990;color:#f8dfb5}
+.map-area{background:linear-gradient(90deg,#647e73 0 10%,#7f8066 10% 17%,#b0a386 17% 100%);color:#272d25}
+.map-square::before,.map-square::after{content:"";position:absolute;background:#827c69;border-inline:1px solid #c2b18d;inset:0 43.5%}
+.map-square::after{inset:47% 0 39%}
+.map-track{inset:29% 0 auto;border:0;border-block:1px solid #d9c69c;height:5px;background:#60675b;z-index:1;pointer-events:none}
+.map-quay{background:linear-gradient(90deg,#596e69 0 18%,#7d8972 18% 41%,#b6a080 41% 59%,#7d8972 59% 82%,#596e69 82% 100%)}
+.map-quay .map-track{display:none}
+.map-north{z-index:2;color:#eee2bc}
+.map-building,.map-objective,.map-landmark,.map-you{position:absolute;z-index:2;translate:-50% -50%}
+.map-building{width:11px;height:8px;background:#796950;border:1px solid #ddd0ad;border-radius:2px}
+.map-landmark{font-size:11px;font-weight:670;white-space:nowrap;translate:-50% -115%;color:#2f3327}
+.map-objective{height:15px;width:15px;border:1px solid #634b30;background:#f3d9938a;border-radius:50%;z-index:3}
+.map-pin{z-index:4;min-height:34px;padding:0 5px}
+.map-you{z-index:5}
+.map-status{justify-content:space-between}
+.bag-balance{display:flex;align-items:center;gap:5px;color:#eeddac}
+.bag-balance i{width:16px;height:16px;margin-right:4px;border:2px double #eed498;border-radius:50%;background:#b58f4f}
+.bag-task{display:grid;gap:4px;padding:10px 0;margin-bottom:7px;border-block:1px solid var(--rule)}
+.bag-task span{font-size:13px;color:#d5bf91}
+.bag-items{list-style:none;padding:0;margin:0 0 12px}
+.bag-items li{padding:8px 0;border-bottom:1px solid var(--rule)}

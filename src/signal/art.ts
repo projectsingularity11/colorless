@@ -1,7 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { dispatch, roomKeys, rooms, tower, wardKeys, wards, type Block, type Ward, type Room } from "./level";
+import { dispatch, rail, quayDesk, quayGate, quayLocker, roomKeys, rooms, shopKeys, tower, wardKeys, wards, type Block, type Ward, type Room } from "./level";
 
 const materials = new Map<string,T.MeshStandardMaterial>();
 const boxes = new Map<string,T.BufferGeometry>();
@@ -9,7 +9,7 @@ const ball = new T.SphereGeometry(1,20,12);
 const softly = new T.SphereGeometry(1,12,8);
 const up = new T.Vector3(0,1,0);
 const between = new T.Vector3();
-type Surface = "grass" | "stone" | "bark" | "cloth" | "leaf";
+type Surface = "grass" | "stone" | "bark" | "cloth" | "leaf" | "brick" | "paver" | "asphalt" | "wood";
 const textures = new Map<Surface, T.CanvasTexture>();
 function grain(kind:Surface) {
   const existing=textures.get(kind);
@@ -21,6 +21,21 @@ function grain(kind:Surface) {
   const random=()=>((sample=Math.imul(sample,1664525)+1013904223|0)>>>0)/2**32;
   c.fillStyle="#e5e3db";
   c.fillRect(0,0,128,128);
+  if(kind==="brick"||kind==="paver"){
+    const rows=kind==="brick"?8:4, h=128/rows, w=kind==="brick"?32:64;
+    c.fillStyle="#777572";c.fillRect(0,0,128,128);
+    for(let row=0;row<rows;row++)for(let column=-1;column<128/w+1;column++){
+      const x=column*w+(row%2)*w/2,y=row*h,b=194+random()*32|0;
+      c.fillStyle=`rgb(${b},${b-4},${b-10})`;c.fillRect(x+1,y+1,w-2,h-2);
+      c.fillStyle="#f1ede0";c.fillRect(x+2,y+1,w-3,1);
+    }
+  }
+  if(kind==="wood"){
+    for(let i=0;i<74;i++){
+      const x=random()*128,l=140+random()*80|0;c.strokeStyle=`rgba(${l},${l-8},${l-19},.34)`;
+      c.beginPath();c.moveTo(x,-8);c.bezierCurveTo(x+5,34,x-4,91,x+1,136);c.stroke();
+    }
+  }
   for(let i=0;i<3600;i++){
     const x=random()*128,y=random()*128,b=130+random()*115|0;
     c.strokeStyle=`rgba(${b},${b},${b-4},${kind==="cloth"?.22:.29})`;
@@ -34,7 +49,8 @@ function grain(kind:Surface) {
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;
   texture.wrapS=texture.wrapT=T.RepeatWrapping;
-  texture.repeat.set(kind==="grass"?4:2,kind==="grass"?4:2);
+  const repeat=kind==="paver"||kind==="brick"||kind==="wood"?1:kind==="grass"||kind==="asphalt"?5:2;
+  texture.repeat.set(repeat,repeat);
   texture.anisotropy=4;
   textures.set(kind,texture);
   return texture;
@@ -43,7 +59,14 @@ const materialsFor = (color: string, light = false, surface?:Surface) => {
   let m = materials.get(color + light + (surface??""));
   if (!m) {
     m = new T.MeshStandardMaterial({ color, roughness: light ? .34 : .62, metalness: light ? .06 : .02, emissive: color, emissiveIntensity: light ? .52 : .025 });
-    if(surface)m.map=grain(surface);
+    if(surface){
+      m.map=grain(surface);
+      if(surface!=="cloth"&&surface!=="leaf"){
+        m.bumpMap=m.map;m.bumpScale=surface==="brick"||surface==="paver"?.065:.027;
+      }
+      if(surface==="asphalt")m.roughness=.94;
+    }else if(light){m.roughness=.23;m.metalness=.12;}
+    m.envMapIntensity=.42;
     materials.set(color+light+(surface??""),m);
   }
   return m;
@@ -123,8 +146,8 @@ function batch(source:T.Group) {
 }
 const shopColors = ["#a8adb0","#b4a590","#a9998c","#a2a99b","#9ca5a2","#af9981"];
 const trim = "#eed9c0";
-const asphalt = "#727774";
-const concrete = "#c3b4c7";
+const asphalt = "#666c64";
+const concrete = "#b1aa96";
 const vegetation = ["#a187a2","#c29ba6","#799076","#a5a878"];
 const fixed = (n:number) => ((Math.sin(n*46.166+.39)*3512.419)%1+1)%1;
 
@@ -133,7 +156,7 @@ function house(parent:T.Group, x:number,z:number,w:number,h:number,d:number,inde
   const railZ=-12.4-z, railHalf=1.10;
   const portal=railZ+railHalf>-front && railZ-railHalf<front;
   const solid=(minY:number,maxY:number,minZ:number,maxZ:number)=>{
-    if(maxY-minY>.02&&maxZ-minZ>.02) box(g,0,(minY+maxY)*.5,(minZ+maxZ)*.5,w,maxY-minY,maxZ-minZ,c,.055,false,"stone");
+    if(maxY-minY>.02&&maxZ-minZ>.02) box(g,0,(minY+maxY)*.5,(minZ+maxZ)*.5,w,maxY-minY,maxZ-minZ,c,.055,false,index%3===0?"brick":"stone");
   };
   if(portal){
     solid(2.28,4.57,-front,front);
@@ -161,7 +184,9 @@ function house(parent:T.Group, x:number,z:number,w:number,h:number,d:number,inde
     box(g,xx,.40,front+.026,.42,.12,.045,"#a8947c",.02);
   }
   box(g,0,h+.12,0,w+.4,.29,d+.36,"#514d7c",.15);
-  box(g,0,.16,0,w+.2,.32,d+.15,"#696784",.05);
+  if(room){
+    for(const side of [-1,1])box(g,side*(w+1.46)*.25,.145,0,(w-1.46)*.5+.07,.29,d+.14,"#797060",.04,false,"paver");
+  }else box(g,0,.16,0,w+.2,.32,d+.15,"#797060",.05,false,"paver");
   box(g,0,1.7,front+.04,w-.4,.11,.16,trim,.045);
   box(g,0,2.52,front+.03,w-.58,.12,.16,trim,.045);
   const grid = Math.max(2,Math.floor(w/1.45));
@@ -176,15 +201,33 @@ function house(parent:T.Group, x:number,z:number,w:number,h:number,d:number,inde
       box(g,col,y-.42,front+.13,1.05,.105,.28,trim,.05);
     }
   }
+  const mullion=index%2===0?"#575f50":"#65584b";
+  for(const side of [-1,1]){
+    for(let course=0;course<Math.floor((h-2.8)/.76);course++)
+      box(g,side*(w*.5-.17),2.76+course*.77,front+.055,.32,.66,.19,index%2===0?"#ab9d83":"#8d8d77",.024,false,"brick");
+    box(g,side*(w*.5-.42),2.43,front+.22,.14,.34,.25,"#626252",.035);
+    box(g,side*(w*.5-.42),2.45,front+.36,.086,.22,.085,"#f0c793",.02,true);
+    const pipe=side*(w*.5-.08);
+    wire(g,[v(pipe,.35,front+.10),v(pipe,2.84,front+.11),v(pipe,h-.15,front+.11)],.032,mullion);
+  }
+  for(let i=0;i<Math.max(2,Math.floor(w/.55));i++){
+    const x=(i-(Math.max(2,Math.floor(w/.55))-1)/2)*.55;
+    box(g,x,h-.09,front+.075,.34,.15,.19,"#a19a81",.028,false,"stone");
+  }
+  if(index%3===0)box(g,0,h+.36,0,w-.44,.26,d-.35,"#797d67",.05,false,"stone");
   const xx=w*.26;
   for(const side of [-1,1]){
     box(g,side*xx,1.04,front+.07,w*.32,1.53,.15,"#5f638e",.12);
     box(g,side*xx,1.11,front+.16,w*.27,1.1,.06,side===1?"#f8cb92":"#a7d4e9",.055,true);
     box(g,side*xx,1.08,front+.21,.075,1.3,.09,trim,.025);
+    box(g,side*xx,.96,front+.24,w*.29,.045,.088,mullion,.014);
+    box(g,side*xx,.43,front+.28,w*.32,.19,.31,"#817763",.04,false,"paver");
+    if(index%3===2)for(let i=0;i<3;i++)box(g,side*xx+(i-1)*.19,.73,front+.226,.13,.25,.063,["#859873","#a17261","#c6ab6f"][i],.026);
+    if(index%3===1)for(let i=0;i<4;i++)box(g,side*xx+(i-1.5)*.18,1.43,front+.22,.15,.15,.064,"#ac8668",.025,false,"wood");
   }
   box(g,0,2.12,front+.4,w+.2,.15,.76,index%2===0?"#ea7e9a":"#88c9c0",.09);
   for(let i=0;i<grid*2;i++) if(i%2===0) box(g,(i-(grid*2-1)/2)*w/(grid*2),2.11,front+.41,w/(grid*2)*.9,.15,.78,trim,.07);
-  if(label)sign(g,label,index%2===0?"EVENING SERVICE":"CITY SERVICE",0,2.83,front+.20,Math.min(w-.48,3.2),1.13);
+  if(label)sign(g,label,room?"DOOR OPEN":"",0,2.83,front+.20,Math.min(w-.48,3.2),1.13, "#f2e8cb",index%3===0?"#58584c":index%3===1?"#6c4e40":"#42615b");
   box(g,w*.27,h+.37,.12,.62,.39,.69,"#77763f",.07);
   return room ? [
     {x:x-(w+1.46)*.25,z,w:(w-1.46)*.5,d,height:h},
@@ -200,15 +243,42 @@ function lamp(root:T.Group,x:number,z:number,c="#ffe5ad"){
   box(g,.32,3.10,0,.39,.15,.36,c,.07,true);
   box(g,.32,3.21,0,.47,.11,.44,"#8e80ad",.055);
 }
+const canopyMaterial=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.79,envMapIntensity:.25});
 function tree(root:T.Group,x:number,z:number,type:number, size=1){
   const g=group(root,x,0,z);g.scale.setScalar(size);
   wire(g,[v(0,.2,0),v(-.04,.97,0),v(.03,2,0),v(.27,3.15,.02)],.14,"#826b59",false,"bark");
   wire(g,[v(-.02,1.5,0),v(-.46,2.05,.04),v(-.73,2.73,.09)],.075,"#826b59",false,"bark");
-  const c=vegetation[type%vegetation.length], light=vegetation[(type+1)%vegetation.length];
-  for(const [xx,yy,zz,ww] of [[-.72,2.73,.07,.64],[.09,2.91,-.1,.85],[.82,2.79,0,.66],[.45,3.29,.25,.69],[-.46,3.26,-.32,.64],[.13,3.50,-.15,.57],[-.01,2.7,.50,.62]]) {
-    sphere(g,xx,yy,zz,ww,ww*.78,ww*.9,c,false,"leaf");
-    sphere(g,xx-.11,yy+.16,zz+.18,ww*.67,ww*.53,ww*.64,light,false,"leaf");
+  const colors=[["#647555","#839466","#a7ab75"],["#936b71","#bb8990","#cca69c"],["#5b735e","#789175","#a2a783"],["#716681","#8d8096","#b1a3ad"]][type%4];
+  const clusters=[[-.72,2.73,.07,.67],[.08,2.86,-.10,.83],[.75,2.80,.02,.63],[.47,3.21,.22,.64],[-.46,3.22,-.31,.63],[.13,3.53,-.13,.49],[-.01,2.75,.53,.58]];
+  const shape=new T.BufferGeometry();
+  const positions:number[]=[], shades:number[]=[];
+  for(let cluster=0;cluster<clusters.length;cluster++){
+    const [cx,cy,cz,r]=clusters[cluster];
+    if(cluster<6)wire(g,[v(.02,1.92,0),v(cx*.61,cy-.36,cz*.61),v(cx,cy,cz)],.032,"#826b59",false,"bark");
+    for(let i=0;i<104;i++){
+      const n=i+cluster*123+x*19.77+z*41.63;
+      const theta=fixed(n)*Math.PI*2, elevation=fixed(n+32)*2-1, ring=Math.sqrt(1-elevation*elevation);
+      const spread=r*(.32+Math.pow(fixed(n+9),.44)*.73);
+      const leaf=v(cx+Math.cos(theta)*ring*spread,cy+elevation*spread*.73,cz+Math.sin(theta)*ring*spread);
+      const twist=theta+fixed(n+12)*.65;
+      const along=v(Math.cos(twist),.48*(fixed(n+30)-.48),Math.sin(twist)).normalize();
+      const side=v(-along.z,.22*(fixed(n+66)-.5),along.x);
+      const length=.13+fixed(n+11)*.17,width=length*(type===1?.63:.50);
+      const tip=leaf.clone().addScaledVector(along,length);
+      const base=leaf.clone().addScaledVector(along,-length*.69);
+      const edge=leaf.clone().addScaledVector(side,width);
+      const far=leaf.clone().addScaledVector(side,-width);
+      const ridge=leaf.clone().add(v(0,.032,0));
+      const color=new T.Color(colors[Math.min(2,Math.floor(fixed(n+32)*3))]);
+      for(const pt of [base,edge,ridge,edge,tip,ridge,tip,far,ridge,far,base,ridge]){
+        positions.push(pt.x,pt.y,pt.z);shades.push(color.r,color.g,color.b);
+      }
+    }
   }
+  shape.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  shape.setAttribute("color",new T.Float32BufferAttribute(shades,3));
+  shape.computeVertexNormals();
+  const crown=new T.Mesh(shape,canopyMaterial);g.add(crown);
   box(g,0,.14,0,1.37,.26,1.37,"#bd9eab",.12);
   box(g,0,.27,0,1.10,.08,1.10,"#8b9a85",.16);
 }
@@ -223,13 +293,33 @@ function bench(root:T.Group,x:number,z:number,rotate=0){
 }
 function stall(root:T.Group,x:number,z:number,n:number) {
   const g=group(root,x,0,z);
-  const c=shopColors[n%shopColors.length];
-  box(g,0,.51,0,2.45,1.02,1.35,c,.13);
+  const c=["#718271","#8b715e","#8a8870","#827665","#6e8283"][n%5];
+  const roof=["#a46058","#54786b","#a37e50","#827186","#718c8c"][n%5];
+  const names=["Tory’s Lanterns","Nine Grain","Canal Fruit","Secondhand","Pantry"];
+  box(g,0,.51,0,2.45,1.02,1.35,c,.041,false,"wood");
+  box(g,0,.42,.69,2.33,.72,.055,"#746553",.02,false,"wood");
+  for(let i=0;i<8;i++)box(g,(i-3.5)*.275,.42,.727,.193,.56,.06,c,.025,false,"wood");
+  box(g,0,.10,.73,2.42,.14,.10,"#504e3e",.028);
+  box(g,0,.82,.74,2.49,.10,.11,"#978366",.032);
   box(g,0,1.07,0,2.57,.16,1.45,trim,.07);
   for(const xx of [-1.09,1.09])box(g,xx,1.64,-.54,.12,1.32,.13,"#635e8e",.04);
-  box(g,0,2.28,-.13,2.59,.17,1.60,n%2===0?"#dc83ae":"#7bbdca",.08);
-  for(let i=0;i<5;i++)box(g,(i-2)*.47,2.25,.65,.25,.13,.12,trim,.02);
-  for(let i=0;i<3;i++) sphere(g,(i-1)*.62,1.28,.04,.24,.17,.24,vegetation[(n+i)%4],false);
+  const awning=group(g,0,2.28,-.15);awning.rotation.x=.13;
+  for(let i=0;i<9;i++){
+    const stripe=i%2?trim:roof;
+    box(awning,(i-4)*.292,0,0,.291,.065,1.82,stripe,.028,false,"cloth");
+    box(awning,(i-4)*.292,-.054,.91,.282,.149,.13,stripe,.036,false,"cloth");
+  }
+  box(g,0,1.96,.63,2.18,.13,.13,"#625644",.032);
+  sign(g,names[n%5],"LANTERN MARKET",0,1.96,.71,1.73,.40,"#f1e3c3","#4a4d41");
+  for(let i=0;i<4;i++){
+    const x=(i-1.5)*.46,z=(i%2)*.22;
+    box(g,x,1.17,z,.41,.085,.31,"#997857",.026,false,"wood");
+    if(n===0){
+      box(g,x,1.29,z,.22,.235,.21,"#f4cc81",.04,true);
+      for(const y of [1.19,1.42])box(g,x,y,z,.25,.046,.24,"#745f46",.015);
+      wire(g,[v(x-.071,1.43,z),v(x-.046,1.51,z),v(x+.047,1.51,z),v(x+.071,1.43,z)],.011,"#6d5742");
+    }else for(let j=0;j<3;j++)sphere(g,x+(j-1)*.103,1.27+(j===1?.027:0),z,.068,.085,.073,["#b67b5f","#b6ac6e","#a27359"][((n+i)%3)],false,"leaf");
+  }
 }
 function stairs(root:T.Group, blocks:Block[],x:number,z:number,c:string){
   for(let i=0;i<3;i++){
@@ -248,10 +338,19 @@ export function buildCity(scene:T.Scene) {
   const set=group(scene), dynamic=group(scene), blocks:Block[]=[];
   const ground=box(set,0,-.24,0,65,.48,71,"#a29b8d",.20,false,"stone");
   ground.userData.ground=true;
-  box(set,0,.013,0,7.2,.026,58,asphalt,0);
-  box(set,0,.014,1,55,.028,6.4,asphalt,0);
-  box(set,0,.035,9,15.4,.07,10.1,"#b7aac6",.35);
-  for(const x of [-4.0,-3.67,3.67,4.0]) box(set,x,.028,-.7,.08,.05,56,x*x>15?"#786eaa":"#c8bad6",.02);
+  for(const side of [-1,1])for(let section=0;section<7;section++){
+    const z=(section-3)*8.25;
+    box(set,side*1.8,.012,z,3.6,.022,8.25,asphalt,0,false,"asphalt");
+    box(set,side*4.10,.039,z,.76,.074,8.23,"#978e79",.02,false,"paver");
+    box(set,side*3.67,.048,z,.13,.093,8.24,"#a69d87",.014,false,"stone");
+    if(Math.abs(z)>4.7)box(set,side*5.08,.029,z,1.12,.052,8.16,"#b3a88f",.02,false,"paver");
+  }
+  for(let i=0;i<8;i++)box(set,(i-3.5)*6.65,.016,1,6.65,.028,6.4,asphalt,0,false,"asphalt");
+  for(let x=-3;x<=3;x++)for(let z=0;z<3;z++)box(set,x*2.18,.041,5.65+z*3.25,2.176,.07,3.247,"#ae9d82",.023,false,"paver");
+  for(const x of [-3.65,3.65])for(let i=-4;i<=4;i++){
+    box(set,x,.077,9+i*.97,.17,.026,.59,"#746e62",.005,false,"asphalt");
+    for(let j=0;j<4;j++)box(set,x,.094,9+i*.97+(j-1.5)*.13,.15,.009,.026,"#9d967d",.006);
+  }
   for(let i=-27;i<=25;i+=3.35) for(const x of [-2.68,2.68])box(set,x,.032,i,.096,.025,1.31,"#f0ca9e",.02);
   for(const [x,z,w,d] of [[-15,1.2,7.8,4.6],[-16,-7,7.2,3.8],[-7.8,9.6,3.6,5.0],[7.9,9.5,3.6,5.1],[11,-16,4.5,3.5],[-10,-22,4,3]])box(set,x,.040,z,w,.074,d,"#83946f",.085,false,"grass");
   for (const [x,z] of [[0,4.6],[0,-3.05],[-4.1,1],[4.1,1]]) {
@@ -274,8 +373,10 @@ export function buildCity(scene:T.Scene) {
   }
 
   // Canal Garden is below a pink canopy, with a reflection channel and a boardwalk.
-  box(set,-20,.03,-2,11.8,.08,13.2,"#a891b9",.3);
-  box(set,-23.65,.037,-4.2,3.6,.045,17.5,"#638ebf",.25,true);
+  box(set,-20,.03,-2,11.8,.08,13.2,"#a39a85",.18,false,"paver");
+  const water=box(set,-23.65,.037,-4.2,3.6,.045,17.5,"#526d6d",.22);
+  const canalWater=new T.MeshPhysicalMaterial({color:"#537474",metalness:.32,roughness:.23,clearcoat:.76,clearcoatRoughness:.20,envMapIntensity:1.12,bumpMap:grain("stone"),bumpScale:.03});
+  water.material=canalWater;
   for(let i=0;i<11;i++)box(set,-23.63+fixed(i)*1.7-.8,.069,-12+i*1.55,.50+fixed(i+6)*.9,.013,.033,"#9ad5e3",.012,true);
   for(const [z,d] of [[-7.7,10.2],[3.32,6.9]]){
     box(set,-21.8,.22,z,.21,.43,d,"#8d8576",.055,false,"stone");
@@ -288,7 +389,7 @@ export function buildCity(scene:T.Scene) {
   sign(set,"CANAL GARDEN","01  ·  BOARDWALK",-15,2.76,-7.5,3.9,1.27,"#edf3dc","#527988");
 
   // Market stalls, strings of lanterns and a warmer pool of color.
-  box(set,15,.036,1,12,.065,8.8,"#c5a6b7",.27);
+  box(set,15,.036,1,12,.065,8.8,"#a6a092",.22,false,"paver");
   for(const [i,x,z] of [[0,11.0,5.9],[1,15.1,5.7],[2,19.1,6.2],[3,21,1.1],[4,11.5,-4.7]]){
     stall(set,x,z,i);
     blocks.push({x,z,w:2.5,d:1.45});
@@ -307,7 +408,7 @@ export function buildCity(scene:T.Scene) {
   sign(set,"LANTERN MARKET","02  ·  OPEN LATE",15,3.15,-7.0,4.2,1.36,"#ffecca","#875f86");
 
   // Station and the overhead tram line.
-  box(set,0,.04,-15,16.4,.08,10.2,"#aeaaca",.28);
+  box(set,0,.04,-15,16.4,.08,10.2,"#94998e",.22,false,"paver");
   for(const x of [-13,13]){
     box(set,x,2.10,-12.4,.48,4.2,.52,"#76739f",.10);
     blocks.push({x,z:-12.4,w:.48,d:.52});
@@ -325,6 +426,11 @@ export function buildCity(scene:T.Scene) {
     box(frame,0,6.72,0,1.05,.33,2.85,"#878777",.07,false,"stone");
     box(frame,0,4.53,0,1.06,.16,2.85,"#6d736d",.06,false,"stone");
   }
+  const ticket=group(set,rail.x,0,rail.z-.45);
+  box(ticket,0,.45,0,.70,.90,.36,"#5f645b",.06,false,"wood");
+  box(ticket,0,.81,.19,.52,.13,.05,"#e9c78a",.03,true);
+  sign(ticket,"QUAY LINE","WEST PLATFORM",0,1.48,.18,1.72,.54,"#e8daba","#505849");
+  blocks.push({x:rail.x,z:rail.z-.45,w:.70,d:.36,height:.9});
   const tram=group(dynamic,-25,4.79,-12.40);
   for(let i=0;i<3;i++){
     const x=(i-1)*3.23;
@@ -336,13 +442,13 @@ export function buildCity(scene:T.Scene) {
   }
 
   const buildings = [
-    [-18,13,5.4,6.3,4,0,"MOSS & MILK"],[-12,15,4.5,7.1,3.8,1,"TEA STAND"],[-7,19,4.8,8.1,4.0,2,null],
-    [9,16,5,7.4,4,3,"RADIO REPAIR"],[15,13,5.5,6,4.5,4,"SOFT THINGS"],[21,14,5,8.3,4,5,null],
-    [-15,-12,5.9,7.7,4,4,"GARDEN HOUSE"],[-21,-15,5.6,9,4,3,null],[16,-12,5.8,7.6,3.7,2,"SIGNAL WORKS"],
-    [23,-12.4,4.3,7.7,4.7,0,null],[-14,-23,6,8.8,4.2,1,"WARD ARCHIVE"],[15,-23,6,8.4,4.4,3,"MAKERS HALL"],
+    [-18,13,5.4,6.3,4,0,"MOSS & MILK"],[-12,15,4.5,7.1,3.8,1,"TEA STAND"],[-7,19,4.8,8.1,4.0,2,"PAPER & POST"],
+    [9,16,5,7.4,4,3,"RADIO REPAIR"],[15,13,5.5,6,4.5,4,"SOFT THINGS"],[21,14,5,8.3,4,5,"JUNIPER BAKERY"],
+    [-15,-12,5.9,7.7,4,4,"GARDEN HOUSE"],[-21,-15,5.6,9,4,3,"CLOCK HOUSE"],[16,-12,5.8,7.6,3.7,2,"SIGNAL WORKS"],
+    [23,-12.4,4.3,7.7,4.7,0,"LINE DEPOT"],[-14,-23,6,8.8,4.2,1,"CITY RECORDS"],[15,-23,6,8.4,4.4,3,"MAKERS HALL"],
   ] as [number,number,number,number,number,number,string|null][];
   for(const [x,z,w,h,d,n,label] of buildings){
-    const room=roomKeys.find(key=>rooms[key].entry.x===x);
+    const room=shopKeys.find(key=>rooms[key].entry.x===x&&Math.abs(rooms[key].entry.z-z-d/2)<.12);
     blocks.push(...house(set,x,z,w,h,d,n,label??undefined,room));
   }
   for(let i=0;i<30;i++){
@@ -404,18 +510,87 @@ export function buildCity(scene:T.Scene) {
   blocks.push({x:dispatch.x,z:dispatch.z-.35,w:.84,d:.72,height:1.72});
   const markers=Array.from({length:16},()=>{
     const marker=new T.Mesh(new T.CircleGeometry(.19,12),materialsFor("#dec271",true));
-    marker.rotation.x=-Math.PI/2; marker.visible=false;dynamic.add(marker);return marker;
+    marker.rotation.x=-Math.PI/2; marker.visible=false;scene.add(marker);return marker;
   });
   batch(set);
   return {set,dynamic,blocks,relays,markers,tram,towerGlow,core};
 }
 
-export function buildRooms(scene:T.Scene){
-  return roomKeys.map(id=>{
-    const spec=rooms[id], set=group(scene), blocks:Block[]=[];
+function buildQuay(scene:T.Scene){
+  const set=group(scene),blocks:Block[]=[];
+  box(set,0,-.21,0,25,.42,23,"#8f9b86",.09,false,"stone");
+  const sea=new T.MeshPhysicalMaterial({color:"#587c77",metalness:.45,roughness:.21,clearcoat:.84,clearcoatRoughness:.23,envMapIntensity:1.32,bumpMap:grain("stone"),bumpScale:.035});
+  for(const side of [-1,1]){
+    const water=box(set,side*19,-.22,0,14,.14,64,"#587c77",.17);water.material=sea;
+    for(let i=0;i<12;i++){
+      const z=i*1.8-9.9;
+      box(set,side*11.35,.36,z,.20,.72,.23,"#7d6b53",.045,false,"wood");
+      box(set,side*11.35,.56,z-.71,.12,.105,1.66,"#b3a387",.03,false,"wood");
+    }
+    blocks.push({x:side*11.4,z:0,w:.20,d:22,height:.71});
+    for(let i=0;i<4;i++){
+      const x=side*(6.4+fixed(i+side)*3.2),z=4.8-i*4.7;
+      tree(set,x,z,i%3===2?1:2,.87+fixed(i+3)*.45);
+      blocks.push({x,z,w:1.0,d:1.0,height:1.3});
+    }
+  }
+  for(let i=0;i<21;i++)box(set,0,.025,10-i*1.01,5.58,.05,.985,"#9f9075",.035,false,"wood");
+  for(const z of [10.6,-10.5]){
+    box(set,0,.31,z,22.7,.62,.28,"#8d8c72",.05,false,"paver");
+    blocks.push({x:0,z,w:22.7,d:.28,height:.62});
+  }
+  for(const x of [-3.4,3.4])for(const z of [7,2,-3,-7])lamp(set,x,z,"#ffdfab");
+  for(const x of [-6.3,6.3])for(let i=0;i<3;i++){
+    const z=-7+i*2.7;
+    box(set,x,.26,z,3.52,.52,1.52,"#aa9473",.075,false,"brick");
+    blocks.push({x,z,w:3.52,d:1.52,height:.52});
+    for(let j=0;j<5;j++){
+      const xx=x+(j-2)*.62;
+      wire(set,[v(xx,.50,z),v(xx+.07,.91,z+.04),v(xx+.13,1.10,z-.05)],.035,"#778261");
+      sphere(set,xx+.13,1.12,z-.05,.13,.11,.13,j%2?"#dac788":"#ba947f",false,"leaf");
+    }
+  }
+  const locker=group(set,quayLocker.x,0,quayLocker.z-.55);
+  box(locker,0,.62,0,1.03,1.24,.76,"#84745d",.065,false,"wood");
+  box(locker,0,.61,.406,.85,1.08,.10,"#888b6d",.045,false,"wood");
+  box(locker,0,.74,.465,.52,.36,.055,"#c7b783",.05,true);
+  box(locker,.30,.44,.485,.13,.046,.102,"#695b46",.03);
+  box(locker,0,1.27,0,1.15,.17,.87,"#68776b",.07,false,"wood");
+  sign(locker,"TAPES","RETURN WHAT YOU BORROW",0,1.52,.2,1.69,.60,"#e8dec0","#536458");
+  blocks.push({x:quayLocker.x,z:quayLocker.z-.55,w:1.03,d:.76,height:1.27});
+  box(set,0,.42,quayDesk.z-.57,1.53,.84,.84,"#695944",.06,false,"wood");
+  box(set,0,.88,quayDesk.z-.57,1.64,.14,.90,"#ab936d",.065,false,"wood");
+  const mic=new T.Mesh(new T.CylinderGeometry(.036,.055,.48,8),materialsFor("#53584c"));mic.position.set(.33,1.15,quayDesk.z-.53);set.add(mic);
+  sphere(set,.33,1.41,quayDesk.z-.53,.077,.113,.069,"#8f8568");
+  box(set,-.37,1.013,quayDesk.z-.47,.43,.15,.33,"#758677",.035);
+  box(set,-.37,1.096,quayDesk.z-.44,.17,.027,.08,"#d0c98a",.012,true);
+  blocks.push({x:0,z:quayDesk.z-.57,w:1.53,d:.84,height:.84});
+  for(const x of [-1.65,1.65])box(set,x,1.32,-8.8,.19,2.64,.23,"#80725a",.038,false,"wood");
+  box(set,0,2.69,-8.8,3.76,.23,1.62,"#717e71",.12,false,"wood");
+  sign(set,"LOWWATER","RECORDING DESK",0,2.54,-7.91,2.25,.79,"#f5e3bf","#535f53");
+  for(let i=0;i<7;i++){
+    const z=-13-i*1.35,x=(i%2?1:-1)*(6+i*.86);
+    const h=2.1+i*.23;
+    box(set,x,h*.5,z,2.7,h,2.3,"#a29c84",.11,false,"brick");
+    box(set,x,h+.12,z,2.94,.24,2.60,"#686f63",.08,true);
+    box(set,x,h*.56,z+1.16,1.15,.59,.06,"#dac383",.06,true);
+  }
+  for(const side of [-1,1]){
+    box(set,side*1.4,1.13,quayGate.z,.16,2.26,.18,"#6c6953",.045,false,"wood");
+    box(set,side*1.4,2.27,quayGate.z,.33,.23,.31,"#efc983",.077,true);
+  }
+  sign(set,"SIGNAL SQUARE","RETURN TRAIN",0,2.63,quayGate.z-.055,2.30,.66,"#ece5ca","#5d6454");
+  batch(set);set.visible=false;
+  return {id:"quay" as const,set,blocks,note:quayDesk,windows:[] as T.Group[]};
+}
+export function buildRooms(scene:T.Scene,keys:Room[]=roomKeys){
+  return keys.map(id=>{
+    if(id==="quay")return buildQuay(scene);
+    const spec=rooms[id], set=group(scene), blocks:Block[]=[],windows:T.Group[]=[];
+    const carriage=id==="car";
     box(set,0,-.15,0,9,.30,11,"#5b594e",.08);
     for(let i=0;i<17;i++)for(let j=0;j<4;j++)
-      box(set,(i-8)*.52,.018,(j-1.5)*2.69,.508,.034,2.67,i%4===0?"#ad8768":spec.floor,.015,false,"cloth");
+      box(set,(i-8)*.52,.018,(j-1.5)*2.69,.508,.034,2.67,carriage?"#777a73":i%4===0?"#aa8b69":spec.floor,.012,false,carriage?"paver":"wood");
     for(const [x,z,w,d] of [[-4.42,0,.18,11],[4.42,0,.18,11],[0,-5.42,9,.18],[-2.63,5.42,3.75,.18],[2.63,5.42,3.75,.18]]){
       const h=z>5?.62:2.72;
       box(set,x,h*.5,z,w,h,d,spec.wall,.04,false,"stone");
@@ -426,26 +601,88 @@ export function buildRooms(scene:T.Scene){
       box(set,x,h*.5,z,w,h,d,c,.11,false,"cloth");
       blocks.push({x,z,w,d,height:h});
     };
-    fixture(-2.54,-2.35,2.30,1.22,.91,"#8a684d");
-    fixture(2.87,-2.91,1.88,1.21,.86,"#6e7261");
-    fixture(-2.69,1.72,1.53,.71,.51,"#7d6656");
-    for(let i=0;i<5;i++)box(set,-2.87+i*.23,1.05,-2.33,.14,.29,.2,["#9d7b6d","#aeb297","#ab926c"][i%3],.04);
-    for(let i=0;i<4;i++){
-      box(set,2.28+i*.31,1.04,-2.76,.22,.37,.32,id==="radio"?"#737c79":"#9ca49b",.045);
-      box(set,2.28+i*.31,1.07,-2.58,.12,.066,.03,"#d0c49a",.015,true);
+    const colors=["#9b765c","#ac997c","#817b62","#a77b68"];
+    if(carriage){
+      for(const side of [-1,1])for(let i=0;i<3;i++){
+        const x=side*2.7,z=.5-i*1.7;
+        fixture(x,z,1.75,1.12,.55,"#7a8b75");
+        box(set,x,.77,z-.41,1.76,.51,.21,"#879487",.12,false,"cloth");
+        box(set,x,1.29,z,1.66,.05,.065,"#b2a189",.022);
+        box(set,side*4.27,1.91,z,.11,.98,1.49,"#656b5a",.087);
+        const window=group(set,side*4.199,1.91,z);
+        window.rotation.y=side*Math.PI*.5;
+        box(window,0,0,0,1.29,.70,.031,"#92a5a8",.075,true);
+        for(let j=0;j<3;j++)box(window,(j-1)*.42,-.18,.023,.26,.20,.023,"#aab295",.027);
+        windows.push(window);
+      }
+      wire(set,[v(-1.6,2.44,4.4),v(-1.6,2.44,0),v(-1.6,2.44,-4.4)],.038,"#bfae88");
+      wire(set,[v(1.6,2.44,4.4),v(1.6,2.44,0),v(1.6,2.44,-4.4)],.038,"#bfae88");
+    }else{
+      fixture(-2.58,-2.49,2.18,1.15,.91,"#8a684d");
+      fixture(2.87,-2.90,1.88,1.21,.86,"#6e7261");
+      const pantry=["kitchen","tea","bakery"].includes(spec.kind);
+      const utility=["radio","signal","clock","depot"].includes(spec.kind);
+      const paper=["post","records","makers"].includes(spec.kind);
+      for(const side of [-1,1]){
+        const x=side*2.66;
+        box(set,x,1.57,-5.29,2.42,.089,.41,"#8b7660",.017,false,"wood");
+        box(set,x,2.12,-5.29,2.42,.089,.42,"#8b7660",.017,false,"wood");
+        for(let i=0;i<8;i++){
+          const xx=x+(i-3.5)*.26,y=1.69+(i%2)*.54,z=-5.12;
+          if(utility){
+            box(set,xx,y,z,.20,.21,.27,colors[i%4],.034);
+            box(set,xx,y+.023,z+.143,.14,.076,.03,"#e0bb75",.011,i%3===0);
+          }else if(paper){
+            const book=box(set,xx,y,z,.116,.36,.253,colors[(i+side+4)%4],.022,false,"cloth");
+            book.rotation.z=(i%3-1)*.18;
+          }else{
+            sphere(set,xx,y,z,.089,.148,.098,colors[i%4],false);
+            box(set,xx,y+.14,z,.15,.033,.15,"#bab398",.01);
+          }
+        }
+      }
+      if(pantry){
+        fixture(-2.37,1.42,1.24,.82,.64,"#816852");
+        for(const x of [-2.66,-2.15]){
+          sphere(set,x,.685,1.47,.137,.037,.13,"#bfb498",false);
+          sphere(set,x,.764,1.47,.078,.074,.080,id==="bakery"?"#b78a57":"#d1c09e",false);
+        }
+        for(let i=0;i<7;i++)sphere(set,-3.26+i*.19,1.01,-2.39,.087,.073,.11,id==="bakery"?"#b58b5e":"#cab991",false);
+      }else if(utility){
+        fixture(-2.44,1.05,1.56,.79,.79,"#6b7367");
+        for(let i=0;i<4;i++){
+          box(set,-2.88+i*.26,.93,1.04,.21,.22,.23,colors[i],.03);
+          box(set,-2.88+i*.26,.95,1.17,.085,.036,.021,"#efd290",.01,i%2===0);
+        }
+        wire(set,[v(-2.86,.89,1),v(-2.50,.95,.82),v(-2.12,.86,1.08)],.019,"#927b62");
+      }else if(spec.kind==="garden"){
+        for(const x of [-2.8,2.93]){
+          fixture(x,1.7,.75,.73,.51,"#93775b");
+          for(let i=0;i<6;i++){
+            const dx=(i-2.5)*.089;
+            wire(set,[v(x,.55,1.71),v(x+dx,.87,1.72)],.016,"#718367");
+            sphere(set,x+dx,.92,1.72,.082,.079,.054,i%2?"#e1cf95":"#bb9a86",false);
+          }
+        }
+      }else{
+        fixture(-2.68,1.26,1.62,.63,.63,"#9b7c62");
+        for(let i=0;i<5;i++)box(set,-3.09+i*.216,.68,1.24,.17,.065,.26,colors[(i+1)%4],.018,false,"cloth");
+      }
+      for(let i=0;i<2;i++){
+        const x=(i===0?-1:1)*2.41;
+        box(set,x,2.03,-5.29,1.72,.56,.062,spec.wall,.037,false,"stone");
+        box(set,x,1.88,-5.23,1.66,.075,.12,"#9a826b",.014,false,"wood");
+      }
     }
-    for(const x of [-2.4,2.4]){
-      box(set,x,1.74,-5.30,2.23,1.12,.15,"#887960",.07);
-      box(set,x,1.76,-5.21,1.97,.88,.037,"#d4caca",.03,true);
-      box(set,x,1.77,-5.17,.055,.87,.05,"#8d8574",.013);
-    }
-    box(set,0,.052,4.74,1.48,.038,1.27,"#ab8d63",.06,false,"cloth");
+    box(set,0,.051,4.74,1.48,.038,1.27,"#ab8d63",.06,false,"cloth");
+    for(const signX of [-1,1])box(set,signX*.83,1.79,4.4,.14,.32,.14,"#ebcf91",.045,true);
     const note={x:0,z:-2.59};
     fixture(0,-3.24,1.0,.67,.83,"#8b6e54");
     box(set,0,.883,-3.16,.58,.018,.34,"#dfd4b3",.03);
-    sign(set,spec.name.toUpperCase(),"OLD SIGNAL DISTRICT",0,2.08,-5.28,2.22,.75,"#ffedc7","#656352");
+    sign(set,spec.name.toUpperCase(),carriage?"NEXT STOP · LOWWATER":"OPEN LATE",0,2.08,-5.28,2.60,.75,"#ffedc7",carriage?"#58685e":"#656352");
+    if(carriage)box(set,0,1.11,-3.35,.11,.28,.09,"#d3a56e",.032,true);
     batch(set);set.visible=false;
-    return {id,set,blocks,note};
+    return {id,set,blocks,note,windows};
   });
 }
 
@@ -526,9 +763,21 @@ export function makeFlower(scene:T.Scene, palette:FlowerColor, scale:number){
     const calf=new T.Mesh(unitLeg,materialsFor(stem));
     const thigh=new T.Mesh(unitLeg,materialsFor(stem));
     root.add(calf,thigh);
-    const foot=sphere(root,dir*.13,.078,.07,.139,.086,.217,gear);
-    const sole=sphere(root,dir*.13,.037,.07,.135,.043,.205,"#c5d7ce");
-    return {dir,hip,calf,thigh,foot,sole};
+    const shoe=group(root);
+    box(shoe,0,.038,.080,.274,.058,.45,"#60554a",.028);
+    box(shoe,0,.069,.083,.267,.046,.445,"#d5c7a7",.021);
+    box(shoe,0,.116,.059,.25,.122,.392,gear,.055,false,"cloth");
+    box(shoe,0,.113,.216,.247,.092,.151,"#a79b82",.044);
+    box(shoe,0,.149,-.071,.224,.134,.123,gear,.052,false,"cloth");
+    for(const side of [-1,1]){
+      box(shoe,side*.128,.107,.006,.018,.038,.159,"#c5b285",.011);
+      for(let i=0;i<4;i++)box(shoe,side*.131,.037,i*.092-.07,.018,.023,.047,"#4f4b42",.008);
+    }
+    for(let i=0;i<3;i++){
+      const z=.025+i*.041;
+      wire(shoe,[v(-.064,.167,z-.014),v(0,.181,z),v(.064,.167,z+.012)],.009,"#e6d5aa",false,"cloth");
+    }
+    return {dir,hip,calf,thigh,shoe};
   });
   root.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true;}});
   return {root,body,leafs,head,eyeGroups,legs,smile,quietMouth,phase:0,weight:0};
@@ -563,9 +812,8 @@ export function pose(f:Flower,t:number,dt:number,speed:number,air:boolean,quiet:
     const step=stance ? stride*(.5-p/contact) : stride*(-.5+(swing*swing*(3-2*swing)));
     const z=air ? (i===0?.23:-.06) : step;
     const lift=air ? (i===0?.24:.12) : (stance ? 0 : Math.sin(swing*Math.PI)*(.16+run*.16)*walk);
-    leg.foot.position.set(leg.dir*.142,.086+lift,.082+z);
-    leg.sole.position.set(leg.dir*.142,.040+lift,.082+z);
-    leg.foot.rotation.x=leg.sole.rotation.x=stance?0:Math.sin(swing*Math.PI*2)*(.22+run*.23);
+    leg.shoe.position.set(leg.dir*.142,lift,z);
+    leg.shoe.rotation.x=stance?0:Math.sin(swing*Math.PI*2)*(.22+run*.23);
     ankle.set(leg.dir*.142,.12+lift,z);
     leg.hip.y=body.position.y+.02;
     knee.copy(leg.hip).lerp(ankle,.52);

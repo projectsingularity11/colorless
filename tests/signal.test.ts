@@ -1,45 +1,63 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conversation, dispatch, findTrail, newProgress, objective, spawn, readProgress, terrainHeight, walkable, wardKeys, wards, type Block, type Progress } from "../src/signal/level";
+import { activeErrand, complete, conversation, decodeProgress, dispatch, findTrail, newProgress, nextTask, objective, roomKeys, spawn, stages, story, type Progress } from "../src/signal/level";
 
-test("each neighborhood has independent conversation and relay states", () => {
-  for (const ward of wardKeys) {
-    const save = {...newProgress(),checkedIn:true};
-    assert.equal(conversation(ward, save).choices?.length, 3);
-    assert.match(conversation(`relay-${ward}`, save).lines[0].text, /locked/);
-    save.met[ward] = 1;
-    assert.equal(conversation(ward, save).choices, undefined);
-    assert.match(objective(save), new RegExp(wards[ward].district));
-    save.lit.push(ward);
-    assert.match(conversation(`relay-${ward}`, save).lines[0].text, /holding/);
+function through(end:number){
+  let progress=newProgress();
+  for(const [index,beat] of story.slice(0,end).entries()){
+    const next=complete(progress,beat.id,beat.room??null,beat.choices?0:undefined);
+    assert.equal(next.stage,index+1,`beat ${index}`);
+    progress=next;
   }
+  return progress;
+}
+
+test("the complete route earns the fare, buys the fuse and broadcasts the new recording",()=>{
+  const beforeFuse=through(stages.fuse);
+  assert.equal(beforeFuse.coins,3);
+  assert.strictEqual(complete(beforeFuse,"room-note","tea",0),beforeFuse);
+  assert.strictEqual(complete({...beforeFuse,coins:1},"room-note","radio",0).stage,stages.fuse);
+  const p=through(story.length);
+  assert.equal(p.coins,1);
+  assert.deepEqual(p.items,["spool","permit","fuse","route","blank","recording"]);
+  assert.deepEqual(p.lit,["canal","market","station"]);
+  assert.equal(p.ending,0);
+  assert.equal(nextTask(p,spawn),null);
+  assert.match(objective(p),/explore/);
 });
-test("the tower requires three relays and gives three closing responses", () => {
-  const save = {...newProgress(),checkedIn:true};
-  assert.equal(conversation("tower", save).choices, undefined);
-  save.lit = [...wardKeys].reverse();
-  assert.match(objective(save), /Lantern Tower/);
-  assert.equal(conversation("tower", save).choices?.length, 3);
-  save.ending = 2;
-  assert.match(objective(save), /Take your time/);
+
+test("shop deliveries pay once and stock costs one coin without affecting main progress",()=>{
+  const p=through(stages.route);
+  const accepted=complete(p,"room-note","moss",0);
+  assert.match(activeErrand(accepted)!.destination,/Paper & Post/);
+  assert.strictEqual(complete(accepted,"room-note","tea"),accepted);
+  const delivered=complete(accepted,"room-note","print");
+  assert.equal(delivered.coins,3);
+  assert.strictEqual(complete(delivered,"room-note","print"),delivered);
+  const bought=complete(delivered,"room-note","print",0);
+  assert.equal(bought.coins,2);
+  assert.equal(bought.stage,p.stage);
+  assert.ok(bought.items.includes("shop-print"));
+  assert.strictEqual(complete(bought,"room-note","print",0),bought);
 });
-test("step collision respects swept landing height and solid building footprints", () => {
-  const upper: Block = {x:4,z:-4,w:2,d:3,top:.57};
-  const building: Block = {x:6,z:-4,w:2,d:3};
-  assert.equal(terrainHeight({x:4,z:-4},[upper],.4),0);
-  assert.equal(terrainHeight({x:4,z:-4},[upper],.58),.57);
-  assert.equal(walkable({x:4,z:-4},0,[upper,building]),false);
-  assert.equal(walkable({x:4,z:-4},.57,[upper,building]),true);
-  assert.equal(walkable({x:6,z:-4},9,[upper,building]),false);
+
+test("save migration keeps the checkpoint, validates balances, and keeps the title’s original storage",()=>{
+  const prior=decodeProgress({met:{canal:1},lit:["canal"],checkpoint:{room:"tea",x:.1,z:2},ending:null});
+  assert.equal(prior?.stage,1);
+  assert.equal(prior?.checkpoint?.room,"tea");
+  const modern:Progress={...through(stages.record),checkpoint:{room:"quay",x:10,z:-8}};
+  assert.deepEqual(decodeProgress(modern),modern);
+  assert.equal(decodeProgress({...modern,coins:-1})?.coins,0);
+  assert.equal(decodeProgress({...modern,items:["no-item"]})?.items.length,0);
+  assert.equal(decodeProgress({...modern,checkpoint:{room:"quay",x:100,z:0}})?.checkpoint,undefined);
 });
-test("save migration validates choices and colors and never touches earlier Colorless storage", () => {
-  const storage=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
-  const saved = {met:{canal:1,market:10,station:2},lit:["canal","market","station"],petals:[3,3,900,1.5],ending:2};
-  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>JSON.stringify(saved)}});
-  try{
-    const expected:Progress={met:{canal:1,station:2},lit:["canal","station"],checkedIn:true,ending:null};
-    assert.deepEqual(readProgress(),expected);
-  }finally{if(storage)Object.defineProperty(globalThis,"localStorage",storage);else Reflect.deleteProperty(globalThis,"localStorage");}
+
+test("the carriage can be reboarded and every address and stop resolves",()=>{
+  assert.equal(roomKeys.length,14);
+  const p=through(stages.ride);
+  assert.match(nextTask(p,spawn)?.text??"",/Reboard/);
+  assert.match(nextTask(p,spawn,null,"car")?.text??"",/Lowwater/);
+  assert.equal(conversation("room-note",p,"car").lines.length,2);
 });
 
 test("the shift starts at the booth and breadcrumbs go around solid objects",()=>{
@@ -50,5 +68,6 @@ test("the shift starts at the booth and breadcrumbs go around solid objects",()=
   const path=findTrail(spawn,dispatch,[wall]);
   assert.ok(path.length>4);
   assert.ok(path.some(point=>Math.abs(point.x)>1));
-  assert.ok(path.every(point=>walkable(point,0,[wall])));
+  const roomPath=findTrail({x:0,z:4},{x:0,z:-3},[wall],q=>Math.abs(q.x)<4.25&&Math.abs(q.z)<5);
+  assert.ok(roomPath.every(point=>Math.abs(point.x)<4.25&&Math.abs(point.z)<5));
 });

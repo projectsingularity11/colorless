@@ -1,6 +1,7 @@
 import * as T from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { buildCity, buildRooms, flowerPalette, makeFlower, pose } from "./art";
-import { dispatch, findTrail, nextTask, roomKeys, rooms, spawn, terrainHeight, tower, walkable, wardKeys, wards, type Block, type Checkpoint, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
+import { dispatch, findTrail, isBeat, nextTask, quayGate, quayLocker, rail, shopKeys, stages, rooms, spawn, terrainHeight, tower, walkable, wardKeys, wards, type Block, type Checkpoint, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
 
 export type Target = { id:TargetId; label:string };
 export interface Controls { keys:Set<string>; jump:number; thumb:Vec; orbit:Vec }
@@ -65,6 +66,7 @@ export class CityEngine {
   private city;
   private interiors;
   private room:Room|null=null;
+  private reflectionTarget?:T.WebGLRenderTarget;
   private roomLock=0;
   private trailClock=0;
   private orbitLength=1;
@@ -115,6 +117,13 @@ export class CityEngine {
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=T.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate=false;
+    if(!this.shadeLow){
+      const capture=new T.PMREMGenerator(this.renderer);
+      const softbox=new RoomEnvironment();
+      this.reflectionTarget=capture.fromScene(softbox,.085);
+      this.scene.environment=this.reflectionTarget.texture;
+      softbox.dispose();capture.dispose();
+    }
     this.scene.fog=new T.FogExp2("#a5a499",.019);
     this.sky=skyline(this.scene);
     this.dust=atmosphereBits(this.scene);
@@ -132,7 +141,7 @@ export class CityEngine {
     this.scene.add(this.sun,this.sun.target);
     const rim=new T.DirectionalLight("#beb6fa",1.04);rim.position.set(27,12,-26);this.scene.add(rim);
     this.city=buildCity(this.scene);
-    this.interiors=buildRooms(this.scene);
+    this.interiors=buildRooms(this.scene,[]);
     this.sonia=makeFlower(this.scene,flowerPalette.sonia,.81);
     this.people=wardKeys.map((name,i)=>{
       const flower=makeFlower(this.scene,flowerPalette[name],.78+i*.025);
@@ -149,6 +158,7 @@ export class CityEngine {
   private get bounds():Block[]{return this.room ? this.interiors.find(interior=>interior.id===this.room)!.blocks : this.city.blocks;}
   private showRoom(room:Room|null){
     this.room=room;
+    if(room&&!this.interiors.some(interior=>interior.id===room))this.interiors.push(...buildRooms(this.scene,[room]));
     this.interiors.forEach(interior=>{interior.set.visible=interior.id===room;});
     this.city.set.visible=this.city.dynamic.visible=!room;
     this.people.forEach(person=>{person.flower.root.visible=!room;});
@@ -161,8 +171,16 @@ export class CityEngine {
     this.showRoom(room);
     this.place({x:0,z:3.66,room},Math.PI);
   }
+  arrive(room:"car"|"quay"|null){
+    this.showRoom(room);
+    const checkpoint:Checkpoint=room==="quay"?{x:0,z:6.4,room}:room==="car"?{x:0,z:3.66,room}:{x:rail.x,z:rail.z+.96,room:null};
+    this.place(checkpoint,room?Math.PI:0);
+    this.yaw=.07;this.orbitYaw=this.yaw;
+  }
   leave(){
     if(!this.room)return;
+    if(this.room==="car"){this.arrive(null);return;}
+    if(this.room==="quay")return;
     const door=rooms[this.room].entry;
     this.showRoom(null);
     this.place({x:door.x,z:door.z+1.02,room:null},0);
@@ -176,6 +194,7 @@ export class CityEngine {
     this.orbitLength=1;this.roomLock=this.time+.82;this.trailClock=0;
     this.city.markers.forEach(marker=>{marker.visible=false;});
     this.renderer.shadowMap.needsUpdate=true;
+    this.hooks.position(point);
   }
   reset(){
     const stored=this.hooks.read().progress.checkpoint;
@@ -254,9 +273,9 @@ export class CityEngine {
     if(speed>.09)this.heading+=deltaAngle(Math.atan2(this.motion.x,this.motion.y),this.heading)*(1-Math.exp(-dt*13));
     if(speed>.12&&this.onGround){
       if(this.room){
-        if(this.pos.z>4.95&&Math.abs(this.pos.x)<.61)this.leave();
+        if(this.room!=="quay"&&this.pos.z>4.95&&Math.abs(this.pos.x)<.61)this.leave();
       }else if(this.time>this.roomLock){
-        const room=roomKeys.find(key=>{
+        const room=shopKeys.find(key=>{
           const door=rooms[key].entry;
           return Math.abs(this.pos.x-door.x)<.60&&this.pos.z<=door.z+.11&&this.pos.z>door.z-.18;
         });
@@ -318,10 +337,16 @@ export class CityEngine {
     };
     if(state.view==="city"&&this.room){
       const interior=this.interiors.find(entry=>entry.id===this.room)!;
-      consider({id:"exit-room",label:"Go outside"},0,5.02,0,1.65);
-      consider({id:"room-note",label:"Read the note"},interior.note.x,interior.note.z,0,1.9);
+      if(this.room==="quay"){
+        consider({id:"exit-room",label:"Board the return train"},quayGate.x,quayGate.z,0,1.85);
+        if(isBeat(state.progress,"quay-locker","quay"))consider({id:"quay-locker",label:"Open the tape locker"},quayLocker.x,quayLocker.z,0,1.80);
+      }else consider({id:"exit-room",label:this.room==="car"?"Return to the platform":"Go outside"},0,5.02,0,1.65);
+      const label=this.room==="quay"?"Use the recording desk":this.room==="car"?"Open the arrival doors":rooms[this.room].stock?"Browse the counter":"Check the counter";
+      if(this.room!=="car"||isBeat(state.progress,"room-note","car"))
+        consider({id:"room-note",label},interior.note.x,interior.note.z,0,1.9);
     }else if(state.view==="city"){
-      for(const room of roomKeys){const door=rooms[room].entry;consider({id:`entry-${room}`,label:`Enter ${rooms[room].name}`},door.x,door.z+.28,0,1.65);}
+      for(const room of shopKeys){const door=rooms[room].entry;consider({id:`entry-${room}`,label:`Enter ${rooms[room].name}`},door.x,door.z+.28,0,1.65);}
+      if((state.progress.stage===stages.board||state.progress.stage===stages.ride))consider({id:"board",label:"Board the Quay Line"},rail.x,rail.z+.16,0,1.88);
       consider({id:"dispatch",label:"Check in at the signal booth"},dispatch.x,dispatch.z+.16,0,1.95);
       for(const p of this.people){
         const info=wards[p.ward];
@@ -409,7 +434,8 @@ export class CityEngine {
     this.sun.color.set("#ffe0c4").lerp(new T.Color("#ffce96"),this.warm);
     this.ambient.intensity=1.95+this.warm*.44;
     this.dust.rotation.y=state.reduced?0:this.time*.009;
-    if(!state.reduced)this.city.tram.position.x=22.1*Math.sin((this.time+6)*.102);
+    if((state.progress.stage===stages.board||state.progress.stage===stages.ride))this.city.tram.position.x=T.MathUtils.lerp(this.city.tram.position.x,rail.x,1-Math.exp(-dt*.85));
+    else if(!state.reduced)this.city.tram.position.x=22.1*Math.sin((this.time+6)*.102);
     else this.city.tram.position.x=-10.4;
     this.city.relays.forEach(({ward,ring,emblem})=>{
       const lit=state.progress.lit.includes(ward);
@@ -421,8 +447,9 @@ export class CityEngine {
     if(!state.reduced)this.city.towerGlow.rotation.y=this.time*.29;
     if(stamp-this.trailClock>550){
       this.trailClock=stamp;
-      const task=player&&!this.room?nextTask(state.progress,this.pos,state.waypoint):null;
-      const route=task?findTrail(this.pos,task.point,this.city.blocks):[];
+      const task=player?nextTask(state.progress,this.pos,state.waypoint,this.room):null;
+      const inBounds=(p:{x:number;z:number})=>!this.room||(this.room==="quay"?Math.abs(p.x)<11.35&&Math.abs(p.z)<10.35:Math.abs(p.x)<4.26&&Math.abs(p.z)<5.21);
+      const route=task?findTrail(this.pos,task.point,this.bounds,inBounds):[];
       this.city.markers.forEach((marker,i)=>{
         const step=route[i+1];
         marker.visible=!!step;
@@ -454,6 +481,7 @@ export class CityEngine {
         o.material.dispose();
       }
     });
+    this.reflectionTarget?.dispose();
     this.renderer.dispose();
   }
 }
