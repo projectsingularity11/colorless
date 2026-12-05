@@ -1,5 +1,4 @@
 import type { Scene, Settings } from "./state";
-import type { Line } from "./dialogue";
 
 const tracks = {
   sadness: ["/vendor/audio/sadness.ogg", "/vendor/audio/sadness.m4a"],
@@ -117,7 +116,7 @@ class ColorlessAudio {
     cue.onended=()=>{cue.disconnect();trim.disconnect();};
   }
   note(paper=false){ if(paper) void this.cue("paper",.72); }
-  speak(line:Line){ if(line.tone==="urgent") void this.cue("door",.37); }
-  stopVoice(){ /* Dialogue is silent type, not synthesized speech. */ }
+  door(){ void this.cue("door",.43); }
+
 }
 export const audio = new ColorlessAudio();

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import type { Line } from "../game/dialogue";
-import { audio } from "../game/audio";
 import type { Settings } from "../game/state";
 export default function Dialogue({
   line,
@@ -18,10 +17,6 @@ export default function Dialogue({
   const [count, setCount] = useState(0);
   const [selected, setSelected] = useState(0);
   const root = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (settings.audio) audio.speak(line);
-    return () => audio.stopVoice();
-  }, [line, settings.audio]);
   const full = settings.textSpeed === "instant" || count >= line.text.length;
   useEffect(() => {
     setCount(0);
@@ -38,7 +33,6 @@ export default function Dialogue({
   }, [line, full, settings.textSpeed]);
   const confirm = () => {
     if (!full) {
-      audio.stopVoice();
       setCount(line.text.length);
       return;
     }

@@ -179,6 +179,7 @@ export default function App() {
   };
   const go = (scene: Story["scene"]) => {
     setPendingScene(scene);
+    if(scene !== "tomorrow") audio.door();
     setNear(null);
     setDestination(null);
     setExploring(false);
@@ -205,7 +206,6 @@ export default function App() {
     if (ok) setSaved({ ...story });
   }, [story, mode]);
   useEffect(() => {
-    if (modal) audio.stopVoice();
     if (modal || dialog || mode !== "play") {
       keys.current.clear();
       move.current = 0;
@@ -532,7 +532,7 @@ export default function App() {
             <p className="scrapbook-byline">A short first-person story</p>
             <h1>Colorless</h1>
             <p className="tagline">
-              A short story about the words that get stuck.
+              Sonya knows what to say when someone else needs help.
             </p>
             <div className="title-actions">
               <button
@@ -788,11 +788,15 @@ export default function App() {
               </div>
               <button
                 className="touch-interact"
-                disabled={!!modal || (!dialog && !near)}
-                aria-label={dialog ? "Confirm dialogue" : "Interact"}
-                onClick={() => (dialog ? confirmRef.current?.() : interact())}
+                disabled={!!modal || !!pendingScene}
+                aria-label={dialog ? "Confirm dialogue" : near ? "Interact" : "Find a place"}
+                onClick={() => {
+                  if(dialog) confirmRef.current?.();
+                  else if(near) interact();
+                  else setExploring(v=>!v);
+                }}
               >
-                {dialog ? "Continue" : near ? "Interact" : "Look around"}
+                {dialog ? "Continue" : near ? "Interact" : "Find a place"}
               </button>
             </div>
             <p className="sr-only" aria-live="polite">

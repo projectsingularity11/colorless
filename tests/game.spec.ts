@@ -207,6 +207,11 @@ test("title desktop/mobile, supplied art, fullscreen, sound controls and touch m
     .getByRole("button", { name: "Move forward" })
     .dispatchEvent("pointercancel", { pointerId: 1 });
   await expect(page.locator(".portrait-hint")).toBeVisible();
+  const mobilePlaces=page.getByRole("button",{name:"Find a place",exact:true});
+  await expect(mobilePlaces).toBeEnabled();
+  await mobilePlaces.click();
+  await expect(page.locator('[data-place="notebook"]')).toBeVisible();
+  await mobilePlaces.click();
   await page.screenshot({ path: ".impeccable/review/mobile-exploration.png" });
   await travel(page, "notebook");
   await expect(page.locator(".portrait-hint")).toHaveCount(0);
