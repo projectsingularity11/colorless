@@ -256,7 +256,7 @@ export class CityEngine {
         consider({id:p.ward,label:`Talk to ${info.name}`},p.flower.root.position.x,p.flower.root.position.z,0,2.25);
       }
       for(const {ward,node} of this.city.relays)
-        consider({id:`relay-${ward}`,label:state.progress.lit.includes(ward)?"Check relay":"Tune relay"},node.position.x,node.position.z,.9,2.25);
+        consider({id:`relay-${ward}`,label:state.progress.lit.includes(ward)?"Check relay":"Tune relay"},node.position.x,node.position.z,.9,2.8);
       consider({id:"tower",label:"Use the broadcast terminal"},tower.x,tower.z+.82,0,2.45);
     }
     const id=(chosen as Target|null)?.id??null;

@@ -28,7 +28,7 @@ async function reach(page:Page, position:()=>Promise<Vec>, close=0.8) {
     if(Math.hypot(dx,dz)<close)return;
     const side=dx*Math.cos(.07)-dz*Math.sin(.07);
     const front=-(dx*Math.sin(.07)+dz*Math.cos(.07));
-    const keys=[...(Math.abs(side)>.35?[side>0?"d":"a"]:[]),...(Math.abs(front)>.35?[front>0?"w":"s"]:[])];
+    const keys=[...(Math.abs(side)>.35?[side>0?"d":"a"]:[]),...(Math.abs(front)>.35?[front>0?"w":"s"]:[]),...(Math.hypot(dx,dz)>4?["Shift"]:[])];
     for(const k of keys)await page.keyboard.down(k);
     const before=Math.hypot(dx,dz);
     try {
@@ -56,6 +56,7 @@ async function interact(page:Page,id:TargetId, withChoice=false) {
 }
 test("walks the city, checks a patrol, tunes all three relays and finishes the broadcast",async({page})=>{
   test.setTimeout(300_000);
+  await page.setViewportSize({ width: 720, height: 480 });
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
   await start(page);
