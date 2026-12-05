@@ -68,6 +68,8 @@ test("walks the city, checks a patrol, tunes all three relays and finishes the b
   await expect.poll(async()=>JSON.parse((await canvas(page).getAttribute("data-world"))!).smile).toBe(false);
   const first=(await world(page)).people.find(p=>p.ward==="market")!;
   await expect.poll(async()=>JSON.stringify((await world(page)).people.find(p=>p.ward==="market")),{timeout:16000}).not.toBe(JSON.stringify(first));
+  await reach(page,async()=>({x:1.75,z:9}),.55);
+  await reach(page,async()=>({x:1.75,z:5.2}),.60);
   for(const key of wardKeys) await test.step(wards[key].district,async()=>{
     if(key==="market"){
       await reach(page,async()=>({x:-8,z:2.4}),.75);
