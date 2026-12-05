@@ -38,6 +38,7 @@ import {
   type Conversation,
 } from "./game/dialogue";
 import { audio } from "./game/audio";
+import { canJump } from "./game/jump";
 type Modal =
   "blank" | "settings" | "credits" | "pause" | "journal" | "restart" | null;
 interface ActiveDialogue {
@@ -160,6 +161,7 @@ export default function App() {
   const [journalPage, setJournalPage] = useState<"words" | "memories">("words");
   const keys = useRef(new Set<string>()),
     move = useRef(0),
+    jumpRequest = useRef(-Infinity),
     interactRef = useRef<Interactable | null>(null),
     confirmRef = useRef<(() => void) | null>(null),
     dialogRef = useRef(dialog),
@@ -168,8 +170,8 @@ export default function App() {
   dialogRef.current = dialog;
   modeRef.current = mode;
   modalRef.current = modal;
-  const latest = useRef({ story, settings, pendingScene });
-  latest.current = { story, settings, pendingScene };
+  const latest = useRef({ story, settings, pendingScene, exploring });
+  latest.current = { story, settings, pendingScene, exploring };
   const act = (e: StoryEvent) => setStory((s) => progress(s, e));
   const talk = (conversation: Conversation, done = () => {}) => {
     keys.current.clear();
@@ -423,6 +425,14 @@ export default function App() {
         }
         return;
       }
+      if ((key === " " || key === "enter") && e.target instanceof HTMLButtonElement) {
+        e.target.click();
+        return;
+      }
+      if (key === " " && canJump(latest.current.story.scene) && !latest.current.exploring) {
+        jumpRequest.current = performance.now() / 1000;
+        return;
+      }
       if (key === "p") {
         e.preventDefault();
         setExploring((v) => !v);
@@ -530,6 +540,7 @@ export default function App() {
           }
           seated={seated}
           move={move}
+          jumpRequest={jumpRequest}
           keys={keys}
           onNear={setNear}
           interactRef={interactRef}
@@ -687,7 +698,7 @@ export default function App() {
                   <kbd>D</kbd> to move · W / S forward / back · mouse to look
                 </span>
                 <span>
-                  <kbd>J</kbd> notebook
+                  {canJump(story.scene) && <><kbd>Space</kbd> jump · </>}<kbd>J</kbd> notebook
                 </span>
               </div>
             )}
@@ -780,6 +791,11 @@ export default function App() {
                   <Arrow />
                 </button>
               </div>
+              {canJump(story.scene) && !dialog && !modal && !exploring && !pendingScene && (
+                <button className="touch-jump" onClick={() => { jumpRequest.current = performance.now() / 1000; }}>
+                  Jump
+                </button>
+              )}
               <button
                 className="touch-interact"
                 disabled={!!modal || !!pendingScene}

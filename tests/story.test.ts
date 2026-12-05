@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { moveOnRoof, roofSteps, spawnJump } from "../src/game/jump";
 import {
   initialStory,
   progress,
@@ -174,4 +175,32 @@ test("swept player collision cannot tunnel through furniture or characters", asy
       `${kind} stops swept movement`,
     );
   }
+});
+
+test("the rooftop steps catch descending jumps without allowing wall or air jumps", () => {
+  const camera = { x: 2.45, z: 1.23, yaw: 0 };
+  const jump = spawnJump();
+  let now = 0;
+  const advance = (frames: number, request: number, distance = 0) => {
+    for (let i = 0; i < frames; i++) {
+      now += 0.01;
+      moveOnRoof(jump, camera, 0, distance / frames, 0.01, "garden", roofSteps, request, now);
+    }
+  };
+  advance(80, -Infinity, -1);
+  assert.ok(camera.z > 1.13 && jump.grounded);
+  for (const step of roofSteps) {
+    advance(44, now, step.z - camera.z);
+    assert.ok(jump.height > step.top);
+    advance(36, -Infinity);
+    assert.equal(jump.height, step.top);
+    assert.equal(jump.grounded, true);
+  }
+  advance(10, now);
+  const firstVelocity = jump.velocity;
+  advance(5, now);
+  assert.ok(jump.velocity < firstVelocity);
+  advance(75, -Infinity);
+  assert.equal(jump.height, 0.69);
+  assert.equal(jump.grounded, true);
 });

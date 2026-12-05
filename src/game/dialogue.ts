@@ -38,7 +38,7 @@ export const inspections: Record<string, string> = {
   plant: "You watered it yesterday. You check the soil anyway.",
   notebook: "Half a page of thoughts. None of them finished.",
   photo:
-    "Everyone is smiling. You try to remember what happened just before it.",
+    "The greenhouse on the field trip. You stayed behind to count the flowers by the door.",
   bag: "Notebook. Scissors. You check twice.",
   locked: "Your schoolbag is still by the door. One thing at a time.",
   fountain: "A little water. A little breath. The bell can wait a moment.",

@@ -2,7 +2,8 @@ import * as T from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
-type Source="side_table_01"|"potted_plant_04"|"flower_ursinia"|"desk_lamp_arm_01";
+type Source = "side_table_01" | "potted_plant_04" | "flower_ursinia" | "desk_lamp_arm_01"
+  | "metal_office_desk" | "vintage_day_bed" | "classic_laptop" | "binder_notebook" | "wooden_table_02" | "schoolbag";
 const loader=new GLTFLoader();
 const sources=new Map<Source,Promise<GLTF>>();
 const get=(name:Source)=>{
@@ -14,6 +15,7 @@ const get=(name:Source)=>{
 /** Spatial composition only: licensed model geometry and surfaces are loaded intact. */
 export function dress(
   scene:T.Group, name:Source, at:[number,number,number], height:number, ry=0, fallback?:T.Object3D,
+  footprint?: [number, number],
 ){
   const holder=new T.Group();
   holder.position.set(...at);
@@ -27,8 +29,10 @@ export function dress(
     const h=box.max.y-box.min.y;
     if(!(h>.0001) || !Number.isFinite(h)) return;
     const ratio=height/h;
-    prop.scale.multiplyScalar(ratio);
-    prop.position.set(-ratio*(box.min.x+box.max.x)/2,-ratio*box.min.y,-ratio*(box.min.z+box.max.z)/2);
+    const sx = footprint ? footprint[0] / (box.max.x - box.min.x) : ratio;
+    const sz = footprint ? footprint[1] / (box.max.z - box.min.z) : ratio;
+    prop.scale.multiply(new T.Vector3(sx, ratio, sz));
+    prop.position.set(-sx * (box.min.x + box.max.x) / 2, -ratio * box.min.y, -sz * (box.min.z + box.max.z) / 2);
     prop.traverse(o=>{
       const m=o as T.Mesh;
       if(!m.isMesh) return;

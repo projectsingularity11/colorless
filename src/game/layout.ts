@@ -5,6 +5,7 @@ export interface Solid {
   w: number;
   d: number;
   kind?: string;
+  top?: number;
 }
 // World models and navigation share these dimensions in metres.
 export const bedroomSolids: Solid[] = [

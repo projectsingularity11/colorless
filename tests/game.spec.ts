@@ -40,9 +40,12 @@ async function travel(page: Page, id: string) {
     const diagnostics=await page.locator("canvas.world").getAttribute("data-diagnostics").catch(()=>null);
     throw Error(`Walking to ${id} did not finish: ${diagnostics}`,{cause:e});
   }
-  await expect(page.locator(".interaction-prompt")).toBeVisible({
-    timeout: 5000,
-  });
+  try {
+    await expect(page.locator(".interaction-prompt")).toBeVisible({ timeout: 5000 });
+  } catch (e) {
+    const diagnostics = await page.locator("canvas.world").getAttribute("data-diagnostics");
+    throw Error(`No interaction prompt for ${id}: ${diagnostics}`, { cause: e });
+  }
   await page.keyboard.press("e");
   await expect(page.locator(".stage")).toHaveAttribute(
     "data-transition",
@@ -89,6 +92,7 @@ test("complete first-person story, reflection, paper garden, bedtime, honest end
   page.on("pageerror", (e) => errors.push(e.message));
   await setup(page);
   await page.getByRole("button", { name: "Begin the story" }).click();
+  await page.screenshot({ path: ".impeccable/review/bedroom.png" });
   await travel(page, "bag");
   await clearDialogue(page);
   await travel(page, "door");
@@ -105,6 +109,7 @@ test("complete first-person story, reflection, paper garden, bedtime, honest end
   await travel(page, "board");
   await clearDialogue(page);
   await travel(page, "mina");
+  await page.screenshot({ path: ".impeccable/review/hallway.png" });
   await clearDialogue(page, 1);
   await travel(page, "outside");
   await page.screenshot({ path: ".impeccable/review/courtyard.png" });
@@ -142,10 +147,12 @@ test("complete first-person story, reflection, paper garden, bedtime, honest end
   await travel(page, "route-tory");
   await clearDialogue(page);
   await travel(page, "bench");
+  await page.screenshot({ path: ".impeccable/review/bench.png" });
   await clearDialogue(page);
   await expect(page.locator(".ending")).toBeVisible();
   for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
   await expect(page.locator(".end-credits")).toBeVisible();
+  await page.screenshot({ path: ".impeccable/review/credits.png" });
   await page.getByRole("button", { name: "Play again" }).click();
   await page.getByRole("button", { name: "Begin again" }).click();
   await expect(page.locator(".scene-time")).toContainText("BEFORE SCHOOL");
@@ -188,11 +195,11 @@ test("title desktop/mobile, supplied art, fullscreen, sound controls and touch m
   await page.screenshot({ path: ".impeccable/review/desktop.png" });
   const img = await page.request.get("/art/character-sheet.png");
   expect(img.ok()).toBe(true);
-  await page.getByRole("button", { name: "Play in fullscreen" }).click();
+  await page.keyboard.press("f");
   await expect
     .poll(() => page.evaluate(() => !!document.fullscreenElement))
     .toBe(true);
-  await page.getByRole("button", { name: "Leave fullscreen" }).click();
+  await page.keyboard.press("f");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("Sound Piano and sounds").check();
   await page.getByRole("slider", { name: "Music volume" }).fill("0.35");
@@ -453,4 +460,35 @@ test("all modeled interactions have reachable unobstructed surfaces", async ({
     return failures;
   });
   expect(failures).toEqual([]);
+});
+
+test("roof takeoff, grounded return, touch jump, and save reload", async ({ page, browser }) => {
+  const roof: Story = {
+    ...tomorrow, scene: "garden", rested: false, gardenDone: false, pieces: 0,
+    approach: null, journalPacked: false, connected: null,
+  };
+  async function checkJump(target: Page, jump: () => Promise<void>) {
+    const state = async () => JSON.parse((await target.locator("canvas.world").getAttribute("data-diagnostics"))!).nav.jump;
+    await expect.poll(async () => (await state()).grounded).toBe(true);
+    await jump();
+    await expect.poll(async () => (await state()).height, { intervals: [12, 20, 35], timeout: 2500 }).toBeGreaterThan(0.10);
+    await expect.poll(async () => (await state()).grounded).toBe(true);
+    await expect.poll(async () => (await state()).height).toBe(0);
+  }
+  await setup(page, roof);
+  await page.getByRole("button", { name: "Continue your story" }).click();
+  await page.locator("canvas.world").click({ position: { x: 325, y: 200 } });
+  await checkJump(page, () => page.keyboard.press("Space"));
+  await page.reload();
+  await page.getByRole("button", { name: "Continue your story" }).click();
+  await expect(page.locator(".scene-time")).toContainText("COURTYARD");
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  try {
+    const mobile = await context.newPage();
+    await setup(mobile, roof);
+    await mobile.getByRole("button", { name: "Continue your story" }).tap();
+    await checkJump(mobile, () => mobile.getByRole("button", { name: "Jump", exact: true }).tap());
+  } finally {
+    await context.close();
+  }
 });

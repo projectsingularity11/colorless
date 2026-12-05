@@ -32,3 +32,20 @@ Animated models by [Quaternius](https://quaternius.com/), distributed by Poly Pi
 
 - `audio/sadness.ogg`, `audio/sadness.m4a`: “Sadness” by **Kistol**, [source release (CC0)](https://opengameart.org/content/sadness), also found via the [Anvil repository’s provenance index](https://github.com/7etsuo/anvil/blob/main/anvil/assets/audio/LICENSES.md). The OGG is the original. M4A is a compatibility transcode.
 - `audio/paper.mp3`, `audio/door.mp3`: **“Oculus Audio Pack 01” by Oculus VR, LLC** ([upstream collection](https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source previews `PAPRHndl_PaperCrumple_OS_01.ogg` and `DOORWood_FrontDoorOpen_OS_01.ogg` from the [Meta Open Sound GitHub repository](https://github.com/facebookincubator/Meta-open-sound/tree/main/corpora/oculus-audio-pack). Colorless transcodes previews to MP3 and sets playback gain. [Original attribution](audio/META-ATTRIBUTION.md) · [Full license](audio/META-LICENSE.txt).
+
+## Rooftop and bedroom additions
+
+The following [CC0 Poly Haven](https://polyhaven.com/license) sources are packed for the game during build setup. Model download manifests include the exact geometry and texture component URLs and checksums.
+
+| Model | Download manifest |
+|---|---|
+| [Metal Office Desk](https://polyhaven.com/a/metal_office_desk), Ulan Cabanilla | [glTF files](https://api.polyhaven.com/files/metal_office_desk) |
+| [Vintage Day Bed](https://polyhaven.com/a/vintage_day_bed), Aron Łyczek | [glTF files](https://api.polyhaven.com/files/vintage_day_bed) |
+| [Classic Laptop](https://polyhaven.com/a/classic_laptop), Arrangemonk | [glTF files](https://api.polyhaven.com/files/classic_laptop) |
+| [Binder Notebook](https://polyhaven.com/a/binder_notebook), DaDrood | [glTF files](https://api.polyhaven.com/files/binder_notebook) |
+| [Wooden Table 02](https://polyhaven.com/a/wooden_table_02), Serhii Khromov | [glTF files](https://api.polyhaven.com/files/wooden_table_02) |
+
+- `sets/school-roof.webp` uses [Hotel Rooftop Balcony](https://polyhaven.com/a/hotel_rooftop_balcony), photographed by Dimitrios Savva and processed by Jarod Guest. [Source JPG](https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/hotel_rooftop_balcony.jpg) downsampled to 3072 pixels wide.
+- `sets/greenhouse-photo.webp` uses [Flowers and Greenhouse in school garden](https://commons.wikimedia.org/wiki/File:Flowers_and_Greenhouse_in_school_garden,_botanical_garden,_Jerusalem,_Israel.jpg), by חפנון under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). [Original JPEG](https://upload.wikimedia.org/wikipedia/commons/b/b8/Flowers_and_Greenhouse_in_school_garden%2C_botanical_garden%2C_Jerusalem%2C_Israel.jpg). Cropped, resized, and redistributed under the same license.
+- `audio/roof-ambience.mp3` uses [AMB Outside 1](https://opengameart.org/content/amb-outside-1), field recording by Kresiek The Furry, CC0. [Source MP3](https://opengameart.org/sites/default/files/amb_outdoor1_loop.mp3).
+- `props/schoolbag.glb` uses **Backpack** by Quaternius from the [Ultimate RPG Items Pack, CC0](https://quaternius.com/packs/ultimaterpg.html). [Pinned glTF binary mirror](https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/rpg_items_pack/Backpack.glb).

@@ -1911,3 +1911,5 @@ kbd {
   .dialogue { bottom: max(22px, env(safe-area-inset-bottom)); }
   .ending { padding-bottom: max(34px, env(safe-area-inset-bottom)); }
 }
+
+.touch-jump { position: absolute; right: 16px; bottom: 56px; min-width: 54px; min-height: 44px; color: #27291d; background: #eee3ca; border: 1px solid #887c5f; }

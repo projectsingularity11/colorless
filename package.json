@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --import tsx tests/story.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "assets:prepare": "node scripts/prepare-playtest-assets.mjs",
+    "predev": "npm run assets:prepare",
+    "prebuild": "npm run assets:prepare"
   },
   "dependencies": {
     "@fontsource/caveat": "^5.3.0",
@@ -25,6 +28,7 @@
     "@vitejs/plugin-react": "^5.1.1",
     "tsx": "^4.20.6",
     "typescript": "~5.9.3",
-    "vite": "^7.2.2"
+    "vite": "^7.2.2",
+    "sharp": "0.34.5"
   }
 }

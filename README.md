@@ -13,6 +13,8 @@ npm run build
 npm run preview
 ```
 
+The build and dev commands prepare and cache the licensed rooftop and bedroom additions in `public/vendor`. They use pinned downloadable sources, described in the asset credits. The built game serves them locally and does not need the asset providers during play.
+
 ## This edition
 
 Colorless is a first-person story about Sonya, a project, and two days when “I’m fine” doesn’t quite cover it. The bedroom, hallway, and courtyard use licensed photographed skies and surfaces adapted to the game’s 3D sets. CC0 skinned actors preserve collision and conversation targets while playing baked character motion. The chapter palette shifts from cool low chroma to warm choices and an open final room. The three support routes lead to route-specific codas.
@@ -30,6 +32,8 @@ A door rotates and camera motion carries the player to the next scene; reduced-m
 - Touch: swipe to look; on-screen movement, interaction, journal, and Places controls.
 
 Pointer lock requires a click under browser rules. Opening dialogue or a menu releases it so controls are usable. Fullscreen has a full-window theater fallback. Reduced motion removes ambient character movement and decorative transitions; camera shake/head bob is absent.
+
+On the rooftop, press **Space** or **Jump** on touch to hop onto the low worktable steps. The ground-level approach from **Places** reaches the same paper pieces. Jump height does not enter story saves.
 
 ## Notebook and saves
 
@@ -81,4 +85,4 @@ Production: https://colorless-three.vercel.app. The existing Vercel project trac
 
 ## Practical limits
 
-This is a small authored 3D game, with stylized sculpted flower characters and natural material treatment. It is not a photogrammetry or open-world production. WebGL2 is required. Rendering lowers its resolution/frame budget on software graphics; native hardware acceleration is recommended. Collision is swept first-person movement against measured static footprints, without jumping or a general rigid-body simulation. Browser checks are Chromium-based rather than a certification of every device.
+This is a small authored 3D game, with stylized sculpted flower characters and natural material treatment. It is not a photogrammetry or open-world production. WebGL2 is required. Rendering lowers its resolution/frame budget on software graphics; native hardware acceleration is recommended. Collision is swept first-person movement against measured static footprints, with fixed-step rooftop jumps, landings and an assisted ground route. Browser checks are Chromium-based rather than a certification of every device.

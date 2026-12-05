@@ -4,3 +4,14 @@ dist/
 .vercel/
 test-results/
 playwright-report/
+/public/vendor/props/metal_office_desk.glb
+/public/vendor/props/vintage_day_bed.glb
+/public/vendor/props/classic_laptop.glb
+/public/vendor/props/binder_notebook.glb
+/public/vendor/props/wooden_table_02.glb
+/public/vendor/sets/school-roof.webp
+/public/vendor/sets/greenhouse-photo.webp
+/public/vendor/audio/roof-ambience.mp3
+/public/vendor/**/*.part
+/.impeccable/review/
+/public/vendor/props/schoolbag.glb

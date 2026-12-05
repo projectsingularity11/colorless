@@ -3,6 +3,7 @@ import type { Scene, Settings } from "./state";
 const tracks = {
   sadness: ["/vendor/audio/sadness.ogg", "/vendor/audio/sadness.m4a"],
   paper: ["/vendor/audio/paper.mp3"],
+  roof: ["/vendor/audio/roof-ambience.mp3"],
   door: ["/vendor/audio/door.mp3"],
 } as const;
 type Cue = keyof typeof tracks;
@@ -14,6 +15,8 @@ class ColorlessAudio {
   private master:GainNode|null=null;
   private music:GainNode|null=null;
   private effects:GainNode|null=null;
+  private ambience:GainNode|null=null;
+  private roofStarted=false;
   private buffers=new Map<Cue,Promise<AudioBuffer|null>>();
   private soundtrack=false;
   private enabled=false;
@@ -26,6 +29,10 @@ class ColorlessAudio {
     if(this.context) return;
     const context=new AudioContext();
     const master=context.createGain(), music=context.createGain(), effects=context.createGain();
+    const ambience=context.createGain();
+    ambience.gain.value=0;
+    ambience.connect(master);
+    this.ambience=ambience;
     master.gain.value=0;
     music.gain.value=this.musicLevel();
     effects.gain.value=this.settings.voiceVolume*.38;
@@ -90,15 +97,30 @@ class ColorlessAudio {
       if(enabled) {
         await this.context.resume();
         void this.loop();
+        this.syncLevels();
         void this.buffer("door");
         void this.buffer("paper");
       }
     } catch { /* A denied gesture does not prevent silent exploration. */ }
   }
+  private async startRoof() {
+    if (this.roofStarted || !this.context || !this.ambience) return;
+    this.roofStarted = true;
+    const buffer = await this.buffer("roof");
+    if (!buffer) { this.roofStarted = false; return; }
+    const source = this.context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(this.ambience);
+    source.start();
+  }
   private syncLevels() {
     if(!this.context) return;
     this.music?.gain.setTargetAtTime(this.musicLevel(),this.context.currentTime,this.speaking ? .12 : .42);
     this.effects?.gain.setTargetAtTime(this.settings.voiceVolume*.38,this.context.currentTime,.05);
+    const onRoof = this.scene === "garden" || this.scene === "tomorrow";
+    this.ambience?.gain.setTargetAtTime(onRoof ? this.settings.voiceVolume * (this.speaking ? .10 : .23) : 0, this.context.currentTime, .65);
+    if (onRoof && this.enabled) void this.startRoof();
   }
   configure(s:Settings){ this.settings=s; this.syncLevels(); }
   mood(scene:Scene){ this.scene=scene; this.syncLevels(); }

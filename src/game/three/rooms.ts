@@ -19,6 +19,7 @@ import { dress } from "./props";
 import type { Scene, Story } from "../state";
 import { loadArt, portrait, type CharacterName } from "../art";
 import { solidLayout, type Solid } from "../layout";
+import { roofSteps } from "../jump";
 export interface SetWorld {
   root: T.Group;
   solids: Solid[];
@@ -532,8 +533,15 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
     wash.position.set(-4.75,3.15,-5.35);
     wash.target.position.set(0,.55,0.4);
     root.add(wash, wash.target);
-    register("bed", bed(root, m), [-4.4, 0.85, 1.6]);
-    table(root, m, -2, -4.5, 2.8, 1.2);
+    const oldBed = bed(root, m);
+    const bedHit = mesh(root, new T.BoxGeometry(2.21, 0.85, 2.7), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), [-4.5, 0.425, 1.1]);
+    bedHit.castShadow = false;
+    register("bed", bedHit, [-4.4, 0.85, 1.6]);
+    dress(root, "vintage_day_bed", [-4.5, 0, 1.1], 1.13, Math.PI / 2, oldBed, [2.8, 2.21]);
+    const oldDesk = table(root, m, -2, -4.5, 2.8, 1.2);
+    dress(root, "metal_office_desk", [-2, 0, -4.5], 0.94, 0, oldDesk, [2.8, 1.2]);
+    dress(root, "classic_laptop", [-2.47, 0.943, -4.57], 0.28, 0.13);
+    dress(root, "binder_notebook", [-3.01, 0.943, -4.13], 0.038, -0.14);
     chair(root, m, -2, -2.65);
     const rug = rounded(
       root,
@@ -610,19 +618,23 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
       m.cover,
     );
     rounded(bag, [0.38, 0.2, 0.055], m.quilt, [0, 0.22, 0.13], 0.035);
+    const bagHit = mesh(bag, new T.BoxGeometry(0.56, 0.64, 0.44), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), [0, 0.32, 0]);
+    bagHit.castShadow = false;
+    const oldBag = new T.Group();
+    for (const object of [...bag.children]) if (object !== bagHit) oldBag.add(object);
+    bag.add(oldBag);
+    dress(bag, "schoolbag", [0, 0.011, 0], 0.64, 0.12, oldBag);
     register("bag", bag, [3.6, 0.4, -2.3]);
     targets.set("pack", bag);
     anchors.set("pack", new T.Vector3(3.6, 0.4, -2.3));
     mark(bag, sceneName === "evening" ? "pack" : "bag");
     const photo = local(root, 0.7, 1.5, -5.64);
     rounded(photo, [0.7, 0.85, 0.065], m.darkWood, [0, 0, 0], 0.025);
-    rounded(
-      photo,
-      [0.59, 0.72, 0.015],
-      textMaterial(["a summer", "once"], "#aeb89d", "#4e5747", 35),
-      [0, 0, 0.04],
-      0.01,
-    );
+    const photograph = new T.TextureLoader().load("/vendor/sets/greenhouse-photo.webp");
+    photograph.colorSpace = T.SRGBColorSpace;
+    mesh(photo, new T.PlaneGeometry(0.59, 0.70), new T.MeshStandardMaterial({
+      map: photograph, color: "#e9dec8", roughness: 0.93,
+    }), [0, 0, 0.042]);
     register("photo", photo, [0.7, 1.5, -5.59]);
     poster(
       root,
@@ -716,17 +728,21 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
         );
       }
       bench(root, m, 3.9, 1.6, 2.4);
-      const board = poster(
-        root,
-        m,
-        -2.6,
-        1.8,
-        -5.6,
-        ["PAPER GARDEN", "AT LUNCH · ROOFTOP", "BRING SCISSORS"],
-        1.9,
-        1.45,
-      );
-      register("board", board, [-2.6, 1.7, -5.54]);
+      const board = local(root, -2.6, 1.8, -5.58);
+      const cork = new T.MeshStandardMaterial({color: "#8f6b4b", roughness: 1});
+      rounded(board, [2.04, 1.46, 0.075], m.wood, [0, 0, -0.018], 0.02);
+      rounded(board, [1.92, 1.34, 0.032], cork, [0, 0, 0.025], 0.015);
+      for (const note of [
+        { w: 1.04, h: 0.89, x: -0.28, y: 0.09, tilt: -0.045, lines: ["PAPER GARDEN", "ROOFTOP AT LUNCH", "BRING SCISSORS"] },
+        { w: 0.57, h: 0.47, x: 0.56, y: 0.28, tilt: 0.08, lines: ["SCRAPS", "WELCOME"] },
+        { w: 0.56, h: 0.42, x: 0.53, y: -0.29, tilt: -0.08, lines: ["TORY", "TAPE IS UPSTAIRS"] },
+      ]) {
+        const card = local(board, note.x, note.y, 0.052);
+        card.rotation.z = note.tilt;
+        rounded(card, [note.w, note.h, 0.012], textMaterial(note.lines, "#eee0bc", "#382d22", 45), [0, 0, 0], 0.004);
+        sphere(card, [0.018, 0.018, 0.011], m.metal, [0, note.h * 0.43, 0.017]);
+      }
+      register("board", board, [-2.6, 1.78, -5.51]);
       const fountain = local(root, -4.8, 0, -1.8);
       rounded(fountain, [0.6, 0.75, 0.45], m.ceramic, [0, 0.375, 0], 0.06);
       mesh(
@@ -780,7 +796,14 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
       register("tree", oak, [-3.8, 1.1, -4.3]);
       const courtBench = bench(root, m, -0.4, -3.6);
       register("bench", courtBench, [-0.4, 1.04, -3.81]);
-      table(root, m, 2.7, -1.9, 2.1, 0.9);
+      const worktable = table(root, m, 2.7, -1.9, 2.1, 0.9);
+      dress(root, "wooden_table_02", [2.7, 0, -1.9], 0.98, 0, worktable, [2.1, 0.9]);
+      if (sceneName === "garden" && !title) {
+        for (const { x, z, w, d, top } of roofSteps) {
+          rounded(root, [w, top - 0.035, d], m.foundation, [x, (top - 0.035) / 2, z], 0.018);
+          rounded(root, [w, 0.035, d], m.wood, [x, top - 0.0175, z], 0.01);
+        }
+      }
       const disp = display(root, m, 4.7, -3.6);
       root.add(disp.root);
       register("display", disp.root, [4.7, 1.5, -3.5]);
@@ -796,6 +819,8 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
         leaf.rotation.set(-Math.PI / 2, 0, i * 0.35);
         paperPieces.push(leaf);
       }
+      const paperHit = mesh(pgroup, new T.BoxGeometry(0.89, 0.1, 0.34), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), [0, 0.025, 0]);
+      paperHit.castShadow = false;
       register("pieces", pgroup, [2.6, 1.03, -1.9]);
       const entry = door(root, m, 5.2, -5.55, "SCHOOL");
       doors.push(entry.hinge);
@@ -886,7 +911,7 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
   }
   return {
     root,
-    solids: solidLayout(sceneName),
+    solids: sceneName === "garden" && !title ? [...solidLayout(sceneName), ...roofSteps] : solidLayout(sceneName),
     flowers,
     targets,
     anchors,

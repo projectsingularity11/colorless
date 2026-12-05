@@ -44,6 +44,10 @@ export class World3D {
   private meshes: T.Object3D[] = [];
   private sceneName: Story["scene"];
   private title: boolean;
+  private sharperRoof?: T.Texture;
+  private requestedRoof = false;
+  private rooftop = false;
+  private disposed = false;
   private propsVisible = "";
   private shadowTime = 0;
   constructor(canvas: HTMLCanvasElement, story: Story, title: boolean) {
@@ -124,8 +128,26 @@ export class World3D {
     }[locale];
     const warmBackdrop=locale==="garden" || locale==="tomorrow" || locale==="title";
     this.scene.background=this.skies[warmBackdrop ? "warm" : "dull"];
+    if (warmBackdrop) {
+      if (this.sharperRoof) this.scene.background = this.sharperRoof;
+      else if (!this.requestedRoof) {
+        this.requestedRoof = true;
+        window.setTimeout(() => {
+          if (this.disposed) return;
+          new T.TextureLoader().load("/vendor/sets/school-roof.webp", (texture) => {
+            if (this.disposed) { texture.dispose(); return; }
+            texture.mapping = T.EquirectangularReflectionMapping;
+            texture.colorSpace = T.SRGBColorSpace;
+            this.sharperRoof = texture;
+            const current = this.title || this.rooftop;
+            if (current) this.scene.background = texture;
+          });
+        }, 850);
+      }
+    }
+    this.rooftop = warmBackdrop;
     this.scene.backgroundIntensity=light.backdrop;
-    this.scene.backgroundBlurriness=0.025;
+    this.scene.backgroundBlurriness=warmBackdrop ? 0 : 0.025;
     this.scene.backgroundRotation.y=light.yaw;
     this.scene.fog=new T.FogExp2(light.sky,warmBackdrop?.021:.017);
     this.scene.environmentIntensity=light.env;
@@ -164,8 +186,8 @@ export class World3D {
     this.renderer.setSize(width, height, false);
     this.composer.setSize(width, height);
   }
-  setCamera(cam: Camera, pitch: number, seated = false) {
-    this.camera.position.set(cam.x, seated ? 1.17 : 1.64, cam.z);
+  setCamera(cam: Camera, pitch: number, seated = false, rise = 0) {
+    this.camera.position.set(cam.x, (seated ? 1.17 : 1.64) + rise, cam.z);
     this.camera.rotation.order = "YXZ";
     this.camera.rotation.y = -cam.yaw;
     this.camera.rotation.x = pitch;
@@ -176,7 +198,9 @@ export class World3D {
       const piece = this.set.pieces.find((p) => p.visible);
       if (piece) {
         this.scene.updateMatrixWorld();
-        return new T.Box3().setFromObject(piece).getCenter(new T.Vector3());
+        const point = new T.Box3().setFromObject(piece).getCenter(new T.Vector3());
+        point.y += 0.035;
+        return point;
       }
     }
     return this.set.anchors.get(id);
@@ -331,6 +355,8 @@ export class World3D {
     }
   }
   dispose() {
+    this.disposed = true;
+    this.sharperRoof?.dispose();
     this.set.flowers.forEach(releaseActor);
     this.disposeRoot(this.set.root);
     const maps=new Set<T.Texture>();

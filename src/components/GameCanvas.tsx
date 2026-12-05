@@ -13,6 +13,7 @@ import {
 } from "../game/camera";
 import { sceneInfo, type Interactable } from "../game/scenes";
 import type { Story, Settings, Scene } from "../game/state";
+import { canJump, moveOnRoof, spawnJump } from "../game/jump";
 export interface GameCanvasProps {
   story: Story;
   settings: Settings;
@@ -20,6 +21,7 @@ export interface GameCanvasProps {
   blocked: boolean;
   seated: boolean;
   move: React.RefObject<number>;
+  jumpRequest: React.RefObject<number>;
   keys: React.RefObject<Set<string>>;
   onNear: (near: Interactable | null) => void;
   interactRef: React.RefObject<Interactable | null>;
@@ -42,6 +44,7 @@ export default function GameCanvas(props: GameCanvasProps) {
     builtKey = useRef(""),
     camera = useRef<Camera>(spawnCamera(props.story.scene)),
     pitch = useRef(0),
+    jump = useRef(spawnJump()),
     path = useRef<Vec[]>([]),
     destination = useRef<string | null>(null),
     drag = useRef<{ x: number; y: number } | null>(null),
@@ -200,15 +203,12 @@ export default function GameCanvas(props: GameCanvasProps) {
         cam.yaw += turn * dt * 1.25;
         const length = Math.max(1, Math.hypot(forward, strafe)),
           speed = (2.55 * dt) / length;
-        moveCamera(
-          cam,
-          Math.sin(cam.yaw) * forward * speed +
-            Math.cos(cam.yaw) * strafe * speed,
-          -Math.cos(cam.yaw) * forward * speed +
-            Math.sin(cam.yaw) * strafe * speed,
-          p.story.scene,
-          engine.colliders(),
-        );
+        const dx = Math.sin(cam.yaw) * forward * speed + Math.cos(cam.yaw) * strafe * speed;
+        const dz = -Math.cos(cam.yaw) * forward * speed + Math.sin(cam.yaw) * strafe * speed;
+        if (canJump(p.story.scene)) {
+          const request = destination.current ? -Infinity : p.jumpRequest.current;
+          moveOnRoof(jump.current, cam, dx, dz, dt, p.story.scene, engine.colliders(), request, now / 1000);
+        } else moveCamera(cam, dx, dz, p.story.scene, engine.colliders());
         if (destination.current) {
           const target = places(p.story).find(
               (i) => i.id === destination.current,
@@ -226,7 +226,7 @@ export default function GameCanvas(props: GameCanvasProps) {
                 (dx / len) * step,
                 (dz / len) * step,
                 p.story.scene,
-                engine.colliders(),
+                engine.colliders().filter((solid) => solid.top === undefined || solid.top > jump.current.height + 0.001),
               );
               cam.yaw +=
                 angleDifference(angleTo(cam, next), cam.yaw) *
@@ -241,7 +241,7 @@ export default function GameCanvas(props: GameCanvasProps) {
             });
             const desiredPitch = point
               ? Math.atan2(
-                  point.y - 1.64,
+                  point.y - 1.64 - jump.current.height,
                   Math.hypot(point.x - cam.x, point.z - cam.z),
                 )
               : 0;
@@ -265,7 +265,7 @@ export default function GameCanvas(props: GameCanvasProps) {
       const view = p.title
         ? portrait ? { x: 1.1, z: 2.5, yaw: 0.1 } : { x: -0.15, z: 3.2, yaw: -0.12 }
         : cam;
-      engine.setCamera(view, p.title ? (portrait ? -0.24 : -0.078) : pitch.current, p.seated);
+      engine.setCamera(view, p.title ? (portrait ? -0.24 : -0.078) : pitch.current, p.seated, p.title ? 0 : jump.current.height);
       const n = !p.title && !exit.current ? engine.focused(p.story) : null;
       p.interactRef.current = n;
       const signature = n ? `${n.id}:${n.label}` : "";
@@ -294,6 +294,7 @@ export default function GameCanvas(props: GameCanvasProps) {
           target: destination.current,
           cam: { ...cam },
           active,
+          jump: { height: jump.current.height, grounded: jump.current.grounded },
           entering: entering.current,
         },
       });
@@ -313,6 +314,8 @@ export default function GameCanvas(props: GameCanvasProps) {
   useEffect(() => {
     camera.current = spawnCamera(props.story.scene);
     pitch.current = 0;
+    jump.current = spawnJump();
+    props.jumpRequest.current = -Infinity;
     path.current = [];
     destination.current = null;
     exit.current = null;
