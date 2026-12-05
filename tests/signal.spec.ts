@@ -10,13 +10,13 @@ async function world(page:Page) {
 async function start(page:Page) {
   await page.addInitScript(() => localStorage.setItem("soft-signal.settings.v1", JSON.stringify({volume:0,reduced:false})));
   await page.goto("/");
-  await page.getByRole("heading",{name:/Soft\s*Signal/}).waitFor();
+  await page.getByRole("heading",{name:"Unsaid"}).waitFor();
   await page.locator("canvas[data-world]").waitFor({timeout:45000});
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog",{name:"Settings"})).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button",{name:"Play",exact:false}).click();
+  await page.getByRole("button",{name:"New story",exact:true}).click();
   await expect(page.locator("main")).toHaveAttribute("data-view","city");
   await canvas(page).waitFor();
   await expect.poll(async()=>Number.isFinite(+(await world(page)).x)).toBe(true);
@@ -60,6 +60,12 @@ test("walks the city, checks a patrol, tunes all three relays and finishes the b
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
   await start(page);
+  await expect(page.getByText("Check in at the signal booth",{exact:true})).toBeVisible();
+  await expect.poll(async()=>JSON.parse((await canvas(page).getAttribute("data-world"))!).smile).toBe(true);
+  await reach(page,async()=>({x:0,z:9}),.54);
+  await interact(page,"dispatch");
+  await expect(page.getByText("Find Mina at Canal Garden",{exact:true})).toBeVisible();
+  await expect.poll(async()=>JSON.parse((await canvas(page).getAttribute("data-world"))!).smile).toBe(false);
   const first=(await world(page)).people.find(p=>p.ward==="market")!;
   await expect.poll(async()=>JSON.stringify((await world(page)).people.find(p=>p.ward==="market")),{timeout:16000}).not.toBe(JSON.stringify(first));
   for(const key of wardKeys) await test.step(wards[key].district,async()=>{
@@ -81,7 +87,7 @@ test("walks the city, checks a patrol, tunes all three relays and finishes the b
   await reach(page,async()=>({x:0,z:-19}),1.05);
   await reach(page,async()=>({x:tower.x,z:tower.z+2.0}),.95);
   await interact(page,"tower",true);
-  await expect(page.getByRole("dialog",{name:"A soft signal."})).toBeVisible();
+  await expect(page.getByRole("dialog",{name:"The city hears you"})).toBeVisible();
   await page.getByRole("button",{name:"Stay a little longer"}).click();
   await page.reload();
   await expect(page.getByRole("button",{name:"Continue"})).toBeVisible();
@@ -103,7 +109,32 @@ test("Space jumps, a map waypoint returns to play and progress survives reload",
   await expect(canvas(page)).toHaveAttribute("data-landed","yes",{timeout:12000});
   await page.keyboard.press("m");
   await page.getByRole("button",{name:"Lantern Market"}).click();
-  await expect(page.getByText("Relay · Lantern Market")).toBeVisible();
+  await expect(page.getByText("Check in at the signal booth",{exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button",{name:"Continue"})).toBeVisible();
+  await page.getByRole("button",{name:"New story",exact:true}).click();
+  await expect(page.getByRole("dialog",{name:"Start a new adventure?"})).toBeVisible();
+  await page.getByRole("button",{name:"Keep my story"}).click();
+  await expect(page.getByRole("button",{name:"Continue"})).toBeEnabled();
+});
+
+test("a real doorway leads into the Tea Stand and back to the street",async({page})=>{
+  test.setTimeout(115_000);
+  await page.setViewportSize({width:620,height:440});
+  await page.addInitScript(()=>{
+    localStorage.setItem("soft-signal.settings.v1",JSON.stringify({volume:0,reduced:true}));
+    if(!localStorage.getItem("soft-signal.v1"))localStorage.setItem("soft-signal.v1",
+      JSON.stringify({met:{},lit:[],checkedIn:true,ending:null,checkpoint:{x:-12,z:17.85,room:null}}));
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Continue",exact:true}).click();
+  await expect(page.locator("main")).toHaveAttribute("data-view","city");
+  await page.keyboard.down("w");
+  await expect(page.locator("main")).toHaveAttribute("data-room","tea",{timeout:15000});
+  await page.keyboard.up("w");
+  await expect(page.getByText("Explore the room")).toBeVisible();
+  await page.keyboard.down("s");
+  await expect(page.locator("main")).toHaveAttribute("data-room","street",{timeout:15000});
+  await page.keyboard.up("s");
+  await expect(page.getByText("Find Mina at Canal Garden")).toBeVisible();
 });

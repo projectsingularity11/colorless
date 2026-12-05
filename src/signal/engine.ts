@@ -1,16 +1,16 @@
 import * as T from "three";
-import { buildCity, flowerPalette, makeFlower, pose } from "./art";
-import { petals, spawn, terrainHeight, tower, walkable, wardKeys, wards, type Progress, type TargetId, type Vec } from "./level";
+import { buildCity, buildRooms, flowerPalette, makeFlower, pose } from "./art";
+import { dispatch, findTrail, nextTask, roomKeys, rooms, spawn, terrainHeight, tower, walkable, wardKeys, wards, type Block, type Checkpoint, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
 
 export type Target = { id:TargetId; label:string };
 export interface Controls { keys:Set<string>; jump:number; thumb:Vec; orbit:Vec }
 export type View = "title" | "city";
-type Frame = { view:View; blocked:boolean; speaker:TargetId|null; progress:Progress; reduced:boolean; controls:Controls };
+type Frame = { view:View; blocked:boolean; speaker:TargetId|null; progress:Progress; waypoint:Ward|null; masked:boolean; reduced:boolean; controls:Controls };
 type Hooks = {
   read:()=>Frame;
   target:(value:Target|null)=>void;
-  collect:(id:number)=>void;
-  position:(point:Vec)=>void;
+  room:(room:Room|null)=>void;
+  position:(point:Checkpoint)=>void;
 };
 const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
 const TAU=Math.PI*2;
@@ -63,6 +63,13 @@ export class CityEngine {
   private camera=new T.PerspectiveCamera(51,1,.12,155);
   private renderer:T.WebGLRenderer;
   private city;
+  private interiors;
+  private room:Room|null=null;
+  private roomLock=0;
+  private trailClock=0;
+  private orbitLength=1;
+  private orbitYaw=.07;
+  private hitLabel="";
   private sky;
   private dust;
   private sun;
@@ -108,7 +115,7 @@ export class CityEngine {
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=T.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate=false;
-    this.scene.fog=new T.FogExp2("#9e9bc8",.021);
+    this.scene.fog=new T.FogExp2("#a5a499",.019);
     this.sky=skyline(this.scene);
     this.dust=atmosphereBits(this.scene);
     this.ambient=new T.HemisphereLight("#d7e1ff","#ba7290",2.19);
@@ -125,12 +132,13 @@ export class CityEngine {
     this.scene.add(this.sun,this.sun.target);
     const rim=new T.DirectionalLight("#beb6fa",1.04);rim.position.set(27,12,-26);this.scene.add(rim);
     this.city=buildCity(this.scene);
-    this.sonia=makeFlower(this.scene,flowerPalette.sonia,1.19);
+    this.interiors=buildRooms(this.scene);
+    this.sonia=makeFlower(this.scene,flowerPalette.sonia,.81);
     this.people=wardKeys.map((name,i)=>{
-      const flower=makeFlower(this.scene,flowerPalette[name],1.02+i*.045);
+      const flower=makeFlower(this.scene,flowerPalette[name],.78+i*.025);
       const home=wards[name].home;
       flower.root.position.set(home.x,0,home.z);
-      return {ward:name,flower,leg:i%3,wait:.82+i*.86};
+      return {ward:name,flower,leg:i%3,wait:.82+i*.86,pace:0};
     });
     this.camera.position.set(5,3.8,17); this.camera.lookAt(-1,2,4);
     this.observer=new ResizeObserver(this.resize);
@@ -138,13 +146,46 @@ export class CityEngine {
     this.resize();
     this.frame=requestAnimationFrame(this.tick);
   }
-  reset(){
-    this.pos.set(spawn.x,0,spawn.z);
+  private get bounds():Block[]{return this.room ? this.interiors.find(interior=>interior.id===this.room)!.blocks : this.city.blocks;}
+  private showRoom(room:Room|null){
+    this.room=room;
+    this.interiors.forEach(interior=>{interior.set.visible=interior.id===room;});
+    this.city.set.visible=this.city.dynamic.visible=!room;
+    this.people.forEach(person=>{person.flower.root.visible=!room;});
+    this.dust.visible=!room;
+    this.renderer.shadowMap.needsUpdate=true;
+    this.hooks.room(room);
+  }
+  enter(room:Room){
+    if(this.room)return;
+    this.showRoom(room);
+    this.place({x:0,z:3.66,room},Math.PI);
+  }
+  leave(){
+    if(!this.room)return;
+    const door=rooms[this.room].entry;
+    this.showRoom(null);
+    this.place({x:door.x,z:door.z+1.02,room:null},0);
+  }
+  private place(point:Checkpoint,heading:number){
+    this.pos.set(point.x,0,point.z);
     this.motion.set(0,0);
-    this.yaw=.07;this.pitch=.31;this.heading=0;this.rise=0;
+    this.rise=0;this.onGround=true;
+    this.heading=heading;
+    this.aim.copy(this.pos).add(v(0,1.05,0));
+    this.orbitLength=1;this.roomLock=this.time+.82;this.trailClock=0;
+    this.city.markers.forEach(marker=>{marker.visible=false;});
+    this.renderer.shadowMap.needsUpdate=true;
+  }
+  reset(){
+    const stored=this.hooks.read().progress.checkpoint;
+    this.showRoom(stored?.room??null);
+    this.place(stored&&walkable(stored,0,this.bounds)?stored:stored?.room?{x:0,z:3.55,room:stored.room}:{...spawn,room:null},stored?.room?Math.PI:0);
+    this.motion.set(0,0);
+    this.yaw=this.room?Math.PI:.07;this.orbitYaw=this.yaw;this.pitch=.31;this.rise=0;
     this.onGround=true;this.pendingJump=-Infinity;
     this.jumpIntent=this.hooks.read().controls.jump;
-    this.aim.copy(this.pos).add(v(0,1.44,0));
+    this.aim.copy(this.pos).add(v(0,1.06,0));
   }
   private resize=()=>{
     const {width,height}=this.canvas.getBoundingClientRect();
@@ -188,6 +229,9 @@ export class CityEngine {
       this.pendingJump=-Infinity;this.lastGround=-Infinity;
       this.rise=4.12;this.onGround=false;
     }
+    const blocks=this.bounds;
+    const clear=(x:number,z:number,y:number)=>walkable({x,z},y,blocks) &&
+      (this.room!==null || y>.98 || this.people.every(({flower})=>Math.hypot(x-flower.root.position.x,z-flower.root.position.z)>.59));
     const steps=Math.max(1,Math.ceil(dt/.013));
     const slice=dt/steps;
     let distance=0;
@@ -197,19 +241,31 @@ export class CityEngine {
       this.rise-=12.2*slice;
       const {x,z}=this.pos;
       const foot=Math.max(old,next);
-      if(walkable({x:x+this.motion.x*slice,z},foot,this.city.blocks))this.pos.x+=this.motion.x*slice;
-      if(walkable({x:this.pos.x,z:z+this.motion.y*slice},foot,this.city.blocks))this.pos.z+=this.motion.y*slice;
+      if(clear(x+this.motion.x*slice,z,foot))this.pos.x+=this.motion.x*slice;
+      if(clear(this.pos.x,z+this.motion.y*slice,foot))this.pos.z+=this.motion.y*slice;
       distance+=Math.hypot(this.pos.x-x,this.pos.z-z);
-      const ground=terrainHeight(this.pos,this.city.blocks,old+.026);
+      const ground=terrainHeight(this.pos,blocks,old+.026);
       this.onGround=this.rise<=0 && next<=ground;
       this.pos.y=this.onGround?ground:next;
       if(this.onGround)this.rise=0;
     }
     const speed=dt>0?distance/dt:0;
     if(speed>.09)this.heading+=deltaAngle(Math.atan2(this.motion.x,this.motion.y),this.heading)*(1-Math.exp(-dt*13));
+    if(speed>.12&&this.onGround&&this.time>this.roomLock){
+      if(this.room){
+        if(this.pos.z>4.95&&Math.abs(this.pos.x)<.61)this.leave();
+      }else{
+        const room=roomKeys.find(key=>{
+          const door=rooms[key].entry;
+          return Math.abs(this.pos.x-door.x)<.60&&this.pos.z<=door.z+.11&&this.pos.z>door.z-.18;
+        });
+        if(room)this.enter(room);
+      }
+    }
     return speed;
   }
   private patrol(state:Frame,dt:number){
+    if(this.room)return;
     for(const info of this.people){
       const {ward,flower}=info, place=flower.root.position;
       const route=wards[ward].walk;
@@ -218,6 +274,7 @@ export class CityEngine {
       const close=state.view==="city"&&Math.hypot(dx,dz)<1.95;
       let velocity=0;
       if(talking||close){
+        info.pace=0;
         flower.root.rotation.y+=deltaAngle(Math.atan2(dx,dz),flower.root.rotation.y)*(1-Math.exp(-dt*8));
       }else if(!state.reduced || state.view==="city"){
         info.wait-=dt;
@@ -226,12 +283,20 @@ export class CityEngine {
           const tx=x-place.x,tz=z-place.z,len=Math.hypot(tx,tz);
           if(len<.086){
             info.leg=(info.leg+1)%route.length;
-            info.wait=.55+info.leg*.22;
+            info.wait=.72+info.leg*.25;
+            info.pace=0;
           }else{
-            const step=Math.min(dt*1.24,len);
-            place.x+=tx/len*step;place.z+=tz/len*step;
+            const targetPace=Math.min(1.12,.22+len*1.42);
+            info.pace=T.MathUtils.lerp(info.pace,targetPace,1-Math.exp(-dt*5.5));
+            const step=Math.min(dt*info.pace,len);
+            const at={x:place.x+tx/len*step,z:place.z+tz/len*step};
+            if(walkable(at,0,this.city.blocks,.30)){
+              place.x=at.x;place.z=at.z;
+              velocity=info.pace;
+            }else{
+              info.leg=(info.leg+1)%route.length;info.pace=0;info.wait=.6;
+            }
             flower.root.rotation.y+=deltaAngle(Math.atan2(tx,tz),flower.root.rotation.y)*(1-Math.exp(-dt*8));
-            velocity=1.24;
           }
         }
       }
@@ -246,11 +311,17 @@ export class CityEngine {
       if(d>max || d>=best || Math.abs(this.pos.y-height)>1.45)return;
       // A wall blocks a nearby prompt. Platforms remain reachable from their ground-side edge.
       for(let fraction=.18;fraction<.9;fraction+=.15){
-        if(!walkable({x:T.MathUtils.lerp(this.pos.x,x,fraction),z:T.MathUtils.lerp(this.pos.z,z,fraction)},Math.max(height,this.pos.y)+1.05,this.city.blocks,.18))return;
+        if(!walkable({x:T.MathUtils.lerp(this.pos.x,x,fraction),z:T.MathUtils.lerp(this.pos.z,z,fraction)},Math.max(height,this.pos.y)+1.05,this.bounds,.18))return;
       }
       best=d;chosen=target;
     };
-    if(state.view==="city"){
+    if(state.view==="city"&&this.room){
+      const interior=this.interiors.find(entry=>entry.id===this.room)!;
+      consider({id:"exit-room",label:"Go outside"},0,5.02,0,1.65);
+      consider({id:"room-note",label:"Read the note"},interior.note.x,interior.note.z,0,1.9);
+    }else if(state.view==="city"){
+      for(const room of roomKeys){const door=rooms[room].entry;consider({id:`entry-${room}`,label:`Enter ${rooms[room].name}`},door.x,door.z+.28,0,1.65);}
+      consider({id:"dispatch",label:"Check in at the signal booth"},dispatch.x,dispatch.z+.16,0,1.95);
       for(const p of this.people){
         const info=wards[p.ward];
         consider({id:p.ward,label:`Talk to ${info.name}`},p.flower.root.position.x,p.flower.root.position.z,0,2.25);
@@ -260,7 +331,8 @@ export class CityEngine {
       consider({id:"tower",label:"Use the broadcast terminal"},tower.x,tower.z+.82,0,2.45);
     }
     const id=(chosen as Target|null)?.id??null;
-    if(id!==this.current){this.current=id;this.hooks.target(chosen);}
+    const label=(chosen as Target|null)?.label??"";
+    if(id!==this.current||label!==this.hitLabel){this.current=id;this.hitLabel=label;this.hooks.target(chosen);}
   }
   private cameraUpdate(state:Frame,dt:number){
     if(state.view==="title"){
@@ -268,26 +340,39 @@ export class CityEngine {
       const drift=state.reduced?0:Math.sin(this.time*.15);
       this.cameraWant.set(compact?2.45:4.6,compact?2.61:3.06,compact?15.8:16.65+drift*.2);
       this.cameraLook.set(compact?1.16:-.20,compact?1.42:1.91,compact?7.74:6.25);
+    }else if(state.speaker==="dispatch"){
+      const front=Math.sin(this.heading), far=Math.cos(this.heading);
+      this.cameraWant.set(this.pos.x+front*1.92+far*1.60,1.54,this.pos.z+far*1.92-front*1.60);
+      this.cameraLook.copy(this.pos).add(v(0,1.13,0));
+      this.camera.position.lerp(this.cameraWant,1-Math.exp(-dt*5));
+      this.camera.lookAt(this.cameraLook);
+      return;
     }else{
       const gaze=1-Math.exp(-dt*12);
-      this.aim.lerp(this.cameraLook.copy(this.pos).add(v(0,1.30,0)),gaze);
-      const distance=this.width<this.height?5.3:6.5;
-      const lift=Math.sin(this.pitch)*distance+.87;
+      this.aim.lerp(this.cameraLook.copy(this.pos).add(v(0,1.08,0)),gaze);
+      this.orbitYaw+=deltaAngle(this.yaw,this.orbitYaw)*(1-Math.exp(-dt*13));
+      const distance=this.room?4.12:this.width<this.height?5.1:6.1;
+      const lift=Math.sin(this.pitch)*distance+.75;
       const span=Math.cos(this.pitch)*distance;
-      this.cameraWant.set(this.aim.x+Math.sin(this.yaw)*span,this.aim.y+lift,this.aim.z+Math.cos(this.yaw)*span);
+      this.cameraWant.set(this.aim.x+Math.sin(this.orbitYaw)*span,this.aim.y+lift,this.aim.z+Math.cos(this.orbitYaw)*span);
       this.cameraLook.copy(this.aim);
-      for(let t=.21;t<=1;t+=.11){
+      let limit=1;
+      const blocks=this.bounds;
+      for(let t=.17;t<=1.005;t+=.025){
         const x=T.MathUtils.lerp(this.aim.x,this.cameraWant.x,t);
         const z=T.MathUtils.lerp(this.aim.z,this.cameraWant.z,t);
         const y=T.MathUtils.lerp(this.aim.y,this.cameraWant.y,t);
-        if(!walkable({x,z},y,this.city.blocks,.27)){
-          this.cameraWant.lerp(this.aim,1-Math.max(.19,t-.13));
+        if(blocks.some(block=>Math.abs(x-block.x)<block.w*.5+.21&&Math.abs(z-block.z)<block.d*.5+.21&&y<(block.height??block.top??1.18)+.17)){
+          limit=t-.045;
           break;
         }
       }
+      this.orbitLength=limit<this.orbitLength?limit:T.MathUtils.lerp(this.orbitLength,limit,1-Math.exp(-dt*3.1));
+      this.camera.position.copy(this.cameraLook).lerp(this.cameraWant,this.orbitLength);
+      this.camera.lookAt(this.cameraLook);
+      return;
     }
-    const ease=1-Math.exp(-dt*(state.view==="title"?4:9));
-    this.camera.position.lerp(this.cameraWant,ease);
+    this.camera.position.lerp(this.cameraWant,1-Math.exp(-dt*4));
     this.camera.lookAt(this.cameraLook);
   }
   private tick=(stamp:number)=>{
@@ -310,17 +395,20 @@ export class CityEngine {
       flower.root.position.set(1.42,0,10.45);
       flower.root.rotation.y=.35+Math.sin(this.time*.58)*.15*Number(!state.reduced);
     }
+    flower.smile.visible=!player||(!state.progress.checkedIn&&!state.masked)||state.progress.ending!==null;
+    flower.quietMouth.visible=!flower.smile.visible;
     pose(flower,this.time,dt,speed,player&&!this.onGround,state.reduced);
+    if(!flower.smile.visible)flower.head.rotation.x+=.085;
     this.patrol(state,dt);
-    const amount=state.view==="title"?.52:state.progress.lit.length*.2+(state.progress.ending!==null?.35:0);
+    const amount=state.view==="title"?.50:!state.progress.checkedIn&&!state.masked?.36:state.progress.lit.length*.18+(state.progress.ending!==null?.30:0);
     this.warm=T.MathUtils.lerp(this.warm,amount,dt*1.7);
     this.sky.material.uniforms.dawn.value=this.warm;
-    this.sky.material.uniforms.top.value.set("#7a83cb").lerp(new T.Color("#7eb9e0"),this.warm);
-    this.sky.material.uniforms.horizon.value.set("#dfb1c0").lerp(new T.Color("#ffc791"),this.warm);
+    this.sky.material.uniforms.top.value.set("#909aa4").lerp(new T.Color("#8cb1c2"),this.warm);
+    this.sky.material.uniforms.horizon.value.set("#b9b1a0").lerp(new T.Color("#edc49b"),this.warm);
     this.sun.color.set("#ffe0c4").lerp(new T.Color("#ffce96"),this.warm);
     this.ambient.intensity=1.95+this.warm*.44;
     this.dust.rotation.y=state.reduced?0:this.time*.009;
-    if(!state.reduced)this.city.tram.position.x=-31+((this.time*2.13+7)%63);
+    if(!state.reduced)this.city.tram.position.x=22.1*Math.sin((this.time+6)*.102);
     else this.city.tram.position.x=-10.4;
     this.city.relays.forEach(({ward,ring,emblem})=>{
       const lit=state.progress.lit.includes(ward);
@@ -330,21 +418,22 @@ export class CityEngine {
     });
     this.city.core.material.emissiveIntensity=.31+this.warm*2.5;
     if(!state.reduced)this.city.towerGlow.rotation.y=this.time*.29;
-    this.city.tokens.forEach((g,i)=>{
-      g.visible=!state.progress.petals.includes(i);
-      if(!g.visible) return;
-      if(!state.reduced){g.rotation.y=this.time*1.58+i;g.position.y=.62+Math.sin(this.time*2.2+i)*.09;}
-      const point=petals[i];
-      if(player&&!state.blocked&&this.pos.y<1.25&&Math.hypot(this.pos.x-point.x,this.pos.z-point.z)<.82){
-        g.visible=false;this.hooks.collect(i);
-      }
-    });
+    if(stamp-this.trailClock>550){
+      this.trailClock=stamp;
+      const task=player&&!this.room?nextTask(state.progress,this.pos,state.waypoint):null;
+      const route=task?findTrail(this.pos,task.point,this.city.blocks):[];
+      this.city.markers.forEach((marker,i)=>{
+        const step=route[i+1];
+        marker.visible=!!step;
+        if(step){marker.position.set(step.x,.124,step.z);marker.scale.setScalar(i<3?1:.79);}
+      });
+    }
     this.cameraUpdate(state,dt);
     this.select(state);
     if(stamp-this.lastReport>155){
       this.lastReport=stamp;
-      this.canvas.dataset.world=JSON.stringify({x:this.pos.x.toFixed(2),z:this.pos.z.toFixed(2),y:this.pos.y.toFixed(2),ward:state.progress.lit.length,ground:this.onGround,jump:this.jumpIntent,people:this.people.map(p=>({ward:p.ward,x:p.flower.root.position.x.toFixed(2),z:p.flower.root.position.z.toFixed(2)}))});
-      if(player)this.hooks.position(this.pos);
+      this.canvas.dataset.world=JSON.stringify({x:this.pos.x.toFixed(2),z:this.pos.z.toFixed(2),y:this.pos.y.toFixed(2),ward:state.progress.lit.length,room:this.room,smile:flower.smile.visible,camera:this.orbitLength.toFixed(2),ground:this.onGround,jump:this.jumpIntent,people:this.people.map(p=>({ward:p.ward,x:p.flower.root.position.x.toFixed(2),z:p.flower.root.position.z.toFixed(2)}))});
+      if(player)this.hooks.position({x:this.pos.x,z:this.pos.z,room:this.room});
     }
     if(stamp-this.lastRender>(this.shadeLow?43:15)){
       const shadowCadence=this.shadeLow?270:90;

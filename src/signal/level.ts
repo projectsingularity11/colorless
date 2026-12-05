@@ -1,9 +1,11 @@
 export type Ward = "canal" | "market" | "station";
-export type TargetId = Ward | `relay-${Ward}` | "tower";
+export type Room = "tea" | "radio" | "archive";
+export type TargetId = Ward | `relay-${Ward}` | `entry-${Room}` | "tower" | "dispatch" | "exit-room" | "room-note";
 export type Line = { speaker: string; text: string };
 export type Exchange = { lines: Line[]; choices?: { text: string; reply: Line }[] };
 export type Vec = { x: number; z: number };
-export type Block = Vec & { w: number; d: number; top?: number };
+export type Block = Vec & { w: number; d: number; top?: number; height?: number };
+export type Checkpoint = Vec & { room: Room | null };
 
 export const wards = {
   canal: { name: "Mina", district: "Canal Garden", color: "#f383b3", home: { x: -13, z: 1 }, relay: { x: -17, z: -4 }, walk: [[-13,1],[-11,0],[-12,-2],[-14,-1]] },
@@ -12,47 +14,76 @@ export const wards = {
 } satisfies Record<Ward, { name: string; district: string; color: string; home: Vec; relay: Vec; walk: number[][] }>;
 export const wardKeys: Ward[] = ["canal", "market", "station"];
 export const spawn = { x: 0, z: 12 };
+export const dispatch = { x: 0, z: 7.6 };
 export const tower = { x: 0, z: -25 };
-export const petals: Vec[] = [{x:-4,z:8},{x:-10,z:4},{x:-17,z:3},{x:8,z:6},{x:16,z:3},{x:17,z:-6},{x:-4,z:-11},{x:8,z:-14},{x:-4,z:-23}];
+export const rooms = {
+  tea: { name:"Tea Stand", entry:{x:-12,z:16.9}, wall:"#bab29e", floor:"#9f7961", note:"By the kettle, a sign reads NO NEED TO EXPLAIN. Under it, two cups are already out." },
+  radio: { name:"Radio Workshop", entry:{x:9,z:18}, wall:"#9eaaa7", floor:"#7c8077", note:"A repair slip says the silence between words is working as intended." },
+  archive: { name:"Garden House", entry:{x:-15,z:-10}, wall:"#a8a799", floor:"#917b69", note:"Someone crossed out the answers on an old dispatch card and wrote, ‘Let me try that again.’" },
+} satisfies Record<Room,{name:string;entry:Vec;wall:string;floor:string;note:string}>;
+export const roomKeys: Room[] = ["tea","radio","archive"];
 
 export interface Progress {
   met: Partial<Record<Ward, number>>;
   lit: Ward[];
-  petals: number[];
+  checkedIn: boolean;
+  checkpoint?: Checkpoint;
   ending: number | null;
 }
-const empty = (): Progress => ({ met: {}, lit: [], petals: [], ending: null });
+const empty = (): Progress => ({ met: {}, lit: [], checkedIn: false, ending: null });
 export const newProgress = empty;
 export const saveKey = "soft-signal.v1";
 export function readProgress(): Progress | null {
   try {
     const value = JSON.parse(localStorage.getItem(saveKey) ?? "null");
-    if (!value || typeof value !== "object" || !Array.isArray(value.lit) || !Array.isArray(value.petals)) return null;
+    if (!value || typeof value !== "object" || !Array.isArray(value.lit)) return null;
     const met: Progress["met"] = {};
     for (const ward of wardKeys) {
       const n = value.met?.[ward];
       if ([0,1,2].includes(n)) met[ward] = n;
     }
     const lit = wardKeys.filter(ward => value.lit.includes(ward) && met[ward] !== undefined);
-    const found = [...new Set<number>(value.petals.filter((i: number) => Number.isInteger(i) && i >= 0 && i < petals.length))];
     const ending = lit.length === 3 && [0,1,2].includes(value.ending) ? value.ending : null;
-    return { met, lit, petals: found, ending };
+    const place = value.checkpoint;
+    const checkpoint: Checkpoint | undefined = place && Number.isFinite(place.x) && Number.isFinite(place.z)
+      && Math.abs(place.x) < 26 && Math.abs(place.z) < 29 && (place.room === null || roomKeys.includes(place.room))
+      && (place.room === null || (Math.abs(place.x)<4.5 && Math.abs(place.z)<5.5))
+      ? {x:place.x,z:place.z,room:place.room} : undefined;
+    return { met, lit, checkedIn: value.checkedIn === true || Object.keys(met).length > 0, ending, ...(checkpoint ? {checkpoint}: {}) };
   } catch { return null; }
 }
 
-export function objective(progress: Progress) {
-  if (progress.ending !== null) return "Walk the ward at your own pace.";
-  if (progress.lit.length === 3) return "Take the three signals to the Lantern Tower.";
-  const next = wardKeys.find(ward => progress.met[ward] !== undefined && !progress.lit.includes(ward));
-  if (next) return `Tune the relay at ${wards[next].district}.`;
-  return Object.keys(progress.met).length ? "Find another neighbor and their relay." : "Meet the neighbors. Start wherever you like.";
+export type Task = { text:string; detail:string; point:Vec };
+export function nextTask(progress: Progress, position:Vec, requested:Ward|null=null):Task | null {
+  if (progress.ending !== null) return null;
+  if (!progress.checkedIn) return {text:"Check in at the signal booth",detail:"Follow the lit markers across the square.",point:dispatch};
+  if (progress.lit.length === 3) return {text:"Broadcast from Lantern Tower",detail:"The three relays are ready. Head to the tower.",point:{x:tower.x,z:tower.z+1.7}};
+  const ward = requested&&!progress.lit.includes(requested) ? requested :
+    wardKeys.find(key=>progress.met[key]!==undefined&&!progress.lit.includes(key)) ?? wardKeys.find(key=>!progress.lit.includes(key))!;
+  const place=wards[ward];
+  if(progress.met[ward]!==undefined)
+    return {text:`Tune the relay at ${place.district}`,detail:"Use the street-side panel or jump up the steps.",point:{x:place.relay.x+(position.x<=place.relay.x?-2.22:2.22),z:place.relay.z}};
+  return {text:`Find ${place.name} at ${place.district}`,detail:"Follow the markers and talk to them.",point:place.home};
 }
-
+export function objective(progress: Progress) {
+  return nextTask(progress,spawn)?.text ?? "The broadcast is over. Take your time.";
+}
 export function relayWard(id: TargetId): Ward | null {
   return id.startsWith("relay-") ? id.slice(6) as Ward : null;
 }
 
-export function conversation(id: TargetId, progress: Progress): Exchange {
+export function conversation(id: TargetId, progress: Progress, room:Room|null=null): Exchange {
+  if (id==="dispatch") return progress.checkedIn
+    ? {lines:[{speaker:"Signal booth",text:"Check-in complete. Status: fine."}]}
+    : {lines:[
+      {speaker:"Sonia",text:"First shift. Three stops, one microphone. I even got here early."},
+      {speaker:"Signal booth",text:"Before you go, tell us how you’re doing."},
+      {speaker:"Sonia",text:"I’m excited. I’m also a little scared. Can it be both?"},
+      {speaker:"Signal booth",text:"One answer only. Hold your smile until the light turns green."},
+      {speaker:"Sonia",text:"I’m fine. …There. It took that one."},
+    ]};
+  if(id==="room-note")return {lines:[{speaker:"Sonia",text:room?rooms[room].note:"You leave the note where you found it."}]};
+  if(id.startsWith("entry-")||id==="exit-room")return {lines:[]};
   const relay = relayWard(id);
   if (relay) {
     const { name, district } = wards[relay];
@@ -67,6 +98,7 @@ export function conversation(id: TargetId, progress: Progress): Exchange {
   }
   const ward = id as Ward;
   const name = wards[ward].name;
+  if (!progress.checkedIn) return {lines:[{speaker:name,text:"First shift? The booth in the square has your route. I’ll be here."}]};
   if (progress.lit.includes(ward) || progress.met[ward] !== undefined) {
     return {lines:[{speaker:name,text:progress.lit.includes(ward) ? afterRelay[ward] : `The ${wards[ward].district} relay. Look for the little ring of light around it.`}]};
   }
@@ -87,7 +119,7 @@ const stories: Record<Ward, Exchange> = {
   canal: {
     lines: [
       {speaker:"Mina", text:"Hold this wire? Wait. If you let go and it goes dark, that’s on me."},
-      {speaker:"Sonia", text:"Your board said everything was fine."},
+      {speaker:"Sonia", text:"The booth took ‘fine’ from me. Your board said the same thing."},
       {speaker:"Mina", text:"You can set it to say that every morning. Saves about twenty seconds."},
     ],
     choices: [
@@ -152,4 +184,29 @@ export function walkable(p: Vec, foot: number, blocks: Block[], radius = .29) {
     const z = Math.max(Math.abs(p.z-b.z)-b.d/2,0);
     return x*x+z*z < radius*radius;
   });
+}
+
+// The route uses pedestrian clearance and stops on the nearest reachable square.
+export function findTrail(from:Vec,to:Vec,blocks:Block[]):Vec[] {
+  const width=55,size=width*61;
+  const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(v,b));
+  const index=(p:Vec)=>clamp(Math.round(p.x)+27,0,width-1)+width*clamp(Math.round(p.z)+30,0,60);
+  const coordinate=(i:number)=>({x:i%width-27,z:Math.floor(i/width)-30});
+  const start=index(from), queue=new Int16Array(size), parent=new Int16Array(size);
+  parent.fill(-1);parent[start]=start;queue[0]=start;
+  let head=0,tail=1,best=start;
+  const score=(i:number)=>{const p=coordinate(i);return (p.x-to.x)**2+(p.z-to.z)**2;};
+  while(head<tail){
+    const i=queue[head++], p=coordinate(i);
+    if(score(i)<score(best))best=i;
+    if(score(i)<.45)break;
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const q={x:p.x+dx,z:p.z+dz}, next=index(q);
+      if(parent[next]!==-1||!walkable(q,0,blocks,.40)||!walkable({x:p.x+dx*.5,z:p.z+dz*.5},0,blocks,.36))continue;
+      parent[next]=i;queue[tail++]=next;
+    }
+  }
+  const route:Vec[]=[];
+  for(let i=best;i!==start;i=parent[i])route.unshift(coordinate(i));
+  return route;
 }

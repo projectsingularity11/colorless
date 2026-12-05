@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CityEngine, type Controls, type Target } from "./engine";
-import { conversation, epilogue, newProgress, objective, petals, readProgress, relayWard, saveKey, tower, wardKeys, wards, type Exchange, type Line, type Progress, type TargetId, type Vec, type Ward } from "./level";
+import { conversation, epilogue, newProgress, nextTask, readProgress, relayWard, roomKeys, rooms, saveKey, tower, wardKeys, wards, type Checkpoint, type Exchange, type Line, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
 import { Score } from "./music";
 
 type Sheet = "settings" | "pause" | "map" | "restart" | "ending" | "credits" | null;
@@ -19,7 +19,7 @@ const regions: readonly [Vec,string][] = [
   [wards.canal.home,"Canal Garden"],[wards.market.home,"Lantern Market"],[wards.station.home,"Skyline Station"],[tower,"Lantern Tower"],
 ];
 function area(p: Vec){
-  return regions.find(([v])=>distance(p,v)<7)?.[1]??"Hanami Crossing";
+  return regions.find(([v])=>distance(p,v)<7)?.[1]??"Signal Square";
 }
 const face = (who:string) => who==="Mina"?"#ec87b4":who==="Tory"?"#ffaa70":who==="Iris"?"#bdabff":"#ffe294";
 
@@ -32,10 +32,12 @@ export function Signal() {
   const [dialog,setDialog]=useState<Dialogue|null>(null);
   const [target,setTarget]=useState<Target|null>(null);
   const [ready,setReady]=useState(false);
+  const [loading,setLoading]=useState(false);
+  const [room,setRoom]=useState<Room|null>(null);
   const [failure,setFailure]=useState(false);
   const [menuIndex,setMenuIndex]=useState(0);
   const [choiceIndex,setChoiceIndex]=useState(0);
-  const [location,setLocation]=useState("Hanami Crossing");
+  const [location,setLocation]=useState("Signal Square");
   const [waypoint,setWaypoint]=useState<Ward|null>(null);
   const [onMap,setOnMap]=useState<Vec>({x:0,z:12});
   const [notice,setNotice]=useState("");
@@ -43,7 +45,8 @@ export function Signal() {
   const canvas=useRef<HTMLCanvasElement>(null);
   const engine=useRef<CityEngine|null>(null);
   const score=useRef<Score|null>(null);
-  const lastPosition=useRef<Vec>({x:0,z:12});
+  const lastPosition=useRef<Checkpoint>({x:0,z:12,room:null});
+  const loadingTimer=useRef<number|undefined>(undefined);
   const controls=useRef<Controls>({keys:new Set(),jump:0,thumb:{x:0,z:0},orbit:{x:0,z:0}});
   const menu=useRef<HTMLElement>(null);
   const sheet=useRef<HTMLElement>(null);
@@ -51,8 +54,8 @@ export function Signal() {
   const orbitPointer=useRef<{id:number;x:number;z:number}|null>(null);
   const thumbPointer=useRef<number|null>(null);
   const noticeTimer=useRef<number|undefined>(undefined);
-  const current=useRef({view,overlay,dialog,progress,prefs,target,ready});
-  current.current={view,overlay,dialog,progress,prefs,target,ready};
+  const current=useRef({view,overlay,dialog,progress,prefs,target,ready,waypoint,loading,room});
+  current.current={view,overlay,dialog,progress,prefs,target,ready,waypoint,loading,room};
 
   const notify=(message:string)=>{
     setNotice(message);
@@ -67,16 +70,13 @@ export function Signal() {
       world=new CityEngine(canvas.current!,{
         read:()=>{
           const s=current.current;
-          return {view:s.view,blocked:!!s.overlay||!!s.dialog,speaker:s.dialog?.id??null,progress:s.progress,reduced:s.prefs.reduced,controls:controls.current};
+          return {view:s.view,blocked:!!s.overlay||!!s.dialog,speaker:s.dialog?.id??null,progress:s.progress,waypoint:s.waypoint,masked:s.dialog?.id==="dispatch"&&s.dialog.index>=3,reduced:s.prefs.reduced,controls:controls.current};
         },
         target:setTarget,
-        collect:(id)=>{
-          setProgress(existing=>existing.petals.includes(id)?existing:{...existing,petals:[...existing.petals,id]});
-          notify("Petal found");
-        },
+        room:setRoom,
         position:(p)=>{
-          lastPosition.current={x:p.x,z:p.z};
-          setLocation(area(p));
+          lastPosition.current={x:p.x,z:p.z,room:p.room};
+          setLocation(p.room ? rooms[p.room].name : area(p));
         },
       });
       engine.current=world;
@@ -90,11 +90,12 @@ export function Signal() {
       document.removeEventListener("visibilitychange",wake);
       world?.dispose();localScore.stop();
       window.clearTimeout(noticeTimer.current);
+      window.clearTimeout(loadingTimer.current);
     };
   },[]);
   useEffect(()=>{
     if(view==="city"){
-      try {localStorage.setItem(saveKey,JSON.stringify(progress));} catch { /* Progress still works in memory. */ }
+      try {localStorage.setItem(saveKey,JSON.stringify({...progress,checkpoint:lastPosition.current}));} catch { /* Progress still works in memory. */ }
       setFound(progress);
     }
   },[view,progress]);
@@ -103,25 +104,26 @@ export function Signal() {
     score.current?.set(view==="city"?prefs.volume:0,progress.lit.length,progress.ending!==null,!!dialog);
   },[view,prefs,progress.lit.length,progress.ending,!!dialog]);
   useEffect(()=>{
-    if(overlay||dialog||view==="title"){
+    if(overlay||dialog||view==="title"||loading){
       controls.current.keys.clear();
       controls.current.thumb={x:0,z:0};
       setDragging(false);
     }
     if(overlay)sheet.current?.focus();
     else if(dialog)conversationElement.current?.focus();
-  },[view,overlay,dialog?.id]);
+  },[view,overlay,dialog?.id,loading]);
   const start=(fresh:boolean)=>{
-    if(!current.current.ready)return;
+    if(!current.current.ready||current.current.loading)return;
     const save=fresh?newProgress():readProgress()??found??newProgress();
-    setProgress(save);setView("city");setOverlay(null);setDialog(null);
-    setTarget(null);setWaypoint(null);
-    setLocation("Hanami Crossing");setNotice("");
-    engine.current?.reset();
+    lastPosition.current=save.checkpoint??{x:0,z:12,room:null};
+    setLoading(true);setOverlay(null);setDialog(null);setTarget(null);setWaypoint(null);setNotice("");
     if(prefs.volume>0){
       score.current?.set(prefs.volume,save.lit.length,save.ending!==null,false);
       score.current?.start();
     }
+    loadingTimer.current=window.setTimeout(()=>{
+      setProgress(save);setLocation("Signal Square");setView("city");setLoading(false);
+    },prefs.reduced?140:560);
   };
   const openMap=()=>{
     setOnMap(lastPosition.current);
@@ -130,14 +132,19 @@ export function Signal() {
   const interact=()=>{
     const {view,overlay,dialog,progress,target}=current.current;
     if(view!=="city"||overlay||dialog||!target)return;
-    const exchange=conversation(target.id,progress);
+    if(target.id==="exit-room"){engine.current?.leave();return;}
+    const entry=roomKeys.find(key=>target.id===`entry-${key}`);
+    if(entry){engine.current?.enter(entry);return;}
+    const exchange=conversation(target.id,progress,current.current.room);
     setChoiceIndex(0);
     setDialog({id:target.id,exchange,index:0});
   };
   const finish=(state:Dialogue)=>{
     const id=state.id, which=relayWard(id);
     const p=current.current.progress;
-    if(which&&p.met[which]!==undefined&&!p.lit.includes(which)){
+    if(id==="dispatch"&&!p.checkedIn){
+      setProgress({...p,checkedIn:true});
+    }else if(which&&p.met[which]!==undefined&&!p.lit.includes(which)){
       setProgress({...p,lit:[...p.lit,which]});
       notify(`${wards[which].district} is back on the air`);
       if(waypoint===which)setWaypoint(null);
@@ -167,6 +174,7 @@ export function Signal() {
     finish(d);
   };
   const home=()=>{
+    try {localStorage.setItem(saveKey,JSON.stringify({...progress,checkpoint:lastPosition.current}));}catch { /* Continue in memory. */ }
     setView("title");setOverlay(null);setDialog(null);setTarget(null);setMenuIndex(0);setWaypoint(null);
   };
   const setVolume=(volume:number)=>{
@@ -183,6 +191,7 @@ export function Signal() {
       if(e.ctrlKey||e.metaKey||e.altKey)return;
       const key=e.key.toLowerCase(), state=current.current;
       const api=commands.current;
+      if(state.loading)return;
       if(e.target instanceof HTMLInputElement && key!=="escape")return;
       if(key==="escape"){
         e.preventDefault();
@@ -235,8 +244,9 @@ export function Signal() {
   const spoken=dialog?.reply??dialog?.exchange.lines[dialog.index];
   const choices=dialog&&!dialog.reply&&dialog.index===dialog.exchange.lines.length-1?dialog.exchange.choices:undefined;
   const game=view==="city";
+  const task=nextTask(progress,lastPosition.current,waypoint);
   return (
-    <main className={`signal ${game?"walking":"title-scene"}${prefs.reduced?" low-motion":""}`} data-view={view} data-ward-count={progress.lit.length}>
+    <main className={`signal ${game?"walking":"title-scene"}${prefs.reduced?" low-motion":""}`} data-view={view} data-ward-count={progress.lit.length} data-room={room??"street"}>
       <canvas ref={canvas} className="city" aria-label="A stylized flower city at twilight"
         onContextMenu={e=>e.preventDefault()}
         onPointerDown={e=>{
@@ -254,31 +264,27 @@ export function Signal() {
         onPointerCancel={()=>{orbitPointer.current=null;setDragging(false);}}
         onPointerUp={()=>{orbitPointer.current=null;setDragging(false);}}
       />
-      {!game && <div className="title-exposure" aria-hidden="true"/>}
-      {!game && <section className="title-content" aria-label="Main menu">
-        <div className="brand-stamp"><span aria-hidden="true" className="glint">✳</span><span>HANAMI WARD</span></div>
-        <h1>Soft<br/>Signal<span className="title-stop">.</span></h1>
-        <p>Everyone says they’re fine.</p>
+      {!game&&!loading && <section className="title-content" aria-label="Main menu">
+        <h1>Unsaid</h1>
         <nav ref={menu} aria-label="Game menu" className="start-menu">
-          {found ? <><button className="play" disabled={!ready} onClick={()=>start(false)} onFocus={()=>setMenuIndex(0)}>Continue <span>↗</span></button>
-            <button className="new" onClick={()=>setOverlay("restart")} onFocus={()=>setMenuIndex(1)}>New story <span>↗</span></button></>
-            : <button className="play" disabled={!ready} onClick={()=>start(true)} onFocus={()=>setMenuIndex(0)}>Play <span>↗</span></button>}
-          <button onClick={()=>setOverlay("settings")} onFocus={()=>setMenuIndex(found?2:1)}>Settings <span>↗</span></button>
-          <button onClick={()=>setOverlay("credits")} onFocus={()=>setMenuIndex(found?3:2)}>Credits <span>↗</span></button>
+          <button disabled={!ready||!found} onClick={()=>start(false)} onFocus={()=>setMenuIndex(0)}>Continue</button>
+          <button className="play" disabled={!ready} onClick={()=>found?setOverlay("restart"):start(true)} onFocus={()=>setMenuIndex(found?1:0)}>New story</button>
+          <button onClick={()=>setOverlay("settings")} onFocus={()=>setMenuIndex(found?2:1)}>Settings</button>
+          <button onClick={()=>setOverlay("credits")} onFocus={()=>setMenuIndex(found?3:2)}>Credits</button>
         </nav>
       </section>}
-      {!ready && !failure && <p className="loading" role="status">Lighting the city…</p>}
-      {failure&&<section className="load-error" role="alert"><h2>The city couldn’t start</h2><p>Soft Signal needs a browser with WebGL 2.</p><button onClick={()=>locationReload()}>Try again</button></section>}
+      {loading&&<section className="loading-screen" role="status" aria-live="polite"><span aria-hidden="true"/><p>Opening the city</p></section>}
+      {failure&&<section className="load-error" role="alert"><h2>The city couldn’t start</h2><p>Unsaid needs a browser with WebGL 2.</p><button onClick={()=>locationReload()}>Try again</button></section>}
       {game && !overlay && !dialog && <>
         <div className="walk-display">
           <div className="where"><i aria-hidden="true"/> {location}</div>
-          <div className="guidance">{waypoint&&!progress.lit.includes(waypoint)?`Relay · ${wards[waypoint].district}`:objective(progress)}</div>
+          <div className="guidance"><strong>{room?"Explore the room":task?.text??"The city is yours to explore."}</strong>{(room||task)&&<span>{room?"Read the note or leave through the doorway.":task?.detail}</span>}</div>
           {notice&&<div className="notice" role="status">{notice}</div>}
         </div>
         {target&&<button className="interact" data-target={target.id} onClick={interact}><kbd>E</kbd>{target.label}</button>}
         <nav aria-label="Game controls" className="field-nav">
-          <button type="button" onClick={openMap} aria-label="Open city map"><span className="map-symbol" aria-hidden="true">◇</span><span>Map</span></button>
-          <button type="button" onClick={()=>setOverlay("pause")} aria-label="Pause game"><span aria-hidden="true">Ⅱ</span><span>Pause</span></button>
+          <button type="button" onClick={openMap} aria-label="Open city map"><span>Map</span></button>
+          <button type="button" onClick={()=>setOverlay("pause")} aria-label="Pause game"><span>Pause</span></button>
         </nav>
         <div className="walk-controls" aria-label="Touch controls">
           <button aria-label="Move" className={`joystick${dragging?" dragging":""}`}
@@ -301,8 +307,8 @@ export function Signal() {
       {spoken && !overlay && <section ref={conversationElement} className="dialogue-window" tabIndex={-1} aria-label="Conversation">
         <header className="speaker"><i style={{background:face(spoken.speaker)}}/>{spoken.speaker}</header>
         <p key={spoken.text} aria-live="polite">{spoken.text}</p>
-        {choices?<div className="answers">{choices.map((c,i)=><button className={`answer${choiceIndex===i?" chosen":""}`} key={c.text} onFocus={()=>setChoiceIndex(i)} onClick={()=>step(i)}><span>{c.text}</span><span aria-hidden="true">↗</span></button>)}</div>:
-          <button className="advance" onClick={()=>step()}>{dialog!.reply||dialog!.index===dialog!.exchange.lines.length-1?"Done":"Continue"} <span aria-hidden="true">↘</span></button>}
+        {choices?<div className="answers">{choices.map((c,i)=><button className={`answer${choiceIndex===i?" chosen":""}`} key={c.text} onFocus={()=>setChoiceIndex(i)} onClick={()=>step(i)}><span>{c.text}</span></button>)}</div>:
+          <button className="advance" onClick={()=>step()}>{dialog!.reply||dialog!.index===dialog!.exchange.lines.length-1?"Done":"Continue"}</button>}
       </section>}
       {overlay&&<div className="veil">
         <section className={`sheet ${overlay==="map"?"map-sheet":""}`} ref={sheet} role="dialog" aria-modal="true" tabIndex={-1} aria-labelledby="sheet-title">
@@ -319,11 +325,11 @@ export function Signal() {
             <div className="sheet-actions"><button className="solid-button" onClick={()=>setOverlay(null)}>Keep walking</button><button onClick={openMap}>City map</button><button onClick={()=>setOverlay("settings")}>Settings</button><button onClick={home}>Save and return to title</button></div>
           </>}
           {overlay==="restart"&&<>
-            <h2 id="sheet-title">Start a new story?</h2><p>This replaces your current Soft Signal progress.</p>
+            <h2 id="sheet-title">Start a new adventure?</h2><p>This will replace your current adventure.</p>
             <div className="sheet-actions"><button className="solid-button" onClick={()=>start(true)}>Start over</button><button onClick={()=>setOverlay(null)}>Keep my story</button></div>
           </>}
           {overlay==="map"&&<>
-            <h2 id="sheet-title">Hanami Ward</h2>
+            <h2 id="sheet-title">City map</h2>
             <div className="map-area" aria-label="Map of Hanami Ward">
               <div className="map-track" aria-hidden="true"/>
               <div className="map-north" aria-hidden="true">N ↑</div>
@@ -331,11 +337,11 @@ export function Signal() {
               {wardKeys.map(key=><button style={mapPosition(wards[key].home)} className={`map-pin${progress.lit.includes(key)?" complete":""}`} aria-pressed={waypoint===key} key={key} onClick={()=>{setWaypoint(key);setOverlay(null);}}><i style={{background:wards[key].color}}/>{wards[key].district}</button>)}
               <div className="map-you" style={mapPosition(onMap)} title="You" aria-label="Your location"/>
             </div>
-            <p className="map-status"><span>Relays {progress.lit.length} / 3</span><span>Petals {progress.petals.length} / {petals.length}</span></p>
-            <button className="solid-button" onClick={()=>setOverlay(null)}>Return to the ward</button>
+            <p className="map-status"><span>Relays {progress.lit.length} / 3</span></p>
+            <button className="solid-button" onClick={()=>setOverlay(null)}>Back to the city</button>
           </>}
           {overlay==="ending"&&progress.ending!==null&&<>
-            <div className="ending-mark" aria-hidden="true">✳</div><h2 id="sheet-title">A soft signal.</h2><p>{epilogue[progress.ending]}</p>
+            <h2 id="sheet-title">The city hears you</h2><p>{epilogue[progress.ending]}</p>
             <div className="sheet-actions"><button className="solid-button" onClick={()=>setOverlay(null)}>Stay a little longer</button><button onClick={()=>setOverlay("credits")}>Credits</button></div>
           </>}
           {overlay==="credits"&&<>
@@ -343,7 +349,7 @@ export function Signal() {
             <div className="credit-sources">
               <p>Satie’s Gymnopédie No. 1 and Bach’s Prelude in C, BWV 846, performed by Kevin MacLeod. Both licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>.</p>
               <p>AMB Outside 1 by Kresiek The Furry, CC0.</p>
-              <a href="/signal-credits.html" target="_blank" rel="noreferrer">Source recordings and font licenses ↗</a>
+              <a href="/signal-credits.html" target="_blank" rel="noreferrer">Source recordings and font licenses</a>
             </div>
             <button className="solid-button" onClick={()=>setOverlay(null)}>Back</button>
           </>}
