@@ -13,6 +13,7 @@ export const bedroomSolids: Solid[] = [
   { kind: "chair", x: -2, z: -2.65, w: 0.73, d: 0.75 },
   { kind: "cabinet", x: 3.6, z: -3.15, w: 1.1, d: 0.7 },
   { kind: "plant", x: -4.8, z: -1.8, w: 0.65, d: 0.65 },
+  { kind: "side table", x: -3.25, z: -1.45, w: 0.54, d: 0.48 },
 ];
 export const gardenSolids: Solid[] = [
   { kind: "tree", x: -3.8, z: -4.3, w: 0.8, d: 0.8 },

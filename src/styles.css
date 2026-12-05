@@ -1860,3 +1860,5 @@ kbd {
 .dialogue:not(.thought) { padding-inline: clamp(18px,3.4vw,40px); }
 .dialogue .dialogue-speaker { letter-spacing:.12em; }
 .dialogue .spoken { max-width:58ch; }
+.stage:has(.interaction-prompt) .mouse-capture-hint,
+.stage:has(.walking-note) .mouse-capture-hint { display:none; }

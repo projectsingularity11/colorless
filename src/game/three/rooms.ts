@@ -13,11 +13,11 @@ import {
   clothHeight,
   mark,
 } from "./geometry";
-import { flower, plant, tree } from "./flora";
+import { plant, tree } from "./flora";
 import { actor, type ActorModel } from "./cast";
 import { dress } from "./props";
 import type { Scene, Story } from "../state";
-import type { CharacterName } from "../art";
+import { loadArt, portrait, type CharacterName } from "../art";
 import { solidLayout, type Solid } from "../layout";
 export interface SetWorld {
   root: T.Group;
@@ -283,11 +283,22 @@ function display(parent: T.Object3D, m: Materials, x: number, z: number) {
     leaf.rotation.z = side * 0.8;
     pieces.push(leaf);
   }
-  const f = flower("Sonya", m);
-  f.head.scale.setScalar(0.28);
-  f.head.position.set(0, 1.8, 0.15);
-  g.add(f.head);
-  pieces.splice(1, 0, f.head);
+  const stampMaterial=new T.MeshStandardMaterial({color:"#ebd9b5",roughness:.957,transparent:true,opacity:0});
+  const stamp=mesh(g,new T.PlaneGeometry(.49,.44),stampMaterial,[.016,1.79,.107]);
+  stamp.rotation.z=-.12;
+  stamp.castShadow=false;
+  void loadArt().then(()=>{
+    if(parent.userData.disposed) return;
+    const supplied=portrait("Sonya");
+    if(!supplied) return;
+    const map=new T.CanvasTexture(supplied);
+    map.colorSpace=T.SRGBColorSpace;
+    stampMaterial.map=map;
+    stampMaterial.opacity=1;
+    stampMaterial.alphaTest=.1;
+    stampMaterial.needsUpdate=true;
+  });
+  pieces.splice(1,0,stamp);
   return { root: g, pieces };
 }
 function bed(parent: T.Object3D, m: Materials) {
@@ -658,7 +669,7 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
       m.wall,
       [0, 0, -5.98],
     );
-    if (hall) rounded(root, [13.5, 4.8, 0.15], m.sageCloth, [0, 2.4, -7.8]);
+
     rounded(root, [13.6, 0.22, 0.4], m.trim, [0, 3.66, -5.65]);
     rounded(root, [13.6, 0.2, 0.28], m.foundation, [0, 0.11, -5.64]);
     for (let x = -6.3; hall && x < 6.5; x += 1.3)
@@ -677,6 +688,9 @@ export function buildRoom(story: Story, m: Materials, title = false): SetWorld {
       rounded(root, [0.2, 4.7, 12.8], m.wall, [6.7, 2.35, 0.4]);
       rounded(root, [13.4, 0.12, 12.8], m.wall, [0, 4.7, 0.4]);
       rounded(root, [13.4, 4.68, 0.18], m.wall, [0, 2.34, 6.78]);
+      const lamp=new T.PointLight("#d8d3b8",15,9,2);
+      lamp.position.set(0.65,3.75,-0.5);
+      root.add(lamp);
       for (const side of [-1,1]) {
         rounded(root, [0.05, 1.05, 12.7], m.sageCloth, [side*6.58, 0.61, 0.4], 0.02);
         rounded(root, [0.1, 0.065, 12.7], m.trim, [side*6.53, 1.17, 0.4], 0.02);

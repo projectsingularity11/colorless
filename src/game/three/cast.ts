@@ -128,12 +128,17 @@ export function animateActor(
   if(!reduced) person.root.rotation.y=T.MathUtils.lerp(person.root.rotation.y,desired,1-Math.exp(-dt*(speaking?5:2)));
   const next=reduced ? person.stand : person.idle;
   if(next && next!==person.action){
-    person.action?.fadeOut(0.17);
-    next.reset().fadeIn(0.17).play();
+    if(reduced){
+      person.mixer?.stopAllAction();
+      next.reset().play();
+    }else{
+      person.action?.fadeOut(0.17);
+      next.reset().fadeIn(0.17).play();
+    }
     person.action=next;
   }
   if(person.mixer) {
-    person.mixer.update(reduced ? 0.02 : Math.min(dt,0.05));
+    person.mixer.update(reduced ? 0 : Math.min(dt,0.05));
     if(head && !reduced && speaking && person.action?.getClip().duration) {
       head.rotateX(-0.025 + Math.sin(person.action.time*2.1)*0.025);
     }

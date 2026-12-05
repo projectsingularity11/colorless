@@ -358,7 +358,7 @@ export default function GameCanvas(props: GameCanvasProps) {
         role="img"
         aria-label={
           props.title
-            ? "A fully modeled 3D garden with flower characters, soft sunlight and textured materials."
+            ? "Sonya faces the courtyard garden in late-afternoon light."
             : sceneInfo[props.story.scene].description
         }
         onClick={() => {
