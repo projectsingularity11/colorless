@@ -9,7 +9,7 @@ button:disabled{opacity:.35;cursor:default}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #d3ad65;outline-offset:4px}
 .signal{height:100%;height:100dvh;position:relative;isolation:isolate;overflow:hidden;background:#767d73}
 .city{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
-.walking .city{cursor:grab}
+.walking .city{cursor:grab;filter:saturate(var(--scene-saturation,1))}
 .walking .city:active{cursor:grabbing}
 .title-scene{background:#0b0c0a}
 .title-scene .city{visibility:hidden}

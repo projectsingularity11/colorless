@@ -32,6 +32,11 @@ export function readEncounters(value:unknown):Encounters{
 }
 export const steadyWeather=60;
 export const clampWeather=(n:number)=>Math.min(100,Math.max(0,n));
+export function weatherSaturation(weather:number){
+  // Near-monochrome after the booth, with the strongest changes in the range Sonia moves through most.
+  const t=Math.min(1,Math.max(0,(weather-22)/60));
+  return .025+1.795*t*t*(3-2*t);
+}
 export const weatherName=(n:number)=>n>=75?"Bright":n>=51?"Steady":n>=28?"Overcast":"Heavy";
 
 export function residentExchange(room:ResidentRoom,seen:Encounters):Exchange{

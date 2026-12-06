@@ -1,7 +1,7 @@
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { Quality } from "./settings";
-import { hasResident, residentPosition, residents } from "./weather";
+import { hasResident, residentPosition, residents, weatherSaturation } from "./weather";
 import { buildCity, buildRooms, flowerPalette, gradeMaterials, makeFlower, pose, type Flower } from "./art";
 import { dispatch, findTrail, isBeat, nextTask, quayGate, quayLocker, rail, shopKeys, stages, rooms, spawn, terrainHeight, tower, walkable, wardKeys, wards, type Block, type Checkpoint, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
 
@@ -73,6 +73,7 @@ export class CityEngine {
   private trailClock=0;
   private trailKey="";
   private gradeStamp=-1;
+  private saturation=-1;
   private residentFlowers=new Map<Room,Flower>();
   private warmup?:Promise<unknown>;
   private qualityKey="";
@@ -248,7 +249,8 @@ export class CityEngine {
     this.hooks.position(point);
   }
   reset(){
-    const stored=this.hooks.read().progress.checkpoint;
+    const {weather,checkpoint:stored}=this.hooks.read().progress;
+    this.warm=weather/100;
     this.showRoom(stored?.room??null);
     this.place(stored&&walkable(stored,0,this.bounds)?stored:stored?.room?{x:0,z:3.55,room:stored.room}:{...spawn,room:null},stored?.room?Math.PI:0);
     this.motion.set(0,0);
@@ -491,7 +493,7 @@ export class CityEngine {
       }
     }
     const amount=clamp((state.progress.weather-(state.masked?23:0))/100,0,1);
-    this.warm=T.MathUtils.lerp(this.warm,amount,1-Math.exp(-dt*1.65));
+    this.warm=T.MathUtils.damp(this.warm,amount,2.25,Math.min(elapsed,.25));
     const stampGrade=Math.round(this.warm*28);
     if(stampGrade!==this.gradeStamp){
       this.gradeStamp=stampGrade;
@@ -544,6 +546,11 @@ export class CityEngine {
       this.hooks.position({x:this.pos.x,z:this.pos.z,room:this.room});
     }
     if(stamp>=this.nextRender-.75){
+      const saturation=Math.round(weatherSaturation(this.warm*100)*1000);
+      if(saturation!==this.saturation){
+        this.saturation=saturation;
+        this.canvas.style.setProperty("--scene-saturation",String(saturation/1000));
+      }
       const interval=1000/this.frameLimit;
       this.nextRender=Math.max(this.nextRender+interval,stamp+interval*.25);
       const shadowCadence=this.shadeLow?420:155;

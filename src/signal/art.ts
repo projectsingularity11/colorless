@@ -79,7 +79,7 @@ const materialsFor = (color: string, light = false, surface?:Surface) => {
 export function gradeMaterials(open:number){
   for(const [m,base] of hues){
     const light=base.luma;
-    m.color.copy(base.color).lerp(colorSample.setRGB(light*1.012,light,light*.981),.63-open*.33).multiplyScalar(.85+open*.11);
+    m.color.copy(base.color).lerp(colorSample.setRGB(light*1.012,light,light*.981),.62-open*.56).multiplyScalar(.85+open*.11);
     m.emissiveIntensity=base.emissive*(.25+open*.29);
   }
 }
