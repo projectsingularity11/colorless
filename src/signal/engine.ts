@@ -105,6 +105,7 @@ export class CityEngine {
   private onGround=true;
   private warm=.48;
   private time=0;
+  private tramVelocity=0;
   private walkTime=0;
   private last=0;
   private lastRender=0;
@@ -506,16 +507,19 @@ export class CityEngine {
       this.renderer.toneMappingExposure=.75+open*.13;
     }
     this.dust.rotation.y=state.reduced?0:this.time*.009;
-    if(!this.room&&state.progress.stage>=stages.board&&Math.hypot(this.pos.x-rail.x,this.pos.z-rail.z)<6)this.city.tram.position.x=T.MathUtils.lerp(this.city.tram.position.x,rail.x,1-Math.exp(-dt*.85));
-    else if(!state.reduced)this.city.tram.position.x=22.1*Math.sin((this.time+6)*.102);
-    else this.city.tram.position.x=-10.4;
+    const train=this.city.tram;
+    const boarding=!this.room&&state.progress.stage>=stages.board&&Math.hypot(this.pos.x-rail.x,this.pos.z-rail.z)<6;
+    const stop=boarding?rail.x:state.reduced?-10.4:22.1*Math.sin((this.time+6)*.102);
+    const wantedVelocity=clamp((stop-train.position.x)*1.55,-3.45,3.45);
+    this.tramVelocity=T.MathUtils.damp(this.tramVelocity,wantedVelocity,3.3,dt);
+    train.position.x+=this.tramVelocity*dt;
     this.city.relays.forEach(({ward,ring,emblem})=>{
       const lit=state.progress.lit.includes(ward);
-      ring.material.emissiveIntensity=lit?1.02:.32;
-      emblem.material.emissiveIntensity=lit?1.16:.27;
+      ring.material.emissiveIntensity=T.MathUtils.damp(ring.material.emissiveIntensity,lit?1.02:.32,4.8,dt);
+      emblem.material.emissiveIntensity=T.MathUtils.damp(emblem.material.emissiveIntensity,lit?1.16:.27,4.8,dt);
       if(!state.reduced){ring.rotation.z=this.time*.35;emblem.rotation.y=this.time*1.8;}
     });
-    this.city.core.material.emissiveIntensity=.23+this.warm*1.15;
+    this.city.core.material.emissiveIntensity=T.MathUtils.damp(this.city.core.material.emissiveIntensity,.23+this.warm*1.15,6,dt);
     if(!state.reduced)this.city.towerGlow.rotation.y=this.time*.29;
     if(stamp-this.trailClock>550){
       this.trailClock=stamp;

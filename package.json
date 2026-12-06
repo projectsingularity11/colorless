@@ -1,5 +1,7 @@
 {
-  "name": "colorless",
+  "name": "undertone",
+  "description": "A browser story game about Sonia, a sunflower learning to speak in her own voice.",
+  "homepage": "https://playundertone.vercel.app/",
   "version": "1.0.0",
   "private": true,
   "type": "module",

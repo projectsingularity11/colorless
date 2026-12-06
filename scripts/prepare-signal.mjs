@@ -14,7 +14,7 @@ async function stage(name, create) {
 }
 async function download(url, sha) {
   const response = await fetch(url, {
-    headers: { "User-Agent": "Unsaid asset preparation (GitHub projectsingularity11/colorless)" },
+    headers: { "User-Agent": "Undertone asset preparation" },
     signal: AbortSignal.timeout(45_000),
   });
   if (!response.ok) throw Error(`Asset download returned ${response.status}: ${url}`);

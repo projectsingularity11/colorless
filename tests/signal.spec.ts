@@ -167,3 +167,26 @@ test("the original orbit limits and camera-relative movement work",async({page})
   await expect.poll(async()=>Number((await camera()).x),{timeout:10000}).toBeGreaterThan(Number(before.x)+.65);
   await page.keyboard.up("w");
 });
+
+test("an Undertone save can move to a fresh browser storage origin",async({page})=>{
+  await preferences(page,true);
+  await page.goto("/");
+  await expect(page.getByRole("button",{name:"Continue",exact:true})).toBeDisabled();
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
+  const source={...newProgress(),checkedIn:true,stage:2,weather:39,checkpoint:{room:"tea" as const,x:0,z:3}};
+  await page.locator('input[type="file"]').setInputFiles({
+    name:"undertone-save.json",mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({format:"undertone-save",version:1,progress:source})),
+  });
+  await expect(page.getByRole("dialog",{name:"Import this save?"})).toBeVisible();
+  await page.getByRole("button",{name:"Import story",exact:true}).click();
+  await expect(page.getByRole("status")).toContainText("Save imported");
+  const pendingDownload=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Download save",exact:true}).click();
+  expect((await pendingDownload).suggestedFilename()).toBe("undertone-save.json");
+  await page.getByRole("button",{name:"Close",exact:true}).click();
+  await page.getByRole("button",{name:"Continue",exact:true}).click();
+  await expect(main(page)).toHaveAttribute("data-room","tea",{timeout:35000});
+  await expect(main(page)).toHaveAttribute("data-story-stage","2");
+  await expect(main(page)).toHaveAttribute("data-weather","39");
+});

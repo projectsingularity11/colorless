@@ -231,3 +231,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #d3ad
   .walk-display{width:51vw;padding:8px 10px}
   .field-nav button{padding-inline:7px}
 }
+
+.door-light{position:absolute;inset:0;z-index:2;background:#181e19;pointer-events:none;animation:door-light .26s ease-out both}
+@keyframes door-light{0%{opacity:.79}100%{opacity:0}}
+.save-tools p{margin:6px 0;color:#d5c7aa}
+.save-tools [role=status]{margin-top:8px;color:#e8d6a9}

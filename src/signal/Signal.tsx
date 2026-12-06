@@ -3,10 +3,10 @@ import type { CityEngine, Controls, Target } from "./engine";
 import { frameOptions, parsePreferences, preferencesKey, scaleOptions } from "./settings";
 import { weatherName } from "./weather";
 import { useTitleInk } from "./titleInk";
-import { activeErrand, complete, conversation, epilogue, itemNames, newProgress, nextTask, quayDesk, quayGate, quayLocker, rail, readProgress, shopKeys, rooms, saveKey, stages, story, tower, wardKeys, wards, type Checkpoint, type Exchange, type Item, type Line, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
+import { activeErrand, complete, conversation, decodeProgress, epilogue, itemNames, newProgress, nextTask, quayDesk, quayGate, quayLocker, rail, readProgress, shopKeys, rooms, saveKey, stages, story, tower, wardKeys, wards, type Checkpoint, type Exchange, type Item, type Line, type Progress, type Room, type TargetId, type Vec, type Ward } from "./level";
 import { Score } from "./music";
 
-type Sheet = "settings" | "pause" | "map" | "restart" | "ending" | "credits" | "bag" | null;
+type Sheet = "settings" | "pause" | "map" | "restart" | "ending" | "credits" | "bag" | "import" | null;
 type Dialogue = { id:TargetId; exchange:Exchange; index:number; reply?:Line; answer?:number };
 function preferences(){
   const motion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -34,6 +34,9 @@ export function Signal() {
   const [loading,setLoading]=useState(false);
   const [loadingLabel,setLoadingLabel]=useState("Opening the city");
   const [room,setRoom]=useState<Room|null>(null);
+  const [doorCut,setDoorCut]=useState(0);
+  const [imported,setImported]=useState<Progress|null>(null);
+  const [saveStatus,setSaveStatus]=useState("");
   const [failure,setFailure]=useState(false);
   const [menuIndex,setMenuIndex]=useState(0);
   const [choiceIndex,setChoiceIndex]=useState(0);
@@ -49,6 +52,7 @@ export function Signal() {
   const score=useRef<Score|null>(null);
   const lastPosition=useRef<Checkpoint>({x:0,z:12,room:null});
   const loadingTimer=useRef<number|undefined>(undefined);
+  const savePicker=useRef<HTMLInputElement>(null);
   const controls=useRef<Controls>({keys:new Set(),jump:0,thumb:{x:0,z:0},orbit:{x:0,z:0}});
   const menu=useRef<HTMLElement>(null);
   const titleArea=useRef<HTMLElement>(null);
@@ -83,7 +87,12 @@ export function Signal() {
             const s=current.current;
             return {view:s.view,blocked:s.loading||!!s.overlay||!!s.dialog,speaker:s.dialog?.id??null,progress:s.progress,waypoint:s.waypoint,masked:s.dialog?.id==="dispatch"&&s.dialog.index>=3,reduced:s.prefs.reduced,controls:controls.current,quality:s.prefs};
           },
-          target:setTarget,room:setRoom,
+          target:setTarget,
+          room:(next)=>{
+            const s=current.current;
+            if(next!==s.room&&s.view==="city"&&!s.loading&&!s.prefs.reduced)setDoorCut(n=>n+1);
+            setRoom(next);
+          },
           position:(p)=>{
             lastPosition.current={x:p.x,z:p.z,room:p.room};
             setLocation(p.room?rooms[p.room].name:area(p));
@@ -149,6 +158,34 @@ export function Signal() {
     }catch(e){
       console.error("The city could not prepare",e);setFailure(true);
     }finally{setLoading(false);}
+  };
+  const downloadSave=()=>{
+    const value=readProgress();
+    if(!value){setSaveStatus("There’s no saved story on this device yet.");return;}
+    const blob=new Blob([JSON.stringify({format:"undertone-save",version:1,progress:value})],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;link.download="undertone-save.json";link.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+    setSaveStatus("Save downloaded.");
+  };
+  const openSave=async(file:File)=>{
+    setSaveStatus("");
+    try{
+      if(file.size>32768)throw Error();
+      const data=JSON.parse(await file.text());
+      const save=data?.format==="undertone-save"&&data.version===1?decodeProgress(data.progress):null;
+      if(!save)throw Error();
+      if(current.current.view!=="title"||current.current.overlay!=="settings")return;
+      setImported(save);setOverlay("import");
+    }catch{setSaveStatus("That file couldn’t be read as an Undertone save.");}
+  };
+  const restoreSave=()=>{
+    if(!imported)return;
+    try{
+      localStorage.setItem(saveKey,JSON.stringify(imported));
+      setFound(imported);setImported(null);setSaveStatus("Save imported. Choose Continue when you’re ready.");setOverlay("settings");
+    }catch{setImported(null);setSaveStatus("This browser couldn’t store the save.");setOverlay("settings");}
   };
   const openMap=()=>{
     const place=lastPosition.current;
@@ -341,6 +378,7 @@ export function Signal() {
           <button onClick={()=>setOverlay("credits")} onFocus={()=>setMenuIndex(found?3:2)}><span data-ink>Credits</span></button>
         </nav>
       </section>}
+      {game&&!loading&&!prefs.reduced&&doorCut>0&&<i className="door-light" key={doorCut} aria-hidden="true"/>}
       {loading&&<section className="loading-screen" role="status" aria-live="polite"><span aria-hidden="true"/><p>{loadingLabel}</p></section>}
       {failure&&<section className="load-error" role="alert"><h2>The city couldn’t start</h2><p>Undertone needs a browser with WebGL 2.</p><button onClick={()=>locationReload()}>Try again</button></section>}
       {game&&!overlay&&!loading&&<aside className="inner-weather" aria-label={`Inner weather: ${weatherName(feeling)}`}>
@@ -409,11 +447,27 @@ export function Signal() {
               <label className="setting"><span>Show dialogue instantly</span><input type="checkbox" checked={prefs.instantText} onChange={e=>setPrefs({...prefs,instantText:e.target.checked})}/></label>
             </fieldset>
             <dl className="keyboard-guide"><div><dt>Move</dt><dd>WASD or arrows</dd></div><div><dt>Look</dt><dd>Drag or Q / R</dd></div><div><dt>Jump</dt><dd>Space</dd></div><div><dt>Talk or use</dt><dd>E</dd></div><div><dt>Map / bag</dt><dd>M / I</dd></div></dl>
+            {!game&&<fieldset className="setting-section save-tools"><legend>Save file</legend>
+              <p>Carry your story to a new browser or address.</p>
+              <div className="sheet-actions">
+                <button disabled={!found} onClick={downloadSave}>Download save</button>
+                <button onClick={()=>savePicker.current?.click()}>Import save</button>
+              </div>
+              <input ref={savePicker} type="file" accept=".json,application/json" hidden onChange={e=>{
+                const file=e.target.files?.[0];e.target.value="";if(file)void openSave(file);
+              }}/>
+              {saveStatus&&<p role="status">{saveStatus}</p>}
+            </fieldset>}
             <button className="solid-button" onClick={()=>setOverlay(game?"pause":null)}>Back</button>
           </>}
           {overlay==="pause"&&<>
             <h2 id="sheet-title">Paused</h2>
             <div className="sheet-actions"><button className="solid-button" onClick={()=>setOverlay(null)}>Keep walking</button><button onClick={openMap}>City map</button><button onClick={()=>setOverlay("bag")}>Bag</button><button onClick={()=>setOverlay("settings")}>Settings</button><button onClick={home}>Save and return to title</button></div>
+          </>}
+          {overlay==="import"&&<>
+            <h2 id="sheet-title">Import this save?</h2>
+            <p>{found?"This will replace the story saved in this browser.":"Continue from this save on this device."}</p>
+            <div className="sheet-actions"><button className="solid-button" onClick={restoreSave}>Import story</button><button onClick={()=>{setImported(null);setOverlay("settings");}}>Cancel</button></div>
           </>}
           {overlay==="restart"&&<>
             <h2 id="sheet-title">Start a new adventure?</h2><p>This will replace your current adventure.</p>

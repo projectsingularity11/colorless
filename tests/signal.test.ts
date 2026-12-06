@@ -84,3 +84,19 @@ test("shop conversations change Inner weather once and survive a save round trip
   assert.equal(conversation("resident",high,"tea").choices,undefined);
   assert.equal(Object.keys(high.encounters).length,1);
 });
+
+test("the gait keeps planted steps and joins the swing without a velocity jump",async()=>{
+  const {gaitStep}=await import("../src/signal/motion");
+  for(const contact of [.475,.65]){
+    const step=(phase:number)=>gaitStep(phase,contact,1,.2);
+    const epsilon=.00001;
+    const leave=(step(contact).z-step(contact-epsilon).z)/epsilon;
+    const swing=(step(contact+epsilon).z-step(contact).z)/epsilon;
+    const landing=(step(0).z-step(1-epsilon).z)/epsilon;
+    assert.ok(Math.abs(leave-swing)<.001);
+    assert.ok(Math.abs(leave-landing)<.001);
+    assert.equal(step(contact).lift,0);
+    assert.equal(step(contact/2).lift,0);
+    assert.ok(Math.abs(step((contact+1)/2).lift-.2)<.0001);
+  }
+});

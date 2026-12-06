@@ -1,3 +1,4 @@
+import { gaitStep } from "./motion";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -300,7 +301,14 @@ function house(parent:T.Group, x:number,z:number,w:number,h:number,d:number,inde
     box(g,(i-(grid*2-1)/2)*panel,2.10,front+.37,panel-.006,.095,.73,cloth,.018,false,"cloth");
   }
   if(label)sign(g,label,"",0,2.56,front+.17,Math.min(w-1.13,3.50),.53,"#cbb78e",index%3===0?"#3d463d":index%3===1?"#4d3831":"#2e4843");
-  box(g,w*.27,h+.37,.12,.62,.39,.69,"#77763f",.07);
+  const cap=index%2===0?"#675e50":"#5e6860";
+  for(const side of [-1,1]){
+    box(g,side*(w*.5-.48),h+.32,-front+.49,.64,.18,.57,cap,.025,false,"stone");
+    box(g,side*(w*.5-.48),h+.46,-front+.49,.49,.19,.43,"#5b6257",.018);
+    for(let i=0;i<3;i++)box(g,side*(w*.5-.48),h+.396+i*.058,-front+.715,.33,.022,.019,"#9b9076",.006);
+    box(g,side*(w*.5-.23),.28,front+.13,.22,.47,.28,"#746453",.023,false,"stone");
+  }
+  box(g,w*.27,h+.37,.12,.62,.39,.69,cap,.07,false,"stone");
   return room ? [
     {x:x-(w+1.46)*.25,z,w:(w-1.46)*.5,d,height:h},
     {x:x+(w+1.46)*.25,z,w:(w-1.46)*.5,d,height:h},
@@ -435,17 +443,21 @@ export function buildCity(scene:T.Scene,detail=1) {
   }
 
   // Canal Garden is below a pink canopy, with a reflection channel and a boardwalk.
-  const water=box(set,-23.65,.037,-4.2,3.6,.045,17.5,"#526d6d",.22);
+  const water=box(set,-23.65,-.016,-4.2,3.6,.045,17.5,"#526d6d",.22);
   const canalWater=new T.MeshPhysicalMaterial({color:"#537474",metalness:.32,roughness:.23,clearcoat:.76,clearcoatRoughness:.20,envMapIntensity:1.12,bumpMap:grain("stone"),bumpScale:.03});
   water.material=canalWater;
-  for(let i=0;i<11;i++)box(set,-23.63+fixed(i)*1.7-.8,.069,-12+i*1.55,.50+fixed(i+6)*.9,.013,.033,"#9ad5e3",.012,true);
+  for(let i=0;i<11;i++)box(set,-23.63+fixed(i)*1.7-.8,.009,-12+i*1.55,.50+fixed(i+6)*.9,.013,.033,"#9ad5e3",.012,true);
   for(const [z,d] of [[-7.7,10.2],[3.32,6.9]]){
     box(set,-21.8,.22,z,.21,.43,d,"#8d8576",.055,false,"stone");
     blocks.push({x:-21.8,z,w:.21,d,height:.44});
   }
   blocks.push({x:-23.65,z:-7.55,w:3.5,d:10.7},{x:-23.65,z:2.24,w:3.5,d:4.45});
-  box(set,-23.7,.19,-1.2,4.75,.37,2.03,"#bb8e91",.12);
-  for(let i=-3;i<=3;i++)box(set,-23.7+i*.63,.379,-1.2,.055,.021,1.9,"#9d7391",.02);
+  box(set,-23.7,-.044,-1.2,4.75,.108,2.03,"#695c49",.03,false,"wood");
+  for(let i=-5;i<=5;i++){
+    const x=-23.7+i*.421;
+    box(set,x,.012,-1.2,.408,.016,2.02,i%3===0?"#9f8668":"#8a795f",.005,false,"wood");
+    for(const side of [-1,1])box(set,x,.022,-1.2+side*.86,.023,.006,.022,"#77705d",.004);
+  }
   lamp(set,-19.4,2);lamp(set,-18.8,-5.8,"#d2c4ff");
   wayfinding(set,"Canal Garden","Boardwalk",-15,-7.5,3.48,.86);
   for(const x of [-16.36,-13.64])blocks.push({x,z:-7.61,w:.16,d:.16,height:2.74});
@@ -502,7 +514,13 @@ export function buildCity(scene:T.Scene,detail=1) {
     const x=(i-1)*3.23;
     box(tram,x,.77,0,3.09,1.49,1.56,i===1?"#eca7bf":"#b5bce4",.32);
     box(tram,x,.48,.762,2.92,.15,.05,"#7b7fbd",.04);
-    for(let j=-1;j<=1;j++)box(tram,x+j*.76,1.04,.776,.58,.46,.036,"#fbdeaa",.075,true);
+    for(let j=-1;j<=1;j++){
+      box(tram,x+j*.76,1.04,.777,.60,.47,.041,"#6f7768",.052);
+      box(tram,x+j*.76,1.042,.806,.50,.363,.027,"#c8aa79",.047,true);
+      box(tram,x+j*.76,1.043,.824,.027,.363,.018,"#857a61",.008);
+    }
+    box(tram,x,1.54,-.1,1.93,.087,.80,"#747965",.04);
+    box(tram,x,1.62,-.1,.44,.083,.28,"#8d8169",.022);
     box(tram,x-.84,.13,0,.40,.26,1.1,"#636189",.08);
     box(tram,x+.84,.13,0,.40,.26,1.1,"#636189",.08);
   }
@@ -858,7 +876,7 @@ export function makeFlower(scene:T.Object3D, palette:FlowerColor, scale:number){
     return {dir,hip,calf,thigh,shoe};
   });
   root.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true;}});
-  return {root,body,leafs,head,eyeGroups,legs,smile,quietMouth,phase:0,weight:0};
+  return {root,body,leafs,head,eyeGroups,legs,smile,quietMouth,phase:0,weight:0,airBlend:0,gaitSpeed:0};
 }
 
 const knee = new T.Vector3();
@@ -870,36 +888,37 @@ function bone(object:T.Mesh,from:T.Vector3,to:T.Vector3) {
   object.quaternion.setFromUnitVectors(up,between.normalize());
 }
 export function pose(f:Flower,t:number,dt:number,speed:number,air:boolean,quiet:boolean){
-  const {phase,legs,body,head,leafs,eyeGroups}=f;
-  const run=T.MathUtils.clamp((speed-2.4)/2.5,0,1);
-  f.weight=T.MathUtils.lerp(f.weight,T.MathUtils.clamp(speed/1.3,0,1),1-Math.exp(-dt*14));
-  const walk=f.weight;
-  if(!air) f.phase=(phase+Math.min(1.92,speed/(2.20+run*.81))*dt)%1;
-  body.position.y=.65+(quiet?0:Math.sin(f.phase*Math.PI*4)*.028*walk)+ (air ? .025 : 0);
-  body.position.y-=run*.04;
-  body.rotation.x=air?-.13:walk*.06+run*.145;
-  head.rotation.z=quiet?0:Math.sin(f.phase*Math.PI*2)*walk*.063 + Math.sin(t*1.6)*.012;
-  head.rotation.x=air?.09:-.022*walk;
+  const {legs,body,head,leafs,eyeGroups}=f;
+  f.gaitSpeed=T.MathUtils.damp(f.gaitSpeed,speed,13,dt);
+  f.weight=T.MathUtils.damp(f.weight,T.MathUtils.clamp(speed/1.3,0,1),14,dt);
+  f.airBlend=T.MathUtils.damp(f.airBlend,air?1:0,air?19:20,dt);
+  const walk=f.weight, airborne=f.airBlend, gait=f.gaitSpeed;
+  const run=T.MathUtils.clamp((gait-2.4)/2.5,0,1);
+  f.phase=(f.phase+Math.min(1.92,gait/(2.20+run*.81))*dt*(1-airborne))%1;
+  const beat=f.phase*Math.PI*2, idle=quiet?0:(1-walk)*(1-airborne)*Math.sin(t*2.4);
+  body.position.y=.65+(quiet?0:Math.sin(beat*2)*.023*walk*(1-airborne))+.016*airborne-run*.036+idle*.007;
+  body.rotation.x=T.MathUtils.lerp(walk*.06+run*.145,-.13,airborne);
+  body.rotation.z=quiet?0:Math.sin(beat)*walk*(1-airborne)*.024;
+  head.rotation.z=quiet?0:Math.sin(beat)*walk*(1-airborne)*.048+idle*.012;
+  head.rotation.x=T.MathUtils.lerp(-.022*walk,.09,airborne);
   for(let i=0;i<legs.length;i++){
     const leg=legs[i];
-    const p=(f.phase+i*.5)%1;
     const contact=.65-run*.175;
-    const stance=p<contact;
-    const swing=(p-contact)/(1-contact);
-    const stride=(.41+Math.min(3.8,speed)*.19)*walk;
-    const step=stance ? stride*(.5-p/contact) : stride*(-.5+(swing*swing*(3-2*swing)));
-    const z=air ? (i===0?.23:-.06) : step;
-    const lift=air ? (i===0?.24:.12) : (stance ? 0 : Math.sin(swing*Math.PI)*(.095+run*.150)*walk);
+    const stride=(.41+Math.min(3.8,gait)*.19)*walk;
+    const {z:step,lift:stepLift,roll}=gaitStep((f.phase+i*.5)%1,contact,stride,(.105+run*.147)*walk);
+    const z=T.MathUtils.lerp(step,i===0?.23:-.06,airborne);
+    const lift=air?T.MathUtils.lerp(stepLift,i===0?.24:.12,airborne):stepLift*(1-airborne);
     leg.shoe.position.set(leg.dir*.142,lift,z);
-    leg.shoe.rotation.x=stance?0:Math.sin(swing*Math.PI*2)*(.22+run*.23);
+    leg.shoe.rotation.x=roll*(.20+run*.23)*(1-airborne);
     ankle.set(leg.dir*.142,.12+lift,z);
     leg.hip.y=body.position.y+.02;
     knee.copy(leg.hip).lerp(ankle,.52);
-    knee.z += .102+lift*.30;
+    knee.z+=.102+lift*.30;
     bone(leg.thigh,leg.hip,knee);bone(leg.calf,knee,ankle);
-    leafs[i].rotation.x=air?-.40:Math.sin(f.phase*Math.PI*2+i*Math.PI)*.54*walk;
-    leafs[i].rotation.z=air?leg.dir*.20:0;
+    leafs[i].rotation.x=T.MathUtils.lerp(Math.sin(beat+i*Math.PI)*.49*walk,-.40,airborne);
+    leafs[i].rotation.z=leg.dir*(airborne*.20+idle*.025);
   }
-  const blink=quiet?1:Math.max(.10,Math.min(1,Math.abs((t+f.root.id*.71)%4.84-4.68)*12));
+  const blinkTime=Math.abs((t+f.root.id*.71)%4.84-4.68);
+  const blink=quiet?1:1-.9*(1-T.MathUtils.smoothstep(blinkTime,.008,.102));
   eyeGroups.forEach(e=>e.scale.y=blink);
 }
