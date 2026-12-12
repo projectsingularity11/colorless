@@ -61,7 +61,7 @@ function grain(kind:Surface) {
 const materialsFor = (color: string, light = false, surface?:Surface) => {
   let m = materials.get(color + light + (surface??""));
   if (!m) {
-    m = new T.MeshStandardMaterial({ color, roughness: light ? .34 : .62, metalness: light ? .06 : .02, emissive: color, emissiveIntensity: light ? .52 : .025 });
+    m = new T.MeshStandardMaterial({ color, roughness: light ? .34 : .62, metalness: light ? .06 : .02, emissive: color, emissiveIntensity: light ? 2.1 : .016 });
     if(surface){
       m.map=grain(surface);
       if(surface!=="cloth"&&surface!=="leaf"){
@@ -80,7 +80,7 @@ export function gradeMaterials(open:number){
   for(const [m,base] of hues){
     const light=base.luma;
     m.color.copy(base.color).lerp(colorSample.setRGB(light*1.012,light,light*.981),.62-open*.56).multiplyScalar(.85+open*.11);
-    m.emissiveIntensity=base.emissive*(.25+open*.29);
+    m.emissiveIntensity=(m.map===textures.get("leaf")?.17:base.emissive)*(.25+open*.29);
   }
 }
 const unitLeg = new T.CylinderGeometry(.056,.064,1,9);
@@ -153,6 +153,33 @@ function wayfinding(parent:T.Group,title:string,label:string,x:number,z:number,w
   sign(parent,title,label,x,y,z,w,h,"#cfbd98","#343d36");
 }
 
+// Project the two rows of street lights into wet paving. Use the nearest
+// fixture in each row so the cost stays constant as the street extends.
+function wetStone(mat:T.MeshStandardMaterial){
+  mat.roughness=.32;
+  mat.metalness=.18;
+  mat.envMapIntensity=.28;
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader="varying vec3 pavingPoint;\n"+shader.vertexShader.replace("#include <worldpos_vertex>",
+      "#include <worldpos_vertex>\npavingPoint=(modelMatrix*vec4(transformed,1.)).xyz;");
+    shader.fragmentShader="varying vec3 pavingPoint;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+      vec2 street=pavingPoint.xz;
+      vec3 viewRay=normalize(cameraPosition-pavingPoint);
+      vec3 reflected=reflect(-viewRay,inverseTransformDirection(normal,viewMatrix));
+      float band=clamp(floor((9.9-street.y)/5.5+.5),0.,5.);
+      vec2 nearestLamp=vec2(sign(street.x)*5.1+.32,9.9-5.5*band);
+      vec2 offset=nearestLamp-street;
+      float pool=1./(1.+dot(offset,offset)*.58);
+      vec3 lamp=street.x<0.?vec3(.4,.79,1.):vec3(1.,.49,.16);
+      float shine=0.;
+      for(int i=0;i<6;i++){
+        vec3 toLight=normalize(vec3(offset.x,3.1,9.9-5.5*float(i)-street.y));
+        shine+=pow(max(0.,dot(toLight,reflected)),196.);
+      }
+      outgoingLight=outgoingLight*vec3(.34,.51,.78)+lamp*(pool*.13+shine*.19);
+      #include <opaque_fragment>`);
+  };
+}
 function paving(parent:T.Group){
   const tiles=[
     {x:0,z:1,w:55,d:6.4,color:"#4c534d",surface:"asphalt"},
@@ -186,6 +213,7 @@ function paving(parent:T.Group){
     geom.setAttribute("position",new T.Float32BufferAttribute(pos,3));
     geom.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
     geom.computeVertexNormals();
+    if(mat.map!==grain("grass"))wetStone(mat);
     const mesh=new T.Mesh(geom,mat);mesh.userData.ground=true;parent.add(mesh);
   }
 }
@@ -267,7 +295,7 @@ function house(parent:T.Group, x:number,z:number,w:number,h:number,d:number,inde
       const col=(i-(grid-1)/2)*(w/grid);
       const amber = fixed(i+index*9+y)>.53;
       box(g,col,y,front+.035,.99,.79,.17,"#545277",.055);
-      box(g,col,y,front+.13,.81,.63,.06,amber?"#bc9764":"#789698",.05,amber);
+      box(g,col,y,front+.13,.81,.63,.06,amber?"#ffbf79":"#466080",.05,amber);
       box(g,col,y,front+.17,.055,.66,.037,"#68688d",.01);
       box(g,col,y-.42,front+.13,1.05,.105,.28,trim,.05);
     }
@@ -315,7 +343,7 @@ function house(parent:T.Group, x:number,z:number,w:number,h:number,d:number,inde
     {x,z:z-front+.12,w:1.46,d:.23,height:2.28},
   ] : [{x,z,w,d,height:h}];
 }
-function lamp(root:T.Group,x:number,z:number,c="#ffe5ad"){
+function lamp(root:T.Group,x:number,z:number,c="#95e5ff"){
   const g=group(root,x,0,z);
   box(g,0,.20,0,.42,.4,.42,"#5c5687",.11);
   box(g,0,1.66,0,.11,3.3,.11,"#594d80",.045);
@@ -536,8 +564,8 @@ export function buildCity(scene:T.Scene,detail=1) {
     blocks.push(...house(set,x,z,w,h,d,n,label??undefined,room));
   }
   const horizon=group(scene);
-  const nearStone=["#52615d","#596666","#655f59","#566461"];
-  const farStone=["#606e6d","#626b6c","#676b68","#69706b"];
+  const nearStone=["#203245","#344254","#253344","#24374b"];
+  const farStone=["#2b394b","#384556","#23384e","#394256"];
   for(let side=0;side<4;side++)for(let row=0;row<3;row++){
     const range=[43,70,102][row], frontage=row===0?8.4:11.7;
     const sideAxis=side%2===0,signOfSide=side<2?-1:1;
@@ -548,20 +576,24 @@ export function buildCity(scene:T.Scene,detail=1) {
       const depth=range+fixed(n+23)*6.7;
       const x=sideAxis?across:signOfSide*depth,z=sideAxis?signOfSide*depth:across;
       if(row===0&&!sideAxis&&Math.abs(z+12.4)<5.2)continue;
-      const height=9+row*5+fixed(n+17)*(row===0?12:19),width=(row===0?4.7:5.7)+fixed(n+7)*3.4;
+      const height=7+row*6+fixed(n+17)*(row===0?15:34),width=(row===0?4.7:5.7)+fixed(n+7)*3.4;
       const groupAt=group(horizon,x,0,z);
       if(!sideAxis)groupAt.rotation.y=signOfSide<0?Math.PI*.5:-Math.PI*.5;
       else if(signOfSide>0)groupAt.rotation.y=Math.PI;
       const color=(row===0?nearStone:farStone)[Math.floor(fixed(n+12)*4)];
       const part=(px:number,py:number,pz:number,w:number,h:number,depth:number,tone:string)=>{
-        box(groupAt,px,py,pz,w,h,depth,tone,0).userData.distant=true;
+        box(groupAt,px,py,pz,w,h,depth,tone,0,tone==="#efbb78"||tone==="#73c1df").userData.distant=true;
       };
       part(0,height*.45,0,width,height*.90,5.8,color);
       part(width*.07,height*.92,-.26,width*.73,height*.15,4.62,color);
-      if(row<2)for(let floor=2;floor<height*.8;floor+=2.1){
-        const lit=fixed(n+floor)>.67;
-        part(0,floor,2.912,width*.68,.19,.028,lit?"#9d8d6f":"#465955");
+      for(let floor=2;floor<height*.88;floor+=1.52){
+        for(let bay=-2;bay<=2;bay++){
+          const occupied=fixed(n+floor+bay*31);
+          if(occupied<.49)continue;
+          part(bay*width*.18,floor,2.918,width*.12,.48,.042,occupied>.81?"#efbb78":"#73c1df");
+        }
       }
+      if(n%4===0)part(0,height*.9,2.94,width,.105,.08,n%3?"#73c1df":"#efbb78");
       if(fixed(n+11)>.48)part(width*.18,height*1.04,-.42,.17,height*.13,.18,"#74776f");
     }
   }
@@ -785,7 +817,7 @@ export function buildRooms(scene:T.Scene,keys:Room[]=roomKeys,detail=1){
 export type Flower = ReturnType<typeof makeFlower>;
 export type FlowerColor = { petals:string; petalsLight:string; face:string; stem:string; gear:string; count:number };
 export const flowerPalette: Record< Ward | "sonia",FlowerColor> = {
-  sonia:{ petals:"#f7b64f",petalsLight:"#ffe68b",face:"#ffdd82",stem:"#739c78",gear:"#5a635b",count:8 },
+  sonia:{ petals:"#f7b64f",petalsLight:"#ffe68b",face:"#ffdd82",stem:"#739c78",gear:"#295065",count:14 },
   canal:{ petals:"#db759f",petalsLight:"#ffb9cd",face:"#ffc437",stem:"#6ca59e",gear:"#865b95",count:6 },
   market:{ petals:"#e87767",petalsLight:"#ffb05f",face:"#c2ca7a",stem:"#7ca88c",gear:"#b0637d",count:9 },
   station:{ petals:"#8479c4",petalsLight:"#c6aafa",face:"#d6b9df",stem:"#81a7a2",gear:"#586391",count:7 },
@@ -820,11 +852,13 @@ export function makeFlower(scene:T.Object3D, palette:FlowerColor, scale:number){
   });
 
   const head=group(body,0,.84,.006);
+  const rays:T.Group[]=[];
   for(let i=0;i<count;i++){
     const angle=i*Math.PI*2/count;
     const petal=group(head,Math.sin(angle)*.36,Math.cos(angle)*.36,-.022+(i%3)*.014);
     petal.rotation.z=-angle;
     petal.rotation.x=(i%3-1)*.115;
+    rays.push(petal);
     const shape=new T.Shape();
     shape.moveTo(-.054,0);
     shape.bezierCurveTo(-.16,.085,-.24,.22,-.207,.351);
@@ -835,11 +869,17 @@ export function makeFlower(scene:T.Object3D, palette:FlowerColor, scale:number){
     const points=g.getAttribute("position");
     for(let n=0;n<points.count;n++){
       const y=points.getY(n);
-      points.setZ(n,points.getZ(n)-.10*y*y/.25);
+      const x=points.getX(n),u=y/.55;
+      // A cupped blade with a raised midrib and a curled tip.
+      const taper=count>=12?.64-.23*u:count===7?.92-.4*u:count===9?.84:1;
+      points.setX(n,x*taper);
+      points.setZ(n,points.getZ(n)+x*x*1.45-.14*u*u+.028*Math.cos(x*18)*u);
     }
     g.computeVertexNormals();
-    const mesh=new T.Mesh(g,materialsFor(i%3===0?petalsLight:color,false,"leaf"));
-    mesh.scale.set(count===9?.84:1,.95+(i%4)*.025,1);petal.add(mesh);
+    const petalMat=materialsFor(i%3===0?petalsLight:color,false,"leaf");
+    petalMat.roughness=.43;
+    const mesh=new T.Mesh(g,petalMat);
+    mesh.scale.set(1,(count===7&&i%2?.66:count===6?.84:1)*(.89+(i%4)*.047),.76);petal.add(mesh);
   }
   sphere(head,0,0,.065,.446,.422,.27,face);
   sphere(head,0,-.015,.205,.346,.326,.165,face);
@@ -876,7 +916,7 @@ export function makeFlower(scene:T.Object3D, palette:FlowerColor, scale:number){
     return {dir,hip,calf,thigh,shoe};
   });
   root.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true;}});
-  return {root,body,leafs,head,eyeGroups,legs,smile,quietMouth,phase:0,weight:0,airBlend:0,gaitSpeed:0};
+  return {root,body,leafs,head,rays,eyeGroups,legs,smile,quietMouth,phase:0,weight:0,airBlend:0,gaitSpeed:0};
 }
 
 const knee = new T.Vector3();
@@ -918,6 +958,9 @@ export function pose(f:Flower,t:number,dt:number,speed:number,air:boolean,quiet:
     leafs[i].rotation.x=T.MathUtils.lerp(Math.sin(beat+i*Math.PI)*.49*walk,-.40,airborne);
     leafs[i].rotation.z=leg.dir*(airborne*.20+idle*.025);
   }
+  f.rays.forEach((ray,i)=>{
+    ray.rotation.x=(i%3-1)*.115+airborne*.32+(quiet?0:.038*Math.sin(t*2.3+i*.72)+.05*walk*Math.sin(beat+i));
+  });
   const blinkTime=Math.abs((t+f.root.id*.71)%4.84-4.68);
   const blink=quiet?1:1-.9*(1-T.MathUtils.smoothstep(blinkTime,.008,.102));
   eyeGroups.forEach(e=>e.scale.y=blink);

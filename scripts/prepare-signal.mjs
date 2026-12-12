@@ -43,6 +43,9 @@ async function icon() {
   }
   return sharp(bytes,{raw:{width:size,height:size,channels:4}}).png().toBuffer();
 }
+// Greg Zaal, Shanghai Bund, Poly Haven (CC0). Keep the full sphere for reflections.
+const bund=()=>download("https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/shanghai_bund.jpg","8976e91394c6594b76f0cac3f7e0b667ff50dd6b035b5b9ada7e1da84478f589");
+await stage("bund.webp",async()=>sharp(await bund()).resize(4096).webp({quality:88}).toBuffer());
 await Promise.all([
   ...downloads.map(([name,url,sha])=>stage(name,()=>download(url,sha))),
   stage("icon.png",icon),

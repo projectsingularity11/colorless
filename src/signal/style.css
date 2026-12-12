@@ -232,6 +232,50 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #d3ad
   .field-nav button{padding-inline:7px}
 }
 
+
+/* Blue hour. The city stays visible through the radio interface. */
+.signal{--display:Hanken,system-ui,sans-serif;--paper:#eef5f6;--gold:#ffbc87;--rule:#83b5c94d;--overlay:#0a1824;color:var(--paper)}
+.title-scene{background:#040912}
+.title-scene:before{content:"";position:absolute;inset:0;background:linear-gradient(#030d1c80,#0813264d 39%,#030713e8 81%),url('/signal/bund.webp') 67% 48% / auto max(210vh,128vw) no-repeat;animation:appear 1.8s .35s both}
+.title-content{width:96%;transform:translate(-50%,-50%)}
+.title-content h1[data-ink]{font:700 clamp(36px,9.8vw,154px)/1 Hanken,sans-serif;text-transform:uppercase;letter-spacing:.035em;color:#fff3e3;text-shadow:0 3px 30px #071328}
+.start-menu button{font-weight:650;letter-spacing:.035em;color:white;text-shadow:0 2px 6px #030813}
+.start-menu button:disabled{color:#abb7c3}
+.start-menu button:focus-visible,.start-menu button:hover:not(:disabled){color:#ffd19d;border-color:transparent}
+.walking:after{height:32%;background:linear-gradient(transparent,#020c1abf)}
+.inner-weather,.walk-display,.field-nav,.interact,.dialogue-window,.sheet{border:0;box-shadow:none;background:#071524eb;color:var(--paper)}
+.inner-weather,.walk-display{background:linear-gradient(95deg,#041222ed 60%,#04122296);border-left:3px solid #7adade}
+.inner-weather .weather-label,.where,.speaker{font:750 12px/1.3 Hanken,sans-serif;text-transform:uppercase;letter-spacing:.14em;color:#92edef}
+.inner-weather strong,.guidance span,.sheet p,.sheet-actions button,.field-nav button,.answer{color:#d3e5ee}
+.weather-line{height:4px;box-shadow:none;background:#31435c}
+.weather-fill{background:linear-gradient(90deg,#619ab7,#70e4e3,#ffb279)}
+.weather-line i{background:white;border:0;width:3px;height:10px;transform:none}
+.guidance strong{font-weight:700;color:#fff5e7;letter-spacing:-.02em}
+.field-nav button+button{border-color:var(--rule)}
+.interact,.dialogue-window{border-left:3px solid var(--gold)}
+.interact kbd,.advance,.sheet .solid-button,.setting-section legend{color:var(--gold);border-color:#bf926c}
+.dialogue-window{width:min(720px,92vw);background:#06111ff5;padding:19px clamp(18px,3vw,34px) 13px}
+.speaker{font-size:14px}
+.speaker i{height:12px;width:3px;transform:none}
+.dialogue-window p{line-height:1.39;font-weight:520}
+.answer.chosen,.answer:hover{background:#19344a;color:#ffcd95;padding-left:10px}
+
+.sheet{border-top:2px solid #80e1e1;background:#081728fa}
+.sheet h2{font-weight:700;letter-spacing:-.04em}
+.setting select,.jump-touch,.joystick{background:#112b42;border-color:#79bdc7;color:#e6f5f7}
+.setting input{accent-color:#75e9e5}
+.veil{background:#020912ad}
+.loading-screen{background:#071321;color:#e9f3fb}
+.loading-screen span{border-color:#244a60;border-top-color:#78e8f1}
+.map-area{filter:hue-rotate(119deg) saturate(.68)}
+@media(max-width:600px){
+  .inner-weather{min-width:145px;padding:8px 10px 10px}
+  .inner-weather .weather-label,.where{font-size:10px;letter-spacing:.07em}
+  .field-nav button{padding-inline:7px}
+  .dialogue-window{bottom:14px}
+}
+@media(prefers-reduced-motion:reduce){.title-scene:before{animation:none}}
+.low-motion.title-scene:before{animation:none}
 .door-light{position:absolute;inset:0;z-index:2;background:#181e19;pointer-events:none;animation:door-light .26s ease-out both}
 @keyframes door-light{0%{opacity:.79}100%{opacity:0}}
 .save-tools p{margin:6px 0;color:#d5c7aa}

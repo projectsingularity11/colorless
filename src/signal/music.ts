@@ -7,6 +7,17 @@ export class Score {
   private duck = 1;
   private talking = false;
 
+  private effect?:HTMLAudioElement;
+
+  cue(name:"door"|"paper"){
+    if(this.volume<=0||document.hidden)return;
+    this.effect?.pause();
+    const sound=this.effect=new Audio("/vendor/audio/"+name+".mp3");
+    sound.volume=this.volume*(name==="door"?.24:.16);
+    sound.playbackRate=name==="door"?.94:1.18;
+    void sound.play().catch(()=>{});
+  }
+
   start() {
     if (document.hidden || this.volume <= 0) return;
     if (!this.track) {
@@ -20,6 +31,7 @@ export class Score {
 
   set(volume: number, dialog: boolean) {
     this.volume = volume;
+    if(!volume)this.effect?.pause();
     this.talking = dialog;
   }
 
@@ -39,6 +51,7 @@ export class Score {
   };
 
   stop() {
+    this.effect?.pause();
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.last = 0;

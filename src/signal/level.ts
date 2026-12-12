@@ -60,6 +60,7 @@ export interface Progress {
   checkedIn:boolean;
   checkpoint?:Checkpoint;
   ending:number|null;
+  privateTake?:boolean;
   stage:number;
   coins:number;
   items:Item[];
@@ -91,7 +92,7 @@ export function decodeProgress(value:any):Progress|null{
     (Object.hasOwn(itemNames,item)||shopKeys.some(key=>item===`shop-${key}`&&shops[key].stock))))]:[];
   const delivered=errandKeys.filter(key=>Array.isArray(value.delivered)&&value.delivered.includes(key));
   const errand=errandKeys.find(key=>key===value.errand&&!delivered.includes(key))??null;
-  return {met,lit,checkedIn,ending,...(checkpoint?{checkpoint}:{}),coins,items,errand,delivered,weather:Number.isFinite(value.weather)?clampWeather(value.weather):ending!==null?76:checkedIn?38:steadyWeather,encounters:readEncounters(value.encounters),
+  return {met,lit,checkedIn,ending,...(value.privateTake===true?{privateTake:true}:{}),...(checkpoint?{checkpoint}:{}),coins,items,errand,delivered,weather:Number.isFinite(value.weather)?clampWeather(value.weather):ending!==null?76:checkedIn?38:steadyWeather,encounters:readEncounters(value.encounters),
     stage:ending!==null?stages.finished:Number.isInteger(value.stage)&&value.stage>=0&&value.stage<stages.finished?value.stage:checkedIn?1:0};
 }
 
@@ -103,20 +104,20 @@ const sonia=(text:string)=>line("Sonia",text);
 const reply=(text:string,speaker:string,response:string)=>({text,reply:line(speaker,response)});
 const counter={x:0,z:-2.58};
 export const story:Beat[]=[
-  {id:"dispatch",goal:"Check in at the signal booth",hint:"Follow the brass lights across the square.",point:dispatch,lines:[
-    sonia("First shift. Mina said I could borrow her little recorder for the evening bulletin. Maybe I’ll start with the tram bell."),
-    line("Signal booth","Before you go, tell us how you’re doing."),
-    sonia("Excited. Also scared I’ll forget what I’m saying halfway through. Can it be both?"),
-    line("Signal booth","One answer, please. Hold your smile until the light turns green."),
-    sonia("I’m fine."),
-    line("Signal booth","Filed as your evening bulletin. Both neighborhoods will hear the recording at last bell."),
-    sonia("Wait. I thought that was just the check-in."),
+  {id:"dispatch",goal:"Check in at the signal booth",hint:"Follow the brass lights. Hold jump to glide.",point:dispatch,lines:[
+    sonia("They put my name on the evening rota in ink. Wait till Mum hears me give the last train times."),
+    line("Signal booth","Evening crew, sound check. Sonia, can you cover the early shift again tomorrow?"),
+    sonia("Tomorrow? I’ve done six in a row. I was going to ask if—"),
+    line("Signal booth","Sorry, we’re running late. You all right to do it?"),
+    sonia("I’m fine. Put me down for it."),
+    line("Signal booth","Thanks. That sounded great. We’ll run it under the volunteer appeal tonight. Both banks, after the weather."),
+    sonia("I took the headset off and I was still smiling. My jaw hurt."),
   ]},
   {id:"canal",goal:"Find Mina at Canal Garden",hint:"Ask about the recorder before the last bell.",point:wards.canal.home,lines:[
     line("Mina","You came. Good. I told everyone I was fine carrying both crates, so of course everybody left."),
-    sonia("The booth just scheduled my voice for tonight. It’s going to tell the city I’m fine."),
-    line("Mina","It used to give us the tape back. Mine is in the Tea Stand. The owner promised she’d keep it under the kettle."),
-    line("Mina","I don’t want the whole city to hear my bad day. I do want someone in this garden to know why I dropped the crate."),
+    sonia("I said yes again. They’re using the sound check for the appeal. Mum’s going to hear it and think I’m sleeping."),
+    line("Mina","I thought you liked mornings. I’ve been telling them to give you mine. God, Sonia. How long?"),
+    line("Mina","All right. My old spool’s under the kettle at the Tea Stand. Play the end at the garden relay. Just here, please."),
   ]},
   {id:"room-note",goal:"Pick up Mina’s spool at the Tea Stand",hint:"Enter the Tea Stand and check the counter.",point:rooms.tea.entry,room:"tea",lines:[
     line("Tea Stand","Mina left this spool. Could you carry the empty tin back to her light? I put three coins in it for the errand."),
@@ -125,7 +126,7 @@ export const story:Beat[]=[
   ]},
   {id:"relay-canal",goal:"Play the spool at the garden relay",hint:"Use the panel beside the platform or jump up to it.",point:wards.canal.relay,lines:[
     line("Mina’s tape","I’m by the canal. A crate split open. If anyone’s still out, can you bring a bag?"),
-    sonia("There’s a breath here before she asks. I’m leaving it in."),
+    sonia("I was standing right there. I heard that crate go. I thought if she needed me she’d say something."),
     line("Garden speaker","Local playback ready. Network playback requires an open circuit."),
     sonia("The original notice carries the city’s stamp. Paper & Post should know whether I’m allowed to change it."),
   ]},
@@ -159,14 +160,14 @@ export const story:Beat[]=[
   ]},
   {id:"station",goal:"Show Iris the Quay Line card",hint:"Look for Iris below the station canopy.",point:wards.station.home,lines:[
     line("Iris","Sonia. You’re peeling the lining off that card with your thumbnail."),
-    sonia("If I record over it, they’ll know I lied the first time."),
-    line("Iris","I used to say ‘doing well’ on the Quay. I still do, sometimes. Want me to hear this take before anyone else?"),
-    sonia("Yes. Could you just tell me what you hear?"),
+    sonia("I spent twenty minutes in the station toilet yesterday. I turned the dryer on every time I started crying."),
+    line("Iris","I was outside. I thought you wanted me to go away. I should’ve knocked."),
+    sonia("Will you stay on the line while I make the new tape? Don’t tell me how I sound. Just stay."),
     line("Iris","I can do that. The doors are on the west platform. I’ll listen from here."),
   ]},
   {id:"board",goal:"Board the Quay Line",hint:"Follow the brass lights to the west platform.",point:rail,lines:[]},
   {id:"room-note",goal:"Ride to Lowwater Quay",hint:"Walk through the carriage and use the arrival handle.",point:{x:0,z:-2.58},room:"car",lines:[
-    sonia("For once there’s no speaker telling me how the ride is supposed to feel."),
+    sonia("In the glass I can see my mouth practising the nice version. Even with nobody in the carriage."),
     line("Train conductor","Lowwater Quay. Doors on the water side. Take your time getting off."),
   ]},
   {id:"quay-locker",goal:"Find a blank cassette by the east railing",hint:"Look for the lit cabinet across the boardwalk.",point:quayLocker,room:"quay",lines:[
@@ -175,15 +176,17 @@ export const story:Beat[]=[
     sonia("I could leave my name off. I don’t want to."),
   ]},
   {id:"room-note",goal:"Record a new bulletin at Lowwater",hint:"Follow the quay lights to the recording desk.",point:quayDesk,room:"quay",lines:[
-    sonia("This is Sonia at Lowwater. This morning I said I was fine because I wanted to get through the gate."),
-    sonia("I was excited. I was scared. After the gate I was angry, and I didn’t want anybody to hear that part."),
-    line("Iris · on the return line","I can hear you. Do you want to do another take?"),
-    sonia("No. Leave this one. Leave the breath at the beginning, too."),
+    sonia("Sonia here. Last train from Lowwater leaves at eleven forty. Tomorrow’s six o’clock shift is open."),
+    sonia("I said I’d do it. I can’t. Yesterday I fell asleep on the train and woke up back where I started."),
+    line("Iris · on the return line","I’m here. There’s a clean cut after “open”. Do you want the rest to go out too?"),
+  ],choices:[
+    reply("Keep the whole take","Iris · on the return line","All right. I’ll meet you at the tower. I can take the six, but I need you to show me the switches."),
+    reply("Just the times. The rest was for you.","Iris · on the return line","I’ve stopped the tape. Can I call you tomorrow? After lunch, I mean."),
   ]},
   {id:"exit-room",goal:"Take the train back to Signal Square",hint:"Use the return gate at the near end of the quay.",point:quayGate,room:"quay",lines:[]},
   {id:"tower",goal:"Play the new bulletin at Lantern Tower",hint:"Bring the recording to the desk at the foot of the tower.",point:{x:0,z:tower.z+1.7},lines:[
     line("Lantern Tower","Replace the scheduled evening bulletin?"),
-    sonia("Yes. Both neighborhoods. Then leave the channel open for a minute."),
+    sonia("Yes. And take my name off tomorrow morning. I’ll wait for you to get a pen."),
   ],choices:[reply("Leave the channel open","Mina · over the line","I’m still at the canal. Someone brought a bag. Whoever you are, I saved you a cup."),reply("Stay by the microphone","Tory · over the line","Someone came to help with the shutter. We ate the soup on the steps."),reply("Listen for the Quay","Iris · over the line","I heard you all the way down the platform. I’m still here.")]},
 ];
 export const epilogue=[
@@ -227,7 +230,17 @@ function offer(p:Progress,room:Room|null):Errand|undefined {
 const souvenir=(room:Room|null):room is keyof typeof shops=>!!room&&room in shops&&!!rooms[room].stock;
 export function conversation(id:TargetId,p:Progress,room:Room|null=null):Exchange{
   if(id==="resident"&&hasResident(room))return residentExchange(room,p.encounters);
-  if(isBeat(p,id,room))return story[p.stage];
+  if(isBeat(p,id,room)){
+    if(p.stage===stages.broadcast&&p.privateTake)return {
+      lines:[line("Lantern Tower","I’ve got the train times. Where’s the appeal?"),sonia("I didn’t agree to the appeal. Wipe the sound check. And I can’t come in tomorrow.")],
+      choices:[
+        reply("Call Mina","Mina","I’ll come round after I close. Can you leave the stair light on?"),
+        reply("Call Tory","Tory","I’ve got soup left. Bring two bowls. The stall ones all leak."),
+        reply("Call Iris","Iris","I’ve crossed your name out. No, I haven’t put mine there. Let them ring round."),
+      ]
+    };
+    return story[p.stage];
+  }
   if(id==="room-note"&&room){
     const parcel=p.errand&&errands[p.errand].destination===room?errands[p.errand]:null;
     if(parcel)return {lines:[line(rooms[room].name,`You have ${parcel.parcel}. Thank you for taking the long way around. Here are two coins for the walk.`)]};
@@ -283,7 +296,7 @@ export function complete(p:Progress,id:TargetId,room:Room|null,choice?:number):P
   if(p.stage===stages.route)carry("route");
   if(p.stage===stages.ride)light("station");
   if(p.stage===stages.locker)carry("blank");
-  if(p.stage===stages.record)carry("recording");
+  if(p.stage===stages.record){carry("recording");if(choice===1)next.privateTake=true;}
   if(p.stage===stages.broadcast)next.ending=choice!;
   next.weather=clampWeather(p.weather+weatherAfter(p.stage,next.ending!==null));
   return next;

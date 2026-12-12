@@ -22,10 +22,11 @@ const deltaAngle=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 function skyline(scene:T.Scene) {
   const atmosphere=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,depthTest:false,
-    uniforms: { dawn:{value:0}, top:{value:new T.Color("#7a83ce")}, horizon:{value:new T.Color("#e7b8b8")} },
+    uniforms: { skyline:{value:new T.TextureLoader().load("/signal/bund.webp")}, dawn:{value:0}, top:{value:new T.Color("#7a83ce")}, horizon:{value:new T.Color("#e7b8b8")} },
     vertexShader:`varying vec3 ray; void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
       varying vec3 ray;
+      uniform sampler2D skyline;
       uniform float dawn;
       uniform vec3 top;
       uniform vec3 horizon;
@@ -38,6 +39,9 @@ function skyline(scene:T.Scene) {
         c+=vec3(.105,.068,.023)*pow(l,11.);
         c+=vec3(.16,.099,.035)*pow(l,38.)*(.6+dawn*.4);
         c+=vec3(.24,.16,.073)*smoothstep(.995,.998,l);
+        vec2 uv=vec2(atan(d.z,d.x)*.15915494+.5,asin(clamp(d.y,-1.,1.))*.31831+.505);
+        vec3 photo=pow(texture2D(skyline,uv).rgb,vec3(2.2));
+        c=mix(c,photo*vec3(.68,.81,1.04),.86);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
@@ -101,6 +105,8 @@ export class CityEngine {
   private heading=0;
   private rise=0;
   private lastGround=0;
+  private soar=0;
+  private lifted=false;
   private jumpIntent=-1;
   private pendingJump=-Infinity;
   private onGround=true;
@@ -135,11 +141,15 @@ export class CityEngine {
       this.scene.environment=this.reflectionTarget.texture;
       softbox.dispose();capture.dispose();
     }
-    this.scene.fog=new T.FogExp2("#858d86",.0115);
+    this.scene.fog=new T.FogExp2("#263753",.009);
     this.sky=skyline(this.scene);
     this.dust=atmosphereBits(this.scene);
-    this.ambient=new T.HemisphereLight("#e5e6de","#7f7767",1.72);
+    this.ambient=new T.HemisphereLight("#99b8f1","#79657b",1.72);
     this.scene.add(this.ambient);
+    const keyLight=new T.PointLight("#ffc68a",4.2,3.8,1.5);
+    keyLight.position.set(-1,1.7,-1);
+    this.camera.add(keyLight);
+    this.scene.add(this.camera);
     this.sun=new T.DirectionalLight("#f6e9d5",2.93);
     this.sun.position.set(-22,38,16);
     this.sun.target.position.set(0,0,-5);
@@ -150,7 +160,7 @@ export class CityEngine {
     this.sun.shadow.camera.far=88;this.sun.shadow.normalBias=.035;this.sun.shadow.bias=-.00035;
     this.sun.shadow.intensity=.69;
     this.scene.add(this.sun,this.sun.target);
-    const rim=new T.DirectionalLight("#bac1be",.66);rim.position.set(27,12,-26);this.scene.add(rim);
+    const rim=new T.DirectionalLight("#6ed7ff",1.65);rim.position.set(27,12,-26);this.scene.add(rim);
     this.city=buildCity(this.scene,this.shadeLow?.47:1);
     this.interiors=buildRooms(this.scene,[]);
     this.sonia=makeFlower(this.scene,flowerPalette.sonia,.81);
@@ -170,7 +180,7 @@ export class CityEngine {
     const key=`${q.scale}:${q.fps}:${q.shadows}`;
     if(key===this.qualityKey)return;
     this.qualityKey=key;
-    this.resolution=q.scale==="auto"?this.shadeLow?.55:Math.min(devicePixelRatio,1.35):q.scale/100;
+    this.resolution=q.scale==="auto"?this.shadeLow?.67:Math.min(devicePixelRatio,1.35):q.scale/100;
     this.frameLimit=q.fps==="auto"?this.shadeLow?24:60:q.fps;
     this.nextRender=0;
     this.renderer.setPixelRatio(this.resolution);
@@ -254,8 +264,8 @@ export class CityEngine {
     this.showRoom(stored?.room??null);
     this.place(stored&&walkable(stored,0,this.bounds)?stored:stored?.room?{x:0,z:3.55,room:stored.room}:{...spawn,room:null},stored?.room?Math.PI:0);
     this.motion.set(0,0);
-    this.yaw=this.room?Math.PI:.07;this.orbitYaw=this.yaw;this.pitch=.31;this.rise=0;
-    this.onGround=true;this.pendingJump=-Infinity;
+    this.yaw=this.room?Math.PI:.07;this.orbitYaw=this.yaw;this.pitch=this.room?.31:.145;this.rise=0;
+    this.soar=0;this.lifted=false;this.onGround=true;this.pendingJump=-Infinity;
     this.jumpIntent=this.hooks.read().controls.jump;
     this.roomLock=this.time;
     this.aim.copy(this.pos).add(v(0,1.06,0));
@@ -272,7 +282,7 @@ export class CityEngine {
     const {keys,thumb,orbit,jump}=state.controls;
     if(allowed && (orbit.x||orbit.z)){
       this.yaw-=orbit.x*.0054*state.quality.sensitivity;
-      this.pitch=clamp(this.pitch+orbit.z*.0035*state.quality.sensitivity,.14,.78);
+      this.pitch=clamp(this.pitch+orbit.z*.0035*state.quality.sensitivity,-.09,.78);
     }
     orbit.x=orbit.z=0;
     const turn=Number(keys.has("r"))-Number(keys.has("q"));
@@ -280,7 +290,10 @@ export class CityEngine {
     const forward=allowed?Number(keys.has("w")||keys.has("arrowup"))-Number(keys.has("s")||keys.has("arrowdown"))-thumb.z:0;
     const right=allowed?Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft"))+thumb.x:0;
     const norm=Math.max(1,Math.hypot(forward,right));
-    const pace=keys.has("shift")?5.55:4.22;
+    const outdoor=!this.room||this.room==="quay";
+    const spread=allowed&&outdoor&&!this.onGround&&keys.has(" ");
+    this.soar=T.MathUtils.damp(this.soar,spread?1:0,spread?8:14,dt);
+    const pace=(keys.has("shift")?5.55:4.22)+this.soar*3.8;
     const wantX=(Math.cos(this.yaw)*right-Math.sin(this.yaw)*forward)*pace/norm;
     const wantZ=(-Math.sin(this.yaw)*right-Math.cos(this.yaw)*forward)*pace/norm;
     const acceleration=1-Math.exp(-dt*(this.onGround?15:5.8));
@@ -300,7 +313,7 @@ export class CityEngine {
     if(this.onGround)this.lastGround=this.walkTime;
     if(this.pendingJump>=this.walkTime && (this.onGround || this.walkTime-this.lastGround<.10)){
       this.pendingJump=-Infinity;this.lastGround=-Infinity;
-      this.rise=4.12;this.onGround=false;
+      this.lifted=false;this.rise=4.12;this.onGround=false;
     }
     const blocks=this.bounds;
     const clear=(x:number,z:number,y:number)=>walkable({x,z},y,blocks) &&
@@ -310,8 +323,14 @@ export class CityEngine {
     let distance=0;
     for(let i=0;i<steps;i++){
       const old=this.pos.y;
-      const next=old+this.rise*slice-6.1*slice*slice;
-      this.rise-=12.2*slice;
+      // A single updraft per takeoff. Releasing folds the leaves immediately.
+      if(spread&&!this.lifted&&this.rise<1.3&&this.rise>0){
+        this.rise=5.25;this.lifted=true;
+      }
+      const gravity=spread&&this.rise<=0?3.8:12.2;
+      this.rise-=gravity*slice;
+      if(spread)this.rise=Math.max(-1.37,this.rise);
+      const next=old+(this.rise+gravity*slice*.5)*slice;
       const {x,z}=this.pos;
       const foot=Math.max(old,next);
       if(clear(x+this.motion.x*slice,z,foot))this.pos.x+=this.motion.x*slice;
@@ -480,6 +499,12 @@ export class CityEngine {
     flower.smile.visible=!state.masked&&state.progress.weather>=55;
     flower.quietMouth.visible=!flower.smile.visible;
     pose(flower,this.time,dt,speed,!this.onGround,state.reduced);
+    flower.body.rotation.x+=this.soar*.44;
+    flower.head.rotation.x-=this.soar*.36;
+    flower.leafs.forEach((leaf,i)=>{
+      leaf.scale.set(1+this.soar*1.04,1+this.soar*.46,1);
+      leaf.rotation.z+=(i?1:-1)*this.soar*(-.51);
+    });
     if(!flower.smile.visible)flower.head.rotation.x+=.085;
     this.patrol(state,dt);
     const indoor=this.room&&this.residentFlowers.get(this.room);
@@ -500,12 +525,12 @@ export class CityEngine {
       const open=stampGrade/28;
       gradeMaterials(open);
       this.sky.material.uniforms.dawn.value=open*.54;
-      this.sky.material.uniforms.top.value.set("#5e686d").lerp(new T.Color("#6c8289"),open);
-      this.sky.material.uniforms.horizon.value.set("#85897c").lerp(new T.Color("#af9e87"),open);
-      (this.scene.fog as T.FogExp2).color.set("#757a72").lerp(new T.Color("#91958a"),open);
-      this.sun.color.set("#e4e2d9").lerp(new T.Color("#f8e5c8"),open);
-      this.sun.intensity=2.04+open*.64;
-      this.ambient.intensity=1.30+open*.36;
+      this.sky.material.uniforms.top.value.set("#0b1529").lerp(new T.Color("#152e50"),open);
+      this.sky.material.uniforms.horizon.value.set("#34405c").lerp(new T.Color("#ae6561"),open);
+      (this.scene.fog as T.FogExp2).color.set("#192840").lerp(new T.Color("#435573"),open);
+      this.sun.color.set("#96b6e4").lerp(new T.Color("#ffc699"),open);
+      this.sun.intensity=.92+open*.63;
+      this.ambient.intensity=.97+open*.30;
       this.renderer.toneMappingExposure=.75+open*.13;
     }
     this.dust.rotation.y=state.reduced?0:this.time*.009;
@@ -542,7 +567,7 @@ export class CityEngine {
     this.select(state);
     if(stamp-this.lastReport>155){
       this.lastReport=stamp;
-      this.canvas.dataset.world=JSON.stringify({x:this.pos.x.toFixed(2),z:this.pos.z.toFixed(2),y:this.pos.y.toFixed(2),ward:state.progress.lit.length,room:this.room,weather:state.progress.weather,fpsLimit:this.frameLimit,scale:this.resolution,shadow:this.renderer.shadowMap.enabled,smile:flower.smile.visible,camera:this.orbitLength.toFixed(2),pitch:this.pitch,yaw:this.orbitYaw,exposure:this.renderer.toneMappingExposure,ground:this.onGround,jump:this.jumpIntent,people:this.people.map(p=>({ward:p.ward,x:p.flower.root.position.x.toFixed(2),z:p.flower.root.position.z.toFixed(2)}))});
+      this.canvas.dataset.world=JSON.stringify({x:this.pos.x.toFixed(2),z:this.pos.z.toFixed(2),y:this.pos.y.toFixed(2),ward:state.progress.lit.length,room:this.room,weather:state.progress.weather,fpsLimit:this.frameLimit,scale:this.resolution,shadow:this.renderer.shadowMap.enabled,smile:flower.smile.visible,camera:this.orbitLength.toFixed(2),pitch:this.pitch,yaw:this.orbitYaw,exposure:this.renderer.toneMappingExposure,glide:this.soar,ground:this.onGround,jump:this.jumpIntent,people:this.people.map(p=>({ward:p.ward,x:p.flower.root.position.x.toFixed(2),z:p.flower.root.position.z.toFixed(2)}))});
       this.hooks.position({x:this.pos.x,z:this.pos.z,room:this.room});
     }
     if(stamp>=this.nextRender-.75){
@@ -570,6 +595,7 @@ export class CityEngine {
         o.material.dispose();
       }
     });
+    this.sky.material.uniforms.skyline.value.dispose();
     this.reflectionTarget?.dispose();
     this.renderer.dispose();
   }

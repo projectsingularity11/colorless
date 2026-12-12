@@ -91,6 +91,7 @@ export function Signal() {
           room:(next)=>{
             const s=current.current;
             if(next!==s.room&&s.view==="city"&&!s.loading&&!s.prefs.reduced)setDoorCut(n=>n+1);
+            if(next!==s.room&&s.view==="city"&&!s.loading)score.current?.cue("door");
             setRoom(next);
           },
           position:(p)=>{
@@ -221,6 +222,7 @@ export function Signal() {
     if(!exchange.lines.length)return;
     setChoiceIndex(0);
     setReveal({line:"",length:0,ready:false});
+    score.current?.cue("paper");
     setDialog({id,exchange,index:0});
   };
   const finish=(state:Dialogue)=>{
@@ -329,7 +331,7 @@ export function Signal() {
       if(key==="e"){e.preventDefault();if(!e.repeat)api.interact();return;}
       if(key==="m"){e.preventDefault();if(!e.repeat)api.openMap();return;}
       if(key==="i"){e.preventDefault();if(!e.repeat)setOverlay("bag");return;}
-      if(key===" "){e.preventDefault();if(!e.repeat)controls.current.jump++;return;}
+      if(key===" "){e.preventDefault();if(!e.repeat){controls.current.keys.add(" ");controls.current.jump++;}return;}
       if(["a","w","s","d","q","r","shift","arrowleft","arrowright","arrowup","arrowdown"].includes(key)){
         e.preventDefault();controls.current.keys.add(key);
       }
@@ -346,7 +348,7 @@ export function Signal() {
   const feeling=dialog?.id==="dispatch"&&dialog.index>=3?Math.max(0,progress.weather-23):progress.weather;
   return (
     <main className={`signal ${game?"walking":"title-scene"}${prefs.reduced?" low-motion":""}${prefs.contrast?" high-contrast":""}`} data-view={view} data-ward-count={progress.lit.length} data-story-stage={progress.stage} data-weather={feeling} data-room={room??"street"}>
-      <canvas ref={canvas} className="city" aria-label="A stylized flower city at twilight"
+      <canvas ref={canvas} className="city" aria-label="Signal Square at blue hour"
         onContextMenu={e=>e.preventDefault()}
         onPointerDown={e=>{
           if(!game||overlay||dialog)return;
@@ -415,7 +417,7 @@ export function Signal() {
             onLostPointerCapture={()=>{thumbPointer.current=null;controls.current.thumb={x:0,z:0};}}
             onPointerUp={()=>{thumbPointer.current=null;controls.current.thumb={x:0,z:0};}}
             onPointerCancel={()=>{thumbPointer.current=null;controls.current.thumb={x:0,z:0};}}><i/></button>
-          <button aria-label="Jump" className="jump-touch" onPointerDown={e=>{e.preventDefault();controls.current.jump++;}} onKeyDown={e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();controls.current.jump++;}}}>↑</button>
+          <button aria-label="Jump" className="jump-touch" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.keys.add(" ");controls.current.jump++;}} onLostPointerCapture={()=>controls.current.keys.delete(" ")} onKeyDown={e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();controls.current.jump++;}}}>↑</button>
         </div>
       </>}
       {spoken && !overlay && <section ref={conversationElement} className="dialogue-window" tabIndex={-1} aria-label="Conversation">
@@ -446,7 +448,7 @@ export function Signal() {
               <label className="setting"><span>Liquid title effect</span><input type="checkbox" disabled={prefs.reduced} checked={prefs.liquid&&!prefs.reduced} onChange={e=>setPrefs({...prefs,liquid:e.target.checked})}/></label>
               <label className="setting"><span>Show dialogue instantly</span><input type="checkbox" checked={prefs.instantText} onChange={e=>setPrefs({...prefs,instantText:e.target.checked})}/></label>
             </fieldset>
-            <dl className="keyboard-guide"><div><dt>Move</dt><dd>WASD or arrows</dd></div><div><dt>Look</dt><dd>Drag or Q / R</dd></div><div><dt>Jump</dt><dd>Space</dd></div><div><dt>Talk or use</dt><dd>E</dd></div><div><dt>Map / bag</dt><dd>M / I</dd></div></dl>
+            <dl className="keyboard-guide"><div><dt>Move</dt><dd>WASD or arrows</dd></div><div><dt>Look</dt><dd>Drag or Q / R</dd></div><div><dt>Jump / petal glide</dt><dd>Tap / hold Space</dd></div><div><dt>Talk or use</dt><dd>E</dd></div><div><dt>Map / bag</dt><dd>M / I</dd></div></dl>
             {!game&&<fieldset className="setting-section save-tools"><legend>Save file</legend>
               <p>Carry your story to a new browser or address.</p>
               <div className="sheet-actions">
@@ -507,12 +509,17 @@ export function Signal() {
             <button className="solid-button" onClick={()=>setOverlay(null)}>Back to the city</button>
           </>}
           {overlay==="ending"&&progress.ending!==null&&<>
-            <h2 id="sheet-title">The city hears you</h2><p>{epilogue[progress.ending]}</p>
+            <h2 id="sheet-title">{progress.privateTake?"Off the air":"The city hears you"}</h2><p>{progress.privateTake?[
+              "Mina comes up the long way with two bags. You carry one inside. For once she asks before she puts the kettle on.",
+              "Tory fills your bowl first. Halfway through dinner you tell him about the dryer. He turns off the radio.",
+              "At six you wake up anyway. The first train goes by. You turn the pillow over and sleep until Iris calls at two."
+            ][progress.ending]:epilogue[progress.ending]}</p>
             <div className="sheet-actions"><button className="solid-button" onClick={()=>setOverlay(null)}>Stay a little longer</button><button onClick={()=>setOverlay("credits")}>Credits</button></div>
           </>}
           {overlay==="credits"&&<>
             <h2 id="sheet-title">Credits</h2><p>From the original Colorless. Game idea by Lynn Gameson. Original game by Assirem Benseddik.</p>
             <div className="credit-sources">
+              <p>River panorama — <a href="https://polyhaven.com/a/shanghai_bund">Shanghai Bund</a> by Greg Zaal, CC0. Door and paper recordings from <a href="/vendor/audio/META-ATTRIBUTION.md">Oculus Audio Pack 01 by Oculus VR, LLC</a>, CC BY 4.0, edited for playback.</p>
               <p>Satie’s Gymnopédie No. 1, performed by Kevin MacLeod. Licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>.</p>
               <a href="/signal-credits.html" target="_blank" rel="noreferrer">Source recording and font licenses</a>
             </div>
