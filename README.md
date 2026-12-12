@@ -1,24 +1,24 @@
-# Undertone
+# Undertone — The Water Between Us
 
-[Play Undertone](https://playundertone.vercel.app/)
+An original browser flight story in four crossings of Venice. Follow Sonia, a sunflower closing the family flower shop on the eve of a memorial.
 
-Undertone is a third-person story game set in a walkable flower city. Sonia checks in for her first shift, has her check-in recorded, and crosses two neighborhoods to replace the bulletin. The route links Mina’s tape, Tory’s fuse, Iris’s train, and the recording desk at Lowwater Quay. Based on Colorless, with the original game idea by Lynn Gameson and original game by Assirem Benseddik.
+## Play
 
-## Play and build
+Hold Space or the on-screen glide button to catch the current. Release while the flower glows for a seed. Fly independently with W/S, steer with A/D, descend with Q and rise with E. Drag to look. Escape pauses. Choices affect the epilogue. Checkpoints use the local storage key `undertone.lagoon.1`. The former edition remains in repository history and its save data is untouched.
 
-Requires Node 22.12+ and WebGL 2.
+The city uses projected photographic panoramas with a limited ground projection. The characters, light, flight and pollen are rendered live in Three.js. The streets and buildings in the photographs aren't separate geometry.
 
-```sh
-npm ci
-npm run dev
-npm run build
-npm test
-npx playwright install chromium
-npm run test:e2e
-```
+## Development
 
-Build setup caches the credited recording and fonts in `public/signal`. The built game serves them locally. See [credits](public/signal-credits.html) for each source.
+With Node 22.12+ run `npm ci` then `npm run dev -- --port 5190`. The build and dev server prepare the licensed assets in tide/ on first use. This needs internet access. Run `npm test` for the story tests and `npx playwright install chromium` then `npm run test:flight` against that local server. To check another URL use `npm run test:flight -- https://example.com`. Run `npm run build` for the production bundle.
 
-Use WASD or arrow keys to move, drag or press Q / R to look, Space to jump, E to interact, M to open the city map, I to open the bag, and Escape to pause. Touch controls support movement, camera drag, and jumping. The relays can also be reached from ground level, and the twelve foreground buildings can be entered from the street. Optional shop deliveries earn coins for souvenirs. Each shop has a resident whose conversation changes Sonia’s Inner weather and the city’s light. Dialogue reveals at reading speed by default. Settings also offers instant text, render resolution, a frame-rate cap, dynamic shadows, camera sensitivity, high contrast, and title motion. Story progress and settings save in browser storage. To move a story from the original address, open Settings on the title screen and download the save. Import that file from Settings at the new address, then choose Continue. Earlier Colorless saves use their original independent storage keys.
+## Credits and sources
 
-The city, characters, interaction code and soundtrack mixer live in `src/signal`. The Undertone Vercel project serves both the official address and the original address.
+Original concept by Lynn Gameson and Assirem Benseddik. The score, dialogue, flight system, interface and sunflower geometry are original to this edition. The chamber arrangement plays through Web Audio and can be rendered to a stereo WAV in Credits. No music or imagery was taken from the reference games or films.
+
+The build manifest [lagoon/assets.mjs](lagoon/assets.mjs) contains the download paths and derivative preparation. Sources include
+
+- Greg Zaal’s [Venice Sunset](https://polyhaven.com/a/venice_sunset), [Dawn 1](https://polyhaven.com/a/venice_dawn_1), [Dawn 2](https://polyhaven.com/a/venice_dawn_2), and [Sunrise](https://polyhaven.com/a/venice_sunrise), resized and encoded as WebP.
+- [Gazania](https://polyhaven.com/a/flower_gazania), [Heliophila](https://polyhaven.com/a/flower_heliophila) and [Ursinia](https://polyhaven.com/a/flower_ursinia) by Jenelle van Heerden, James Ray Cock and Rico Cilliers, used for the botanical clusters. Poly Haven assets are [CC0](https://polyhaven.com/license).
+- Harp, cello, violin, flute and horn samples from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e), CC0.
+- Bodoni Moda and Manrope from Google Fonts. OFL text distributed with the fonts.

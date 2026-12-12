@@ -1,0 +1,91 @@
+@font-face{font-family:Bodoni;src:url('/serif.ttf');font-display:swap}
+@font-face{font-family:Manrope;src:url('/sans.ttf');font-display:swap}
+:root{background:#10181a;color:#fff7e9;--honey:#ffd487;font:16px Manrope,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+body,canvas,main,#loading{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+canvas{touch-action:none;transition:filter 1.8s}
+canvas.air{cursor:grab}
+canvas.air:active{cursor:grabbing}
+main{pointer-events:none;--edge:max(4vw,24px);text-shadow:0 1px 9px #0910119c}
+button,input,select,a,.panel{pointer-events:auto}
+button,select{font:inherit;background:none;color:inherit;border:0;padding:0;cursor:pointer;min-height:44px;touch-action:manipulation;text-shadow:inherit;text-align:left}
+button:hover,button:focus-visible,a,select{color:var(--honey)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--honey);outline-offset:5px}
+small,#count{font:12px/1.5 Manrope;letter-spacing:.2em;text-transform:uppercase;color:var(--honey)}
+h1,h2,h3{font:normal 9.5vw/.99 Bodoni;letter-spacing:-.06em}
+h2{font-size:clamp(40px,5.2vw,90px);margin:18px 0 30px}
+h3{font-size:clamp(21px,2.3vw,42px);letter-spacing:-.025em;margin-top:8px}
+nav{display:grid;justify-items:start;width:fit-content}
+nav button{position:relative;transition:color .25s,transform .3s}
+nav button:hover,nav button:focus-visible{transform:translateX(8px)}
+nav button:before{content:'';position:absolute;left:-23px;top:calc(50% - 4px);background:currentColor;border-radius:100% 0;width:13px;height:8px;opacity:0;transition:opacity .25s}
+nav button:is(:hover,:focus-visible):before{opacity:1}
+.home,.end,.settings,.pause,.credits,.replace{background:linear-gradient(90deg,#061516ec,#0c1a1bb0 31%,#17212033 60%,transparent 83%)}
+.cover,.panel{position:absolute;left:8vw;top:50%;translate:0 -50%;width:48%;max-height:94dvh;animation:open .75s both}
+h1{margin:3vh 0 1.7vh}
+.cover>p{font:clamp(19px,2.2vw,42px)/1.5 Bodoni;letter-spacing:.025em}
+.cover nav{margin-top:7vh;font-size:clamp(17px,1.35vw,24px)}
+.cover nav button:first-child{color:var(--honey)}
+.panel,.epilogue{max-width:540px;padding:14px;overflow:auto}
+.panel p,.epilogue p{font:17px/1.65 Manrope;margin:0 0 18px;letter-spacing:0}
+.panel>button{color:var(--honey);margin-top:15px}
+.panel label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;border-top:1px solid #fffbeb42}
+.panel input{accent-color:var(--honey);max-width:44%}
+.panel input[type=checkbox]{width:22px;height:22px}
+.panel #audioStatus{font-size:14px;color:#eee3d2}
+.settings,.pause,.credits,.replace{backdrop-filter:blur(10px);background-color:#09171875}
+#loading{display:grid;place-content:center;background:#0d191b;z-index:6;font:25px Bodoni;text-align:center;padding:5vw}
+#loading[hidden]{display:none}
+#loading button{text-align:center}
+@keyframes open{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+header,footer{position:absolute;left:var(--edge);right:var(--edge);display:flex;justify-content:space-between;align-items:center}
+header{top:max(24px,env(safe-area-inset-top))}
+header button{font-size:14px}
+footer{bottom:max(26px,env(safe-area-inset-bottom));gap:20px;font-size:13px;line-height:1.75}
+footer div{text-align:center}
+footer b{font-size:16px;font-weight:500}
+#sail{touch-action:none;user-select:none;border:1px solid #ffd484aa;color:var(--honey);padding:10px 24px;border-radius:40px 3px 40px 3px;background:#101b1ba1}
+#sail:active{background:#ffe8b6;color:#241813;text-shadow:none}
+.fly,.talk{background:linear-gradient(#041115bb,transparent 24%,transparent 62%,#041115dc)}
+.talk{background:linear-gradient(#061319aa,transparent 25%,transparent 43%,#041113da 83%,#041113f5)}
+.subtitle{position:absolute;bottom:6%;left:50%;translate:-50% 0;text-align:center;width:min(88vw,820px);animation:open .45s both}
+.subtitle p{font:clamp(19px,2.15vw,34px)/1.37 Bodoni;margin:10px auto}
+.subtitle button{color:var(--honey);font-size:15px}
+.subtitle nav{margin:12px auto 0;justify-items:center}
+.choices button{font-size:clamp(16px,1.4vw,24px);text-align:center;color:white}
+.choices button:hover,.choices button:focus{color:var(--honey)}
+.bearing{position:absolute;right:var(--edge);top:16%;text-align:center;display:grid;gap:7px;min-width:55px;justify-items:center}
+#wind{display:block;width:42px;height:42px;line-height:40px;border:1px solid #fff8;border-radius:50%;font-style:normal;font-size:24px;background:#06171ba6}
+output{font-size:13px;text-shadow:0 1px 4px black}
+#memory{position:absolute;bottom:21%;left:10%;width:80%;text-align:center;font:clamp(19px,2vw,32px) Bodoni;text-shadow:0 1px 5px #000,0 2px 16px #000}
+@media(max-aspect-ratio: .86){
+  .home{background:linear-gradient(transparent 15%,#08161670 34%,#07151af0 66%)}
+  .cover{left:0;width:100%;top:auto;bottom:5%;translate:0;text-align:center}
+  .cover h1{font-size:16vw;margin:1.7vh 0}
+  .cover nav{margin:3vh auto 0;justify-items:center}
+  .panel,.epilogue{width:90%;left:5%;text-align:left}
+  .end,.credits,.settings,.pause,.replace{background-color:#061418ac}
+  .cover small,small,#count{font-size:10px}
+  .talk{background:linear-gradient(#061319aa,transparent 21%,transparent 39%,#041113e8 75%,#041113f5)}
+  h3{max-width:66vw;line-height:1.15}
+}
+@media(pointer:coarse),(max-width:780px){footer div{display:none}#sail{min-height:58px}#memory{bottom:18%}}
+@media(max-height:540px){
+  .cover,.panel,.epilogue{max-height:98dvh;overflow:auto;padding-block:12px}
+  h1{font-size:14vh}.cover nav{margin-top:3vh}.cover button{min-height:36px}
+  .subtitle{bottom:2%;max-height:75dvh;overflow:auto;pointer-events:auto}
+  .subtitle p{font-size:18px}
+  header{top:8px}footer{bottom:9px}
+  #memory{bottom:24%}
+}
+.quiet *{transition:none!important;animation:none!important}
+
+#sail.catch{background:#ffdc84;color:#271b0d;box-shadow:0 0 38px #ffd483ab;text-shadow:none}
+.fly em{position:absolute;left:50%;top:19%;translate:-50% 0;color:#fff2b4;font:22px Bodoni;text-shadow:0 1px 4px #382008,0 1px 9px #140b04;animation:open .28s both;white-space:nowrap}
+@media(max-height:800px) and (max-aspect-ratio:.86){
+  .home .cover{bottom:3%}
+  .home .cover nav{margin-top:1vh}
+  .cover button{min-height:40px}
+  .epilogue{pointer-events:auto}
+}

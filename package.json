@@ -1,36 +1,24 @@
 {
   "name": "undertone",
-  "description": "A browser story game about Sonia, a sunflower learning to speak in her own voice.",
-  "homepage": "https://playundertone.vercel.app/",
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "description": "The Water Between Us — a botanical flight over Venice",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview --host 0.0.0.0",
-    "test": "node --import tsx --test tests/story.test.ts tests/signal.test.ts",
-    "test:e2e": "playwright test tests/signal.spec.ts",
-    "assets:prepare": "node scripts/prepare-signal.mjs",
-    "predev": "npm run assets:prepare",
-    "prebuild": "npm run assets:prepare"
+    "prebuild": "node lagoon/assets.mjs",
+    "predev": "node lagoon/assets.mjs",
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview",
+    "test": "node --test lagoon/story.test.js",
+    "test:flight": "node lagoon/flight.mjs"
   },
   "dependencies": {
-    "@fontsource/caveat": "^5.3.0",
-    "@fontsource/special-elite": "^5.3.0",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
-    "@types/three": "^0.187.0",
-    "@vitejs/plugin-react": "^5.1.1",
-    "tsx": "^4.20.6",
-    "typescript": "~5.9.3",
-    "vite": "^7.2.2",
-    "sharp": "0.34.5"
+    "sharp": "0.34.5",
+    "vite": "^7.2.2"
   }
 }
