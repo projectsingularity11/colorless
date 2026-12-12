@@ -1,24 +1,23 @@
 # Undertone — The Water Between Us
 
-An original browser flight story in four crossings of Venice. Follow Sonia, a sunflower closing the family flower shop on the eve of a memorial.
+A four-chapter browser story about a sunflower who keeps saying she can manage the family flower shop alone. Includes non-graphic references to bereavement and a hospital visit. This is fiction, not medical advice.
 
 ## Play
 
-Hold Space or the on-screen glide button to catch the current. Release while the flower glows for a seed. Fly independently with W/S, steer with A/D, descend with Q and rise with E. Drag to look. Escape pauses. Choices affect the epilogue. Checkpoints use the local storage key `undertone.lagoon.1`. The former edition remains in repository history and its save data is untouched.
+Open New story to see the introduction. Hold W to catch the current and steer with the arrows or A/D and E/Q. S reverses within a gate and Space gives a brief gust. On touch, hold Glide and drag the pad with your other hand. If you miss a ring you can still steer into it. Crossing near its centre at speed earns a seed. Drag to look around. Escape pauses.
 
-The city uses projected photographic panoramas with a limited ground projection. The characters, light, flight and pollen are rendered live in Three.js. The streets and buildings in the photographs aren't separate geometry.
+Each stop has a different task and a conversation. Choices shape the epilogue. Continue uses the local save in `undertone.lagoon.1`. A checkpoint restores the last ring or the start of the current task.
 
 ## Development
 
-With Node 22.12+ run `npm ci` then `npm run dev -- --port 5190`. The build and dev server prepare the licensed assets in tide/ on first use. This needs internet access. Run `npm test` for the story tests and `npx playwright install chromium` then `npm run test:flight` against that local server. To check another URL use `npm run test:flight -- https://example.com`. Run `npm run build` for the production bundle.
+Use Node 22.12+ and WebGL 2. Run `npm ci`, then `npm run dev -- --port 5200`. First run and clean builds need internet access for the media sources listed in [the asset manifest](lagoon/assets.mjs). Run `npm test`, then `npx playwright install chromium` and `npm run test:flight` against that local dev server. The latter accelerates simulation and omits repeated draws in Chromium. Run `npm run build` for production.
 
-## Credits and sources
+## Art and data
 
-Original concept by Lynn Gameson and Assirem Benseddik. The score, dialogue, flight system, interface and sunflower geometry are original to this edition. The chamber arrangement plays through Web Audio and can be rendered to a stereo WAV in Credits. No music or imagery was taken from the reference games or films.
+Original concept by Lynn Gameson and Assirem Benseddik. The score uses [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) samples (CC0). Credits can render the score to WAV. The four-second opening movie was generated with HappyWan through Higgsfield. The playable environment is real-time Three.js geometry. The character designs interpret the team's flower sheet.
 
-The build manifest [lagoon/assets.mjs](lagoon/assets.mjs) contains the download paths and derivative preparation. Sources include
+The playable corridor follows the Grand Canal in an approximate 3D district. Building footprints are mapped. Facades, roof shapes and heights are interpretations. The arched Rialto model can be rebuilt with Blender 5 using `blender -b -P lagoon/rialto.py` from the project root.
 
-- Greg Zaal’s [Venice Sunset](https://polyhaven.com/a/venice_sunset), [Dawn 1](https://polyhaven.com/a/venice_dawn_1), [Dawn 2](https://polyhaven.com/a/venice_dawn_2), and [Sunrise](https://polyhaven.com/a/venice_sunrise), resized and encoded as WebP.
-- [Gazania](https://polyhaven.com/a/flower_gazania), [Heliophila](https://polyhaven.com/a/flower_heliophila) and [Ursinia](https://polyhaven.com/a/flower_ursinia) by Jenelle van Heerden, James Ray Cock and Rico Cilliers, used for the botanical clusters. Poly Haven assets are [CC0](https://polyhaven.com/license).
-- Harp, cello, violin, flute and horn samples from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e), CC0.
-- Bodoni Moda and Manrope from Google Fonts. OFL text distributed with the fonts.
+[Map data](lagoon/venice.b64) is a derived database under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), via [OpenFreeMap](https://openfreemap.org) and [OpenMapTiles](https://openmaptiles.org). [Source tile](https://tiles.openfreemap.org/planet/20261122_124456_pt/14/8753/5865.pbf). The decoder is in lagoon/city.js.
+
+[Plaster](https://polyhaven.com/a/rough_plaster_03), [roof](https://polyhaven.com/a/clay_roof_tiles_02) and [paving](https://polyhaven.com/a/cobblestone_floor_08) from Poly Haven (CC0). Italiana, Barlow Condensed and DM Sans from Google Fonts (SIL OFL, license files included in the build).

@@ -17,20 +17,13 @@ function asset(file,url,convert=x=>x){
     }
   })
 }
-for(const id of ['dawn_1','dawn_2','sunrise','sunset'])
-  asset(id+'.webp',ph+'HDRIs/extra/Tonemapped%20JPG/venice_'+id+'.jpg',x=>sharp(x).resize(6144).webp({quality:89}).toBuffer())
-for(const id of ['gazania','heliophila','ursinia']){
-  const name='flower_'+id,base=ph+'Models/'
-  asset(id+'/bloom.gltf',base+'gltf/1k/'+name+'/'+name+'_1k.gltf')
-  asset(id+'/'+name+'.bin',base+'gltf/'+(id==='ursinia'?'4':'8')+'k/'+name+'/'+name+'.bin')
-  for(const map of ['nor_gl','arm','diff']){
-    const path='textures/'+name+'_'+map+'_1k.jpg'
-    asset(id+'/'+path,base+'jpg/1k/'+name+'/'+path.slice(9))
-  }
-}
-asset('serif.ttf','https://fonts.gstatic.com/s/bodonimoda/v28/aFT67PxzY382XsXX63LUYL6GYFcan6NJrKp-VPjfJMShrpsGFUt8oXzawIA.ttf')
-asset('sans.ttf','https://fonts.gstatic.com/s/manrope/v23/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk7PFO_F.ttf')
-for(const font of ['bodonimoda','manrope'])asset(font+'.txt',git+'google/fonts/main/ofl/'+font+'/OFL.txt')
+for(const id of ['rough_plaster_03','clay_roof_tiles_02','cobblestone_floor_08'])
+  asset(id+'.jpg',ph+'Textures/jpg/1k/'+id+'/'+id+'_diff_1k.jpg')
+asset('title.ttf','https://fonts.gstatic.com/s/italiana/v21/QldNNTtLsx4E__B0XTmR.ttf')
+asset('body.ttf','https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAkJxhTg.ttf')
+asset('label.ttf','https://fonts.gstatic.com/s/barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B4873_3E.ttf')
+for(const font of ['italiana','dmsans','barlowcondensed'])asset(font+'.txt',git+'google/fonts/main/ofl/'+font+'/OFL.txt')
+asset('riva.mp4','https://d8j0ntlcm91z4.cloudfront.net/user_3Jf655dpi7kRCv0N63IgzTzaUjE/hf_20261212_233248_3638abf5-1bc4-4fc1-8b00-ba2a404b6192.mp4')
 const samples={
   harp:'Strings/Harp/KSHarp_D4_mf',
   low:'Strings/Harp/KSHarp_C3_mf',

@@ -1,249 +1,164 @@
 import * as T from 'three'
-import {sunflower,botanical,vista} from './flower'
-const V=T.Vector3,damp=T.MathUtils.damp,clamp=T.MathUtils.clamp
-const canvas=document.querySelector('canvas')
-const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.025,140)
-const sun=new T.DirectionalLight('#ffe4b9',2.25)
-sun.position.set(4,6,4)
-scene.add(sun,new T.HemisphereLight('#fff7e2','#be9983',1.56))
-const rim=new T.DirectionalLight('#ffd17a',2.1)
-rim.position.set(-4,2,-5);scene.add(rim)
-const uniforms={plate:{value:null},clock:{value:0},angle:{value:0},height:{value:9},sea:{value:0}}
-const sphere=new T.Mesh(new T.SphereGeometry(84,48,32),new T.ShaderMaterial({
-  side:T.BackSide,uniforms,depthWrite:false,
-  vertexShader:`
-    varying vec3 direction;
-    void main(){
-      direction=position;
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-    }`,
-  fragmentShader:`
-    uniform sampler2D plate;
-    uniform float clock,angle,height,sea;
-    varying vec3 direction;
-    void main(){
-      vec3 ray=normalize(direction);
-      float floorWeight=smoothstep(.0,.38,-ray.y);
-      vec3 fromCamera=cameraPosition-vec3(0.,3.,0.);
-      vec3 projected=normalize(ray+fromCamera*max(0.,-ray.y)/height);
-      vec3 v=normalize(mix(ray,projected,floorWeight));
-      vec2 uv=vec2(.5+angle+atan(v.x,-v.z)/6.2831853,.5+asin(v.y)/3.14159265);
-      float wave=smoothstep(.49,.37,uv.y)*sea;
-      uv.x+=wave*.0006*sin(uv.y*1630.+clock*1.65+sin(uv.x*154.));
-      vec3 c=texture2D(plate,uv).rgb;
-      gl_FragColor=vec4(c*vec3(.97,.94,.91),1.);
+import {site,build} from './city'
+import {bloom} from './flower'
+const V=T.Vector3,clamp=T.MathUtils.clamp,damp=T.MathUtils.damp
+const canvas=document.querySelector('canvas'),gl=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(57,1,.1,980)
+const cast=new T.Scene(),portrait=new T.OrthographicCamera(-1,1,1,-1,.01,30)
+portrait.position.z=9
+const flowers=[0,1,2,3].map(bloom)
+cast.add(...flowers)
+const sun=new T.DirectionalLight('#ffe0a7',2.1),fill=new T.HemisphereLight('#dcecff','#c2a288',1.75)
+sun.position.set(-140,210,-130)
+scene.add(sun,fill)
+const sky=new T.Mesh(new T.SphereGeometry(850,32,24),new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false,uniforms:{horizon:{value:new T.Color('#ffdcad')},top:{value:new T.Color('#4a83aa')}},
+  vertexShader:`varying vec3 ray;
+    void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 ray;uniform vec3 horizon,top;
+    void main(){vec3 d=normalize(ray);float a=max(0.,dot(d,normalize(vec3(.37,.17,-.84))));
+      vec3 c=mix(horizon,top,smoothstep(0.,.75,d.y))+vec3(1.,.69,.32)*(.34*pow(a,32.)+2.*pow(a,2200.));
+      gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
-    }`.replace('smoothstep(.49,.37,uv.y)','(1.-smoothstep(.37,.49,uv.y))')
+    }`
 }))
-sphere.renderOrder=-10
-scene.add(sphere)
-const hero=sunflower()
-scene.add(hero)
-const blooms=new T.Group()
-scene.add(blooms)
-const at=new V(),vel=new V(),aim=new V(),want=new V(),forward=new V(),right=new V()
-const trace=new T.BufferGeometry(),dust=new Float32Array(240*3)
-trace.setAttribute('position',new T.BufferAttribute(dust,3))
-const pollen=new T.Points(trace,new T.PointsMaterial({color:0xffda85,size:.023,transparent:true,opacity:.76,depthWrite:false,blending:T.AdditiveBlending}))
-pollen.frustumCulled=false
-pollen.material.onBeforeCompile=s=>{
-  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-    diffuseColor.a*=1.-smoothstep(.09,.5,length(gl_PointCoord-.5));
-    #include <opaque_fragment>`)
-}
-scene.add(pollen)
-let focus=0,speaker=0,holding=false,catchWindow=false,bonus=0
-const cast=[1,3,2].map(k=>sunflower(k))
-export function speak(who){
-  speaker=who==='Sonia'?0:1
-  const id=['Mina','Tory','Iris'].indexOf(who)
-  if(id>=0&&companion!==cast[id]){
-    scene.remove(companion);companion=cast[id];scene.add(companion)
-  }
-}
-const keys=new Set()
-let turn=0,yaw=0,tilt=0,look=0,time=0,then=0,phase='title',assist=false,quiet=false
-let current,companion,velocity=0,chapter=0,scale=1,arrive,visited=false
-const axis={x:0,z:0}
-const view=['sunset','dawn_1','dawn_2','sunrise']
-const angles=[.11,.23,-.247,-.12]
-const waypoints=[
- [[0,1,-4],[3,2,-9],[-2,3.7,-13],[-6,1,-8],[-8,2.5,-2],[-4,1.5,3]],
- [[-1,2,-5],[-6,1,-7],[-11,3,-4],[-9,4,2],[-2,1,5],[4,2,1],[7,3,-6]],
- [[0,3,-6],[5,4,-8],[10,2,-4],[10,1,3],[4,2,7],[-4,4,6],[-8,2,1],[-6,1,-5]],
- [[0,1,-5],[-4,2,-8],[-7,4,-4],[-3,2,2],[4,1,2],[9,3,-3],[6,4,-9],[0,2,-12]]
+scene.fog=new T.FogExp2('#eed7bd',.005)
+sky.renderOrder=-5;scene.add(sky)
+const routes=[
+ [[1146,1005],[1270,1099],[1359,1149],[1464,1214],[1623,1328],[1719,1456],[1751,1530],[1777,1642]],
+ [[1777,1642],[1777,1685],[1764,1721],[1747,1748],[1715,1787],[1632,1882],[1580,1935],[1505,1995]],
+ [[1505,1995],[1401,2059],[1294,2125],[1160,2185],[1022,2240],[925,2278],[825,2318]],
+ [[825,2318],[1160,2185],[1294,2125],[1505,1995],[1580,1935],[1632,1882],[1715,1787],[1747,1748],[1764,1721],[1777,1685],[1777,1642]]
 ]
-let step=0
-const beacon=new T.PointLight('#ffcb5d',1.8,2.4)
-scene.add(beacon)
+const patterns=[
+ [[0,4],[5,5],[-4,6],[3,3],[-5,4],[0,7]],
+ [[-3,3],[0,3],[0,3],[4,5],[-3,3],[4,7],[0,4]],
+ [[4,5],[-6,3],[4,8],[0,4],[-4,7],[5,3],[0,7]],
+ [[-4,4],[4,6],[0,3],[-5,5],[4,6],[0,3],[0,3],[0,4]]
+]
+const keys=new Set(),target=new T.Group()
+scene.add(target)
+const brass=new T.MeshStandardMaterial({color:'#e9ae49',metalness:.62,roughness:.37,emissive:'#eb9f28',emissiveIntensity:.42})
+target.add(new T.Mesh(new T.TorusGeometry(2.05,.055,10,72),brass))
+for(let i=0;i<12;i++){
+  const pin=new T.Mesh(new T.OctahedronGeometry(.16),brass),a=i*Math.PI/6
+  pin.position.set(2.05*Math.cos(a),2.05*Math.sin(a),0)
+  pin.rotation.z=a;target.add(pin)
+}
+let id=0,phase='title',step=0,route,length,path=0,speed=0,side=0,height=4
+let then=0,t=0,frame=0,quiet=false,scale=1,arrive,water,done=false
+let talker=0,friend=1,boost=0,tilt=0,swing=0,lean=0,pressed=false
+const forward=new V(),right=new V(),pos=new V(),mark=new V(),drift=new V()
+let joyX=0,joyY=0
+const axisAt=(s)=>route.getTangentAt(clamp(s/length,0,1))
+function point(s,x,y){
+ const v=axisAt(s)
+ return route.getPointAt(clamp(s/length,0,1)).add(new V(-v.z*x,y,v.x*x))
+}
 export function resize(){
-  cam.aspect=innerWidth/innerHeight
-  cam.fov=cam.aspect<.8?62:49
-  cam.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.55,2000/innerWidth)*scale)
-  renderer.setSize(innerWidth,innerHeight,false)
+ cam.aspect=innerWidth/innerHeight
+ cam.fov=cam.aspect<.82?70:57;cam.updateProjectionMatrix()
+ portrait.left=-cam.aspect;portrait.right=cam.aspect;portrait.updateProjectionMatrix()
+ gl.setPixelRatio(Math.min(devicePixelRatio,1.45,1920/innerWidth)*scale)
+ gl.setSize(innerWidth,innerHeight,false)
 }
-addEventListener('resize',resize)
-resize()
-export function settings(prefs){scale=prefs.scale;quiet=prefs.quiet;resize()}
-export async function load(id){
-  if(current===id)return
-  const [photo,plant]=await Promise.all([vista(view[id]),botanical(['gazania','heliophila','ursinia','gazania'][id])])
-  uniforms.plate.value?.dispose()
-  uniforms.plate.value=photo
-  uniforms.angle.value=angles[id]
-  uniforms.sea.value=Number(id<2)
-  current=chapter=id
-  if(companion)scene.remove(companion)
-  companion=cast[id%3];scene.add(companion)
-  blooms.clear()
-  for(const [i,xyz] of waypoints[id].entries()){
-    const g=new T.Group()
-    const leaves=plant.clone()
-    leaves.rotation.x=1.22
-    leaves.position.z=-.38
-    leaves.scale.setScalar(.74)
-    g.add(leaves)
-    const crown=cast[id%3].clone()
-    crown.scale.setScalar(.47)
-    crown.position.z=.19
-    g.add(crown)
-    g.position.fromArray(xyz)
-    g.rotation.y=i*1.9
-    g.scale.setScalar(1.1)
-    blooms.add(g)
-  }
+addEventListener('resize',resize);resize()
+export function settings(p){scale=p.scale;quiet=p.quiet;resize()}
+export async function load(n){
+ if(!water)water=await build(scene)
+ id=n;friend=n%3+1
+ route=new T.CatmullRomCurve3(routes[n].map(([x,z])=>site(x,z)),false,'centripetal')
+ length=route.getLength()
+ sun.color.set(['#ffe2b8','#ffd2ac','#ffd6bb','#ffda9f'][id])
+ sky.material.uniforms.horizon.value.set(['#ffe5c8','#c1b4cd','#efd0ba','#ffdfa7'][id])
+ scene.fog.color.copy(sky.material.uniforms.horizon.value)
+ sun.intensity=[1.86,1.12,1.72,2.46][id]
 }
-export function reset(index){
-  step=index
-  at.fromArray(index?waypoints[chapter][index-1]:[0,1.55,1])
-  if(index)at.y+=.6
-  for(const [i,g] of blooms.children.entries())g.position.y=waypoints[chapter][i][1]+.6
-  vel.set(0,0,0);turn=yaw=bearing();look=tilt=0
-  cam.position.set(at.x+Math.sin(turn)*3,at.y+.8,at.z+Math.cos(turn)*3)
-  visited=false;velocity=0;holding=false;bonus=0
+export function speak(name){
+ talker=['Sonia','Mina','Tory','Iris'].indexOf(name)
+ if(talker>0)friend=talker
 }
-function goal(){return blooms.children[step]?.position}
-function bearing(){const p=goal();return p?Math.atan2(at.x-p.x,at.z-p.z):yaw}
 export function mode(m){
-  phase=m;holding=false;keys.clear();axis.x=axis.z=0;assist=false
-  canvas.classList.toggle('air',m==='fly')
+ phase=m;keys.clear();joyX=joyY=0;pressed=false;speed=0;tilt=swing=0
 }
 export function contact(fn){arrive=fn}
-export function total(){return waypoints[chapter].length}
-export function control(k,on){if(on)keys.add(k);else keys.delete(k)}
-export function stick(x,z){axis.x=x;axis.z=z}
-export function guide(on){assist=on}
-export function drag(x,y){turn-=x*.005;look=clamp(look+y*.003,-.4,.62)}
-export function advance(){visited=false;step++;turn=bearing();look=0}
-function fly(dt){
-  let auto=keys.has(' ')||assist
-  const pressed=(...ks)=>+ks.some(k=>keys.has(k))
-  const steer=pressed('a','arrowleft')-pressed('d','arrowright')
-  const walk=pressed('w','arrowup')-pressed('s','arrowdown')-axis.z
-  turn+=dt*1.94*steer
-  if(auto)turn+=Math.atan2(Math.sin(bearing()-turn),Math.cos(bearing()-turn))*(1-Math.exp(-dt*5))
-  yaw+=Math.atan2(Math.sin(turn-yaw),Math.cos(turn-yaw))*(1-Math.exp(-dt*8))
-  tilt=damp(tilt,auto?.08:look,7,dt)
-  forward.set(-Math.sin(yaw),0,-Math.cos(yaw))
-  right.set(Math.cos(yaw),0,-Math.sin(yaw))
-  const p=goal()
-  aim.copy(p)
-  want.copy(aim).sub(at)
-  const gap=want.length()
-  const release=holding&&!auto&&catchWindow
-  holding=auto
-  catchWindow=gap>1.04&&gap<3.1
-  const sail=document.querySelector('#sail')
-  if(sail){
-    const cue=auto&&catchWindow
-    sail.classList.toggle('catch',cue)
-    sail.textContent=cue?'Release now':auto?'Gliding…':'Hold to glide'
-    document.querySelector('#hint').textContent=cue?'Release for a golden seed':auto?'Let go when the flower glows':'Hold Space to ride the wind'
-  }
-  bonus=Math.max(0,bonus-dt)
-  if(release){bonus=1;vel.copy(want).normalize().multiplyScalar(5.5)}
-  if(bonus>.25)auto=true
-  if(auto)want.normalize().multiplyScalar(Math.min(bonus>0?7:4.35,gap*1.7))
-  else{
-    want.copy(forward).multiplyScalar(walk).addScaledVector(right,axis.x)
-    want.y=pressed('e')-pressed('q')-tilt*walk*1.35
-    want.clampLength(0,1).multiplyScalar(keys.has('shift')?6:3.9)
-    if(gap<2)want.y+=(aim.y-at.y)*2
-  }
-  vel.lerp(want,1-Math.exp(-dt*4.1))
-  at.addScaledVector(vel,dt)
-  at.y=clamp(at.y,.46,5.9)
-  at.x=clamp(at.x,-15,15);at.z=clamp(at.z,-16,15)
-  velocity=vel.length()
-  const delta=Math.atan2(Math.sin(bearing()-yaw),Math.cos(bearing()-yaw))
-  const cursor=document.querySelector('#wind')
-  if(cursor){
-    cursor.style.transform='rotate('+(-delta)+'rad)'
-    cursor.parentElement.querySelector('output').textContent=Math.ceil(gap)+' m'
-  }
-  if(gap<.94&&!visited){visited=true;arrive(step,bonus>0);bonus=0;catchWindow=false}
+export function total(){return patterns[id].length}
+export function control(k,on){
+ if(k===' '&&on&&!keys.has(k)&&boost<=0)boost=2.5
+ if(on)keys.add(k);else keys.delete(k)
 }
-function frame(ms){
-  requestAnimationFrame(frame)
-  if(document.hidden||current===undefined)return
-  if(ms-then<(quiet?32:15))return
-  const dt=Math.min(.065,(ms-then)/1000);then=ms
-  time+=quiet?0:dt
-  const home=phase==='title',flight=phase==='fly'
-  if(flight)fly(dt)
-  uniforms.clock.value=time
-  blooms.visible=flight
-  companion.visible=phase==='talk'
-  beacon.visible=flight
-  focus=damp(focus,speaker,6,dt)
-  const vertical=cam.aspect<.86
-  if(home){
-    cam.position.set(0,3,3.6)
-    cam.lookAt(0,3.17,0)
-    hero.position.set(vertical?0:Math.min(1.45,cam.aspect*.78),vertical?4.07:3.03,.12)
-    hero.scale.setScalar(vertical?Math.min(.82,cam.aspect*1.37):1.05)
-    hero.rotation.set(-.16+.06*Math.sin(time*.5),-.39+.09*Math.sin(time*.31),.1*Math.sin(time*.29))
-  }else{
-    const d=flight?3.1:2.54
-    want.set(Math.sin(yaw)*d,flight?.74+tilt*2.65:.41,Math.cos(yaw)*d).add(at)
-    cam.position.lerp(want,1-Math.exp(-dt*8))
-    cam.lookAt(at.x,at.y+(flight?.38:.18),at.z)
-    hero.position.copy(at);hero.position.y+=.056*Math.sin(time*2)
-    right.set(Math.cos(yaw),0,-Math.sin(yaw))
-    hero.position.addScaledVector(right,flight?(vertical?-.31:-.61):(vertical?-.36:-.69))
-    if(!flight)hero.position.y+=.4-.08*focus
-    if(companion.visible){
-      companion.position.copy(at).addScaledVector(right,vertical?.36:.69)
-      companion.position.y+=.32+.11*focus+.045*Math.cos(time*2.4)
-      companion.quaternion.copy(cam.quaternion)
-      companion.rotateY(-.53+.16*focus)
-      companion.rotateX(-.15)
-      companion.scale.setScalar((vertical?.3:.46)*(.81+focus*.22))
-      companion.userData.breathe(time,.12+.14*(1-focus),.21)
-    }
-    hero.scale.setScalar(flight?.29:(vertical?.3:.47)*(1-focus*.21))
-    hero.quaternion.copy(cam.quaternion)
-    hero.rotateX(flight?-.32-.07*velocity:-.13);hero.rotateY(flight?.22:.37);hero.rotateZ(.12*Math.sin(time*1.6)-vel.dot(right)*.14+bonus*6.283)
-    blooms.children.forEach((g,i)=>{
-      g.visible=i===step
-      g.quaternion.copy(cam.quaternion);g.rotateZ(.07*Math.sin(time*1.5+i))
-      g.position.y=waypoints[chapter][i][1]+.6+.12*Math.sin(time*1.4+i)
-    })
-    if(goal()){beacon.position.copy(goal()).addScaledVector(forward,-1);beacon.intensity=catchWindow?4:.48}
-  }
-  sphere.position.copy(cam.position)
-  hero.userData.breathe(time,home?.04:flight?.09:.39,quiet?0:velocity*.19)
-  const center=flight?goal()||at:hero.position
-  for(let i=0;i<dust.length;i+=3){
-    const r=home?1.9:.25+.59*(i%47)/47
-    const a=i*13.74+time*.31
-    dust[i]=center.x+r*Math.sin(a)
-    dust[i+1]=center.y+(home?-1.5:-.8)+((i*.751+time*.25)% (home?3.4:1.6))
-    dust[i+2]=center.z+Math.cos(a)*r
-  }
-  trace.attributes.position.needsUpdate=true
-  renderer.render(scene,cam)
+export function stick(x,y){joyX=x;joyY=y}
+export function guide(on){pressed=on}
+export function drag(x,y){swing=clamp(swing-x*.005,-1.3,1.3);tilt=clamp(tilt-y*.004,-.46,.58)}
+export function reset(n){
+ step=n;path=n*length/total()
+ const last=patterns[id][n-1]||[0,4]
+ side=last[0];height=last[1];boost=speed=0;done=false;tilt=swing=0
 }
-requestAnimationFrame(frame)
+export function advance(){done=false;step++}
+function travel(dt){
+ const [x,y]=patterns[id][step],end=(step+1)*length/total()
+ const has=(...k)=>+k.some(a=>keys.has(a))
+ const steer=has('d','arrowright')-has('a','arrowleft')+joyX
+ const lift=has('e','arrowup')-has('q','arrowdown')-joyY
+ const sail=pressed||has('w')
+ boost=Math.max(0,boost-dt)
+ const approach=point(path,0,0)
+ const narrow=(id===1||id===3)&&Math.hypot(approach.x+8,approach.z-9)<23
+ side=clamp(side+dt*6.2*steer,narrow?-4:-8,narrow?4:8)
+ height=clamp(height+dt*5.4*lift,1.6,narrow?4.7:10)
+ lean=damp(lean,steer,7,dt)
+ speed=damp(speed,has('s')?-4:sail?(boost>1.75?12:6.8):0,6,dt)
+ path=clamp(path+dt*speed,step*length/total(),end)
+ const dx=x-side,dy=y-height,dist=Math.hypot(dx,dy)
+ const span=Math.ceil(end-path)
+ const hint=document.querySelector('#hint')
+ const dir=[Math.abs(dx)>.95?dx>0?'Right':'Left':'',Math.abs(dy)>.95?dy>0?'Rise':'Lower':''].filter(Boolean)
+ if(hint){
+   const message=(dist<1.52?'Aligned':dir.join(' · '))+'   /   '+span+' m'
+   if(hint.textContent!==message)hint.textContent=message
+   document.querySelector('#pilot').style.transform='translate('+(-dx*3)+'px,'+(dy*3)+'px)'
+ }
+ target.position.copy(point(end,x,y));target.lookAt(target.position.clone().add(axisAt(end)))
+ brass.emissive.set(dist<1.52?'#35ff98':'#eb9f28')
+ if(end-path<.15&&dist<1.52&&!done){
+   done=true;arrive(step,dist<.67&&speed>3)
+ }
+}
+function render(ms){
+ requestAnimationFrame(render)
+ if(!water||document.hidden||ms-then<(quiet?32:15))return
+ const dt=Math.min(.135,(ms-then)/1000);then=ms
+ if(!quiet)t+=dt
+ if(phase==='fly')travel(dt)
+ const home=phase==='title',fly=phase==='fly',vert=cam.aspect<.85
+ target.visible=fly
+ if(home){
+   cam.position.set(-46+Math.sin(t*.13)*2,12+Math.cos(t*.13)*1.5,42)
+   cam.lookAt(9,6,-5)
+ }else{
+   forward.copy(axisAt(path));right.set(-forward.z,0,forward.x)
+   pos.copy(point(path,side,height))
+   cam.position.copy(pos).addScaledVector(forward,-5.7);cam.position.y+=.85
+   mark.copy(pos).addScaledVector(forward,8).addScaledVector(right,Math.tan(swing)*8)
+   mark.y+=tilt*11
+   cam.lookAt(mark)
+   if(!(keys.has('c'))){swing=damp(swing,0,1.8,dt);tilt=damp(tilt,0,1.8,dt)}
+ }
+ sky.position.copy(cam.position);water(t)
+ const talk=phase==='talk'
+ flowers.forEach((f,i)=>{
+   f.visible=i===0||talk&&i===friend
+   if(!f.visible)return
+   const size=home?(vert?Math.min(.28,cam.aspect*.55):.43):fly?.112:vert?cam.aspect*.31:.29
+   f.scale.setScalar(size*(talk&&talker===i?1.08:1))
+   const x=home?(vert?0:cam.aspect*.58):fly?0:(i?1:-1)*(vert?cam.aspect*.43:.49)
+   const y=home?(vert?.48:.05):fly?-.43:.15
+   f.position.set(x,y+.017*Math.sin(t*2+i),0)
+   f.rotation.set(fly?-.26:0,home?-.21:fly?lean*.29:i?-.22:.22,fly?-lean*.26:.065*Math.sin(t*1.6+i))
+   f.userData.pose(t,home||id===3?1:i?0:-1,talk&&talker===i)
+ })
+ gl.autoClear=true;gl.render(scene,cam)
+ gl.autoClear=false;gl.clearDepth();gl.render(cast,portrait)
+}
+requestAnimationFrame(render)
