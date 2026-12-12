@@ -32,11 +32,16 @@ for side in [-1,1]:
         for i in range(6):
             x=s*(4.25+i*3.43)
             z=deck(x)
-            span(x,3.44,z-.6,z+4.4,side*5,4)
+            a,b=x-1.715,x+1.715
+            prism([(a,deck(a)),(b,deck(b)),(b,z+4.4),(a,z+4.4)],side*5,4,0)
             span(x,3.6,z+4.4,z+4.67,side*5,4.5,2)
             span(x,1.45,z+1.3,z+3.35,side*7.04,.1,3)
             span(x,1.76,z+1.2,z+1.4,side*7.1,.29,1)
             span(x,.08,z+1.4,z+3.4,side*7.11,.1)
+            for h in [2.06,2.74,3.39]:
+                span(x,1.58,z+h,z+h+.07,side*7.11,.13,1)
+            for edge in [-.8,.8]:
+                span(x+edge,.1,z+1.4,z+3.45,side*7.1,.22,1)
             span(x,2.2,z,z+3.35,side*2.97,.15,3)
         span(2.35*s,.76,8.36,15.6,side*5,4)
     prism([(1.98*cos(t*pi/24),12.45+1.98*sin(t*pi/24)) for t in range(25)]+[(-2.85,12.45),(-2.85,15),(0,16.8),(2.85,15),(2.85,12.45)],side*5,4.2,1)

@@ -169,7 +169,7 @@ export async function build(scene){
   const colors=[new T.Color('#f5e3c4'),white,brick,new T.Color('#263d39')]
   for(const [m,verts,tris] of JSON.parse(new TextDecoder().decode(model))){
     const pp=verts.map(([x,y,z])=>new V((.758*x-.652*y)/100-8,z/100,(.652*x+.758*y)/100+9))
-    for(const tri of tris)for(const k of tri)stone.vertex(pp[k],0,0,colors[m])
+    for(const tri of tris)for(const k of tri)plain.vertex(pp[k],verts[k][0]/430+verts[k][1]/535,pp[k].y/4,colors[m])
   }
   facades.add(scene,wallTexture(plaster.image));plain.add(scene,plaster)
   stone.add(scene,null);roofs.add(scene,tiles)

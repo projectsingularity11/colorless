@@ -3,7 +3,7 @@ import {site,build} from './city'
 import {bloom} from './flower'
 const V=T.Vector3,clamp=T.MathUtils.clamp,damp=T.MathUtils.damp
 const canvas=document.querySelector('canvas'),gl=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(57,1,.1,980)
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(57,1,.46,980)
 const cast=new T.Scene(),portrait=new T.OrthographicCamera(-1,1,1,-1,.01,30)
 portrait.position.z=9
 const flowers=[0,1,2,3].map(bloom)

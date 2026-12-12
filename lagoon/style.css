@@ -13,7 +13,7 @@ button,select{font:inherit;background:none;color:inherit;border:0;padding:0;curs
 button:hover,button:focus-visible,a,select{color:var(--honey)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--honey);outline-offset:5px}
 small,#count{font:12px/1.5 DM;letter-spacing:.2em;text-transform:uppercase;color:var(--honey)}
-h1,h2,h3{font:normal 9.5vw/.99 Italiana;letter-spacing:-.06em}
+h1,h2,h3{font:normal 9.5vw/.99 Italiana;letter-spacing:.008em}
 h2{font-size:clamp(40px,5.2vw,90px);margin:18px 0 30px}
 h3{font-size:clamp(21px,2.3vw,42px);letter-spacing:-.025em;margin-top:8px}
 nav{display:grid;justify-items:start;width:fit-content}
@@ -92,7 +92,7 @@ output{font-size:13px;text-shadow:0 1px 4px black}
 
 @font-face{font-family:Barlow;src:url('/label.ttf');font-display:swap}
 :root{--honey:#ffe397}
-h1{font-size:min(10.5vw,150px);letter-spacing:-.06em;line-height:1.1}
+h1{font-size:min(9.6vw,144px);letter-spacing:.008em;line-height:1.1}
 small,#count{font:16px/1.2 Barlow;letter-spacing:.16em}
 .cover>p{font:500 clamp(16px,1.6vw,26px) DM;letter-spacing:.08em}
 .cover{left:6.7vw;width:56%}
