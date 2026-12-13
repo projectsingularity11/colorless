@@ -3,7 +3,7 @@ import {Reflector} from 'three/addons/objects/Reflector.js'
 import map from './venice.b64?raw'
 import bridge from './rialto.b64?raw'
 const V=T.Vector3
-async function unpack(b64){
+export async function unpack(b64){
   const raw=Uint8Array.from(atob(b64),c=>c.charCodeAt(0))
   const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))
   return new Uint8Array(await new Response(stream).arrayBuffer())
@@ -25,7 +25,7 @@ function wallTexture(plaster){
       shade(x-10,y-9,124,303,'#ddd2ba')
       ctx.shadowColor='transparent'
       shade(x,y,104,283,'#212b2b')
-      shade(x+8,y+9,88,256,(i+j*4)%5===1?'#e8bf82':'#405259')
+      shade(x+8,y+9,88,256,(i+j*4)%3===1?'#ffb74f':'#26405a')
       shade(x+8,y+8,88,96,'#fff8c31c')
       for(let v=0;v<5;v++)shade(x+6,y+13+v*60,92,5,'#282524')
       shade(x+49,y,6,276,'#29291f')
@@ -50,7 +50,8 @@ function wallTexture(plaster){
 class Batch{
   p=[];uv=[];c=[]
   vertex(a,u,v,color){
-    this.p.push(a.x,a.y,a.z);this.uv.push(u,v);this.c.push(color.r,color.g,color.b)
+    this.p.push(a.x,a.y,a.z);this.uv.push(u,v);const shade=.65+.35*Math.min(1,Math.max(0,a.y)/9)
+    this.c.push(color.r*shade,color.g*shade,color.b*(.2+.8*shade))
   }
   wall(a,b,h,color,cols,rows){
     const t=new V(0,h,0),c=b.clone().add(t),d=a.clone().add(t)
@@ -65,15 +66,27 @@ class Batch{
     return g
   }
   add(scene,texture){
-    const mesh=new T.Mesh(this.geo(),new T.MeshStandardMaterial({map:texture,vertexColors:true,side:T.DoubleSide,roughness:.85}))
-    mesh.castShadow=mesh.receiveShadow=true
-    scene.add(mesh)
+    const sections=new Map()
+    for(let i=0;i<this.p.length;i+=9){
+      const key=Math.floor(this.p[i]/105)*100+Math.floor(this.p[i+2]/105)
+      if(!sections.has(key))sections.set(key,new Batch())
+      const b=sections.get(key)
+      for(let j=i;j<i+9;j++){b.p.push(this.p[j]);b.c.push(this.c[j])}
+      for(let j=i/3*2;j<i/3*2+6;j++)b.uv.push(this.uv[j])
+    }
+    const material=new T.MeshStandardMaterial({map:texture,vertexColors:true,side:T.DoubleSide,roughness:.85})
+    return Array.from(sections.values(),part=>{
+      const mesh=new T.Mesh(part.geo(),material)
+      mesh.geometry.computeBoundingSphere()
+      scene.add(mesh)
+      return mesh
+    })
   }
 }
 function canal(scene,water){
   const g=water.geo()
   g.rotateX(Math.PI/2)
-  const mirror=new Reflector(g,{textureWidth:640,textureHeight:384,multisample:0,clipBias:.001})
+  const mirror=new Reflector(g,{textureWidth:512,textureHeight:288,multisample:0,clipBias:.001})
   mirror.rotateX(-Math.PI/2)
   const mat=mirror.material
   mat.side=T.DoubleSide
@@ -90,9 +103,10 @@ function canal(scene,water){
     vec3 norm=normalize(vec3(d.x*4.,1.,d.y*3.4));
     float fresnel=pow(1.-clamp(dot(view,norm),0.,1.),3.);
     vec3 reflection=texture2D(tDiffuse,clamp(vUv.xy/vUv.w+d,.001,.999)).rgb;
-    vec3 water=mix(vec3(.012,.089,.092),vec3(.051,.212,.21),.42+.19*a+.15*b+.07*c);
+    vec3 water=mix(vec3(.008,.073,.13),vec3(.036,.31,.32),.42+.19*a+.15*b+.07*c);
     float shine=pow(max(0.,dot(reflect(-view,norm),normalize(vec3(.34,.39,-.84)))),135.);
-    gl_FragColor=vec4(mix(water,reflection,.32+fresnel*.65)+vec3(1.,.74,.36)*shine*1.8,1.);
+    vec3 wash=mix(water,reflection,.27+fresnel*.57)+vec3(1.,.74,.36)*shine*1.8;
+    gl_FragColor=vec4(mix(wash,vec3(.68,.36,.3),smoothstep(90.,310.,distance(world,cameraPosition))*.88),1.);
   `)
   scene.add(mirror)
   return time=>{mat.uniforms.t.value=time}
@@ -115,6 +129,31 @@ export async function build(scene){
   const facades=new Batch(),roofs=new Batch(),water=new Batch(),stone=new Batch(),plain=new Batch()
   const white=new T.Color('white'),ivory=new T.Color('#e5cfac'),brick=new T.Color('#934729')
   const bridges=[]
+  const ochre=new T.Color('#f15833'),strip=new T.Color('#ffe6b8'),iron=new T.Color('#392d42'),cypress=new T.Color('#197c70')
+  function storefront(a,b,h,k){
+    const dir=b.clone().sub(a).normalize(),n=new V(dir.z,0,-dir.x)
+    const at=(x,y,z)=>a.clone().lerp(b,x).setY(y).addScaledVector(n,z)
+    const quad=(a,b,c,d,color)=>{for(const p of [a,b,c,a,c,d])stone.vertex(p,0,0,color)}
+    const top=Math.min(3.2,h*.42)
+    if(k%4===0||k%7===2){
+      for(let i=0;i<11;i++){
+        const x=.07+.86*i/11,end=x+.86/11,col=i%2?strip:k%4?cypress:ochre
+        const left=at(x,top-.44,1.22),right=at(end,top-.44,1.22)
+        quad(at(x,top,.02),at(end,top,.02),right,left,col)
+        quad(left,right,at(end,top-.7,1.22),at(x,top-.7,1.22),col)
+      }
+      quad(at(.07,top-.65,.04),at(.93,top-.65,.04),at(.93,.69,.04),at(.07,.69,.04),iron)
+    }
+    if(k%3===0){
+      const y=h/Math.max(2,Math.round(h/3.5))+.12
+      quad(at(.18,y,0),at(.82,y,0),at(.82,y,.88),at(.18,y,.88),strip)
+      stone.wall(at(.18,y-.25,.89),at(.82,y-.25,.89),.27,strip,1,1)
+      stone.wall(at(.18,y+.88,.89),at(.82,y+.88,.89),.07,iron,1,1)
+      for(let i=0;i<=16;i++){
+        let p=at(.18+.04*i,y,.89);stone.wall(p,p.clone().addScaledVector(dir,.049),.9,iron,1,1)
+      }
+    }
+  }
   while(j<bytes.length){
     const type=read(),len=read()
     let x=0,z=0
@@ -137,7 +176,8 @@ export async function build(scene){
     if(Math.abs(mid.x*.76+mid.z*.65)<27&&Math.abs(mid.x*.65-mid.z*.76+12)<12.6)continue
     const h=type===5?8+seed%9:Math.min(type,90)
     const color=new T.Color(tint[seed%8]),roofTone=new T.Color('#eabba5').multiplyScalar(.68+(seed%7)*.06)
-    const close=mid.length()<265
+    const close=mid.length()<260||mid.distanceToSquared(new V(-247,0,-260))<23000
+    if(mid.length()>525)continue
     for(let k=0;k<ring.length;k++){
       const a=ring[k],b=ring[(k+1)%ring.length],length=a.distanceTo(b)
       if(length<.01)continue
@@ -145,6 +185,7 @@ export async function build(scene){
       const wall=length>=2.15&&h>4
       ;(wall?facades:plain).wall(a,b,h+.22,color,Math.max(1,Math.round(length/2.6))*.25,Math.max(1,Math.round(h/3.5))*.5)
       if(close){
+        if(length>4&&length<19&&h>6)storefront(a,b,h,seed+k)
         stone.wall(a.clone().add(new V(b.z-a.z,0,a.x-b.x).setLength(.06)),b.clone().add(new V(b.z-a.z,0,a.x-b.x).setLength(.06)),.87,new T.Color("#66584a"),1,1)
         const off=new V(b.z-a.z,0,a.x-b.x).setLength(.15)
         const u=a.clone().add(off),v=b.clone().add(off)
@@ -171,7 +212,14 @@ export async function build(scene){
     const pp=verts.map(([x,y,z])=>new V((.758*x-.652*y)/100-8,z/100,(.652*x+.758*y)/100+9))
     for(const tri of tris)for(const k of tri)plain.vertex(pp[k],verts[k][0]/430+verts[k][1]/535,pp[k].y/4,colors[m])
   }
-  facades.add(scene,wallTexture(plaster.image));plain.add(scene,plaster)
-  stone.add(scene,null);roofs.add(scene,tiles)
-  return canal(scene,water)
+  const chunks=[...facades.add(scene,wallTexture(plaster.image)),...plain.add(scene,plaster),
+    ...stone.add(scene,null),...roofs.add(scene,tiles)]
+  const ripple=canal(scene,water)
+  return (time,pos)=>{
+    ripple(time)
+    for(const mesh of chunks){
+      const {center,radius}=mesh.geometry.boundingSphere
+      mesh.visible=center.distanceToSquared(pos)<(260+radius)**2
+    }
+  }
 }

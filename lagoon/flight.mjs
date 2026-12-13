@@ -10,10 +10,11 @@ try{
  // thousands of identical frames on the software renderer. Local Vite only.
  await p.route('**/lagoon/world.js*',async route=>{
    const r=await route.fetch()
-   const js=(await r.text()).replace('gl.autoClear=true;', 'if(window.fast) return;gl.autoClear=true;')
+   const js=(await r.text()).replace('print(scene,cam,cast,portrait,shade)', 'if(!window.fast)print(scene,cam,cast,portrait,shade)')
    await route.fulfill({response:r,body:js})
  })
- await p.goto(process.argv[2]||'http://localhost:5200')
+ await p.addInitScript(()=>localStorage.setItem('undertone.lagoon.1.settings',JSON.stringify({quiet:true,volume:0,scale:.6})))
+ await p.goto(process.argv[2]||'http://localhost:5300')
  const hit=async key=>p.locator('[data-act='+key+']').evaluate(e=>e.click())
  await p.waitForSelector('.home')
  await hit('new');await hit('begin')
@@ -26,25 +27,31 @@ try{
  }
  await p.evaluate(()=>window.fast=true)
  for(let i=0;i<4;i++){
-   await speak('#sail')
-   const result=await p.evaluate(async()=>{
-     const setKey=(key,on)=>document.body.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{key,bubbles:true}))
-     let time=performance.now()
-     const old=window.requestAnimationFrame
-     let frame
-     window.requestAnimationFrame=f=>{if(f.name==='render'){frame=f;return 0}return old(f)}
-     for(let i=0;!frame&&i<60;i++)await new Promise(r=>setTimeout(r,100))
-     const keys=['w','arrowright','arrowleft','arrowup','arrowdown']
-     for(let n=0;n<3000&&document.querySelector('#sail');n++){
-       const hint=document.querySelector('#hint').textContent
-       for(const [i,k] of keys.entries())setKey(k,i===0||hint.includes(['','Right','Left','Rise','Lower'][i]))
-       frame(time+=120)
-     }
-     window.requestAnimationFrame=old
-     old(frame)
-     return document.querySelector('main').className+' '+document.querySelector('main').innerText
-   })
-   assert.ok(result.includes('job'),result)
+   await speak('#mission')
+   await hit('chart')
+   await hit('focus0')
+   for(let stop=0;stop<[3,3,4,4][i];stop++){
+     const flight=await p.evaluate(async()=>{
+       const key=(key,on)=>document.body.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{key,bubbles:true}))
+       const old=window.requestAnimationFrame
+       let frame,time=window.flightTime||performance.now()
+       window.requestAnimationFrame=f=>{if(f.name==='render'){frame=f;return 0}return old(f)}
+       for(let n=0;!frame&&n<70;n++)await new Promise(r=>setTimeout(r,80))
+       frame(time+=100)
+       for(let n=0;n<950&&!document.querySelector('#aim').classList.contains('here');n++){
+         const hint=document.querySelector('#hint').textContent
+         for(const [k,word] of Object.entries({w:'Forward',s:'Reverse',arrowright:'Right',arrowleft:'Left',arrowup:'Rise',arrowdown:'Lower'}))key(k,hint.includes(word))
+         frame(time+=100)
+       }
+       window.requestAnimationFrame=old
+       window.flightTime=time
+       old(frame)
+       key(' ',true);key(' ',false)
+       return document.querySelector('main').innerText
+     })
+     assert.ok(await p.locator('[data-act=accept]').count(),flight)
+     await hit('accept')
+   }
    if(i===3)await hit('hide')
    await hit('pick'+[0,0,1,0][i])
    await p.waitForSelector('[role=status]')
@@ -54,6 +61,8 @@ try{
    await p.waitForTimeout(260);await hit('next')
    console.log('Chapter complete',i+1)
  }
+ await hit('plant')
  await p.waitForSelector('.epilogue')
+ assert.match(await p.locator('.epilogue').innerText(),/both your names/)
  assert.deepEqual(errors,[])
 }finally{console.log(errors);await browser.close()}

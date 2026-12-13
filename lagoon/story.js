@@ -7,7 +7,7 @@ export const crossings=[
     ['Mina','The shop should have shut two hours ago. Why is the whole order book ticked?'],
     ['Sonia','People asked if they should go elsewhere this week. I said we were managing.'],
     ['Mina','Sonia. You’re the only one on the rota. Bring me the order slips. I can take the morning shift.'],
-    ['Sonia','I’ll follow the brass rings down the canal. Give me a minute to find the slips.']
+    ['Sonia','I left one slip at the bakery and one at the ferry office. I’ll pick them up and meet you.']
   ],
   memories:['His scissors, still in the left drawer.','A pin between his teeth.','“Never cut the ribbon until you know who’s carrying it.”'],
   scene:[
@@ -29,7 +29,7 @@ export const crossings=[
     ['Tory','Did Mina tell you I can’t get the big boat? They want a deposit I haven’t got.'],
     ['Sonia','It’s fine. We’ll stand.'],
     ['Tory','Not all nineteen of us. I can do two trips, if you tell me who goes first.'],
-    ['Sonia','Nineteen people. I’ll meet you on the other side of the bridge with the passenger list.']
+    ['Sonia','I’ll take the wheel. Four friends, then one family of six. Wait for me on the other side of the bridge.']
   ],
   memories:['A paper bag of warm bread.','Dad waving to the first vaporetto.','Half his breakfast gone to the gulls.'],
   scene:[
@@ -52,7 +52,7 @@ export const crossings=[
     ['Iris','The printer called about your speech. He wants to know if the last page is missing.'],
     ['Sonia','That’s all of it.'],
     ['Iris','It ends with the opening hours for the shop.'],
-    ['Sonia','People keep asking. I’ll bring the pages to San Polo. Could we go through them together?']
+    ['Sonia','People keep asking. Oh, the wind’s caught all three pages. I’ll bring them over. Will you read them with me?']
   ],
   memories:['Three mornings before we lost him.','We argued over the price of roses.','I let him think I was still angry.'],
   scene:[
@@ -74,7 +74,7 @@ export const crossings=[
   intro:[
     ['Sonia','The knot’s too tight. I can’t get the wreath open.'],
     ['Mina','Here. Scissors.'],
-    ['Sonia','I’d forgotten how heavy they are. Meet me at the Rialto. I want to open it there.']
+    ['Sonia','It’s heavier than I thought. Can you each take a piece of the ribbon on the way to Rialto?']
   ],
   memories:['The first cut.','The ribbon comes away.','All those seeds. Not one of them sinking.'],
   scene:[
@@ -108,11 +108,11 @@ export const jobs=[
   finish:'Both orders are ready. The keys are on the counter between you and Mina.'
  },
  {
-  name:'Plan two crossings',
-  note:'Ten seats on the first boat. Keep families together. The four of us have to arrive first, and the choir of five must stay for rehearsal. Who fills all ten seats?',
-  pieces:['The choir · 5','Sonia and friends · 4','The cousins · 6','The neighbors · 4'],order:[1,2],any:true,
-  hint:'Save the choir for later. Start with the four friends and count the seats left.',
-  finish:'Ten on the first boat, nine on the second. Tory takes the list.'
+  name:'Signal the return trip',
+  note:'The boat is full. The next nine need a pickup. It’s 5.20 now, twelve minutes back to the dock. Allow three minutes to board, then twelve more to return. Mark pickup and arrival in that order.',
+  pieces:['5.44','5.32','5.47','5.35'],order:[1,2],
+  hint:'Pickup is twelve minutes after 5.20. Add fifteen minutes for boarding and the return.',
+  finish:'Tory radios the dock. They’ll be back at 5.47. Nobody has to stay behind.'
  },
  {
   name:'Make room in the speech',

@@ -17,7 +17,7 @@ test('every crossing offers two replies that reach a distinct ending',()=>{
 })
 test('each stop permits retries and only accepts complete solutions',()=>{
   assert.equal(jobs.length,crossings.length)
-  const solutions=[[1,2,0],[2,1],[2,0],[3,2,1,0]]
+  const solutions=[[1,2,0],[1,2],[2,0],[3,2,1,0]]
   jobs.forEach((job,i)=>{
     const solution=solutions[i]
     assert.equal(check(job,[[0,0,1,0][i]]),'retry')
@@ -26,4 +26,22 @@ test('each stop permits retries and only accepts complete solutions',()=>{
     assert.equal(check(job,solution),'done')
     assert.equal(check(job,solution.slice().reverse()),job.any?'done':'retry')
   })
+})
+
+import {valid,nearest,objective,passages} from './passages.js'
+test('every reachable route state offers an attainable next stop',()=>{
+ function explore(id,seen){
+  if(seen.at(-1)===passages[id].length-1)return
+  assert.ok(objective(id,seen))
+  for(const u of [0,.5,1])assert.ok(valid(id,nearest(id,u,seen),seen))
+  passages[id].forEach((p,n)=>{
+   if(seen.includes(n))assert.equal(valid(id,n,seen),false)
+   else if(valid(id,n,seen))explore(id,[...seen,n])
+  })
+ }
+ for(const id of [0,1,2,3])explore(id,[])
+ assert.equal(valid(1,1,[0]),false)
+ assert.equal(valid(1,2,[0]),false)
+ assert.equal(valid(1,3,[0]),true)
+ assert.equal(valid(2,3,[0,1]),false)
 })

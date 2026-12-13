@@ -19,10 +19,11 @@ function asset(file,url,convert=x=>x){
 }
 for(const id of ['rough_plaster_03','clay_roof_tiles_02','cobblestone_floor_08'])
   asset(id+'.jpg',ph+'Textures/jpg/1k/'+id+'/'+id+'_diff_1k.jpg')
-asset('title.ttf','https://fonts.gstatic.com/s/italiana/v21/QldNNTtLsx4E__B0XTmR.ttf')
+asset('anton.ttf',git+'google/fonts/main/ofl/anton/Anton-Regular.ttf')
+asset('caveat.ttf',git+'google/fonts/main/ofl/caveat/Caveat%5Bwght%5D.ttf')
 asset('body.ttf','https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAkJxhTg.ttf')
 asset('label.ttf','https://fonts.gstatic.com/s/barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B4873_3E.ttf')
-for(const font of ['italiana','dmsans','barlowcondensed'])asset(font+'.txt',git+'google/fonts/main/ofl/'+font+'/OFL.txt')
+for(const font of ['anton','caveat','dmsans','barlowcondensed'])asset(font+'.txt',git+'google/fonts/main/ofl/'+font+'/OFL.txt')
 asset('riva.mp4','https://d8j0ntlcm91z4.cloudfront.net/user_3Jf655dpi7kRCv0N63IgzTzaUjE/hf_20261212_233248_3638abf5-1bc4-4fc1-8b00-ba2a404b6192.mp4')
 const samples={
   harp:'Strings/Harp/KSHarp_D4_mf',
