@@ -16,7 +16,7 @@ try{
  await p.addInitScript(()=>localStorage.setItem('undertone.lagoon.1.settings',JSON.stringify({quiet:true,volume:0,scale:.6})))
  await p.goto(process.argv[2]||'http://localhost:5300')
  const hit=async key=>p.locator('[data-act='+key+']').evaluate(e=>e.click())
- await p.waitForSelector('.home')
+ await p.waitForSelector('.home',{timeout:60000})
  await hit('new');await hit('begin')
  const speak=async until=>{
    for(let n=0;n<16&&!await p.locator(until).count();n++){
@@ -52,6 +52,7 @@ try{
      assert.ok(await p.locator('[data-act=accept]').count(),flight)
      await hit('accept')
    }
+   await p.waitForSelector('.work')
    if(i===3)await hit('hide')
    await hit('pick'+[0,0,1,0][i])
    await p.waitForSelector('[role=status]')

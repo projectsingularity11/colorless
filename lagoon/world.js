@@ -58,6 +58,9 @@ export function resize(){
  gl.setSize(innerWidth,innerHeight,false)
 }
 addEventListener('resize',resize);resize()
+addEventListener('pageshow',()=>{dirty=true})
+document.addEventListener('visibilitychange',()=>{dirty=true})
+canvas.addEventListener('webglcontextrestored',resize)
 export function settings(p){scale=p.scale;quiet=p.quiet;assisted=!!p.assist;resize()}
 const models=[]
 export async function load(n){
@@ -171,7 +174,7 @@ function travel(dt){
 }
 function render(ms){
  requestAnimationFrame(render)
- if(!water||document.hidden||(!dirty&&phase!=='fly'&&(quiet||phase==='brief'||phase==='pause'||phase==='job'||phase==='visit'||phase==='atlas'))||ms-then<(quiet?32:15))return
+ if(!water||document.hidden||(!dirty&&ms-then<1600&&phase!=='fly'&&(quiet||phase==='brief'||phase==='pause'||phase==='job'||phase==='visit'||phase==='atlas'))||ms-then<(quiet?32:15))return
  dirty=false
  const dt=Math.min(.135,(ms-then)/1000);then=ms
  if(!quiet)t+=dt
