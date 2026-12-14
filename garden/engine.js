@@ -19,3 +19,5 @@ export { guide } from "./guide";
 export { cast } from "./actors";
 export { shadow } from "./textures";
 export { world, ground, limit, district, center } from "./world";
+
+export { walk, clearSight, visibleGround } from "./movement";

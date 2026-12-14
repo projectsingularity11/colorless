@@ -96,11 +96,11 @@ function sound() {
   $("#sound").title = enabled ? "Mute" : "Sound on";
 }
 $("#sound").onclick = () => {
-  toggle(chapter);
+  toggle();
   sound();
 };
 $("#mail").onclick = () => {
-  music(chapter);
+  music();
   panel(
     "For Sonya",
     '<p>I’ll meet you under the flags. Bring your choir letter. We can open them at the same time.</p><p>I know I said I’d wait. I can see the blue paper through mine and I’m sitting on my hands.</p><p class="signed">Mina</p>',
@@ -160,7 +160,7 @@ function help(back) {
 function credits(back) {
   panel(
     "Blooms for Glooms",
-    "<p>A HOSA mental health promotion project from Klein High School. Original concept by Lynn Gameson and Assirem Benseddik.</p><p>Sonya and friends are based on the team’s flower designs. Made with Blender, Three.js and EZ Tree, with AI-assisted artwork and development. Original score, The Lunch Bell, rendered with FluidSynth and TimGM6mb.</p><p>Undertone is a fictional story about hiding feelings. If that feels familiar, a school counselor or another trusted adult can help you find support.</p>",
+    "<p>A HOSA mental health promotion project from Klein High School. Original concept by Lynn Gameson and Assirem Benseddik.</p><p>Sonya and friends are based on the team’s flower designs. Made with Blender, Three.js and EZ Tree, with AI-assisted artwork and development. Original chamber score: The Water Between Us. Orchestral samples from Versilian Studios Community Edition (CC0). Silver-bud chime rendered with FluidSynth and TimGM6mb.</p><p>Undertone is a fictional story about hiding feelings. If that feels familiar, a school counselor or another trusted adult can help you find support.</p>",
     [["Back", back]],
   );
 }
@@ -193,7 +193,7 @@ function musicBox() {
       b.textContent = b.disabled ? "·" : "♫";
       b.setAttribute("aria-label", item.title + " melody " + (j + 1));
       b.onclick = () => {
-        if (!enabled) toggle(chapter);
+        if (!enabled) toggle();
         motif(id);
       };
       row.append(b);
@@ -239,7 +239,7 @@ function pausePage() {
       [
         enabled ? "Mute" : "Sound on",
         () => {
-          toggle(chapter);
+          toggle();
           pausePage();
         },
       ],
@@ -298,7 +298,9 @@ let renderer,
   shadow,
   world,
   ground,
-  limit,
+  solveWalk,
+  clearSight,
+  visibleGround,
   district,
   center;
 let engine;
@@ -353,7 +355,7 @@ onresize = resize;
 async function start(p) {
   state = "loading";
   progress = p || { step: 0, memories: [] };
-  music(chapter);
+  music();
   home.hidden = false;
   if (progress.step === route.length) {
     home.hidden = true;
@@ -374,7 +376,9 @@ async function start(p) {
         shadow,
         world,
         ground,
-        limit,
+        walk: solveWalk,
+        clearSight,
+        visibleGround,
         district,
         center,
         guide: createGuide,
@@ -696,33 +700,31 @@ function move(dt) {
   vz += ((-cos(yaw) * forward + sin(yaw) * lateral) * pace - vz) * spring;
   const dx = vx * dt,
     dz = vz * dt;
+  const { x, z } = solveWalk(
+    p.x,
+    p.z,
+    dx,
+    dz,
+    height,
+    land.blocks,
+    friend.actor.position,
+  );
+  const mx = x - p.x,
+    mz = z - p.z,
+    travel = hypot(mx, mz);
   const speed = hypot(vx, vz);
-  const diff = atan2(dx, dz) - hero.actor.rotation.y;
-  const turn = speed > 0.14 ? atan2(sin(diff), cos(diff)) : 0;
+  if (Math.abs(travel - hypot(dx, dz)) > 0.002) {
+    // Drop the rejected velocity so the next input can steer off the edge.
+    vx = mx / dt;
+    vz = mz / dt;
+  }
+  const diff = atan2(mx, mz) - hero.actor.rotation.y;
+  const turn = travel / dt > 0.14 ? atan2(sin(diff), cos(diff)) : 0;
   hero.actor.rotation.y += turn * (1 - Math.exp(-dt * 12));
-  lean += (clamp(turn, -1, 1) - lean) * (1 - Math.exp(-dt * 8));
+  lean += (clamp(turn, -1, 1) - lean) * (1 - Math.exp(-dt * 5.6));
   const spinTime = (time - twirl) / 0.72;
   spin = spinTime >= 1 ? 0 : 2 * PI * T.MathUtils.smoothstep(spinTime, 0, 1);
   hero.actor.rotation.y += spin;
-  let x = p.x + dx,
-    z = clamp(p.z + dz, -798, 47);
-  for (let pass = 0; pass < 3; pass++) {
-    for (const [a, b, r, h = Infinity] of land.blocks) {
-      if (Math.abs(b - z) > r || Math.abs(a - x) > r || height > h) continue;
-      const len = hypot(a - x, b - z);
-      if (len < r && len > 0) {
-        x = a + ((x - a) * r) / len;
-        z = b + ((z - b) * r) / len;
-      }
-    }
-    x = clamp(x, -limit(z), limit(z));
-  }
-  const fp = friend.actor.position,
-    d = hypot(x - fp.x, z - fp.z);
-  if (d < 1.04 && d > 0) {
-    x = fp.x + ((x - fp.x) * 1.04) / d;
-    z = fp.z + ((z - fp.z) * 1.04) / d;
-  }
   vy -= 19 * dt;
   const was = height;
   height = Math.max(0, height + vy * dt);
@@ -732,7 +734,6 @@ function move(dt) {
   }
   landing *= Math.exp(-dt * 10);
   air += (Math.min(1, height * 3) - air) * (1 - Math.exp(-dt * 16));
-  const travel = hypot(x - p.x, z - p.z);
   p.set(x, ground(x, z) + height, z);
 
   const old = phase;
@@ -814,7 +815,7 @@ function follow(dt) {
       followY + 2.62 + 6.35 * sin(tilt),
       p.z + cos(yaw) * r,
     );
-    eye.y = Math.max(eye.y, ground(eye.x, eye.z) + 0.54);
+    eye.y = Math.max(eye.y, visibleGround(eye.x, eye.z) + 0.54);
     aim.set(p.x, followY + 2.62, p.z);
     const dest = destination(),
       v = viewPoint
@@ -865,11 +866,14 @@ function follow(dt) {
   }
   if (room < length) {
     eye.copy(aim).addScaledVector(boom, room);
-    eye.y += 0.28 * (length - room);
+    eye.y += Math.min(0.32, 0.12 * (length - room));
   }
+  eye.lerp(aim, 1 - clearSight(aim, eye));
   const ease = snap ? 1 : 1 - Math.exp(-dt * (speaking ? 6 : 15));
   camera.position.lerp(eye, ease);
   focus.lerp(aim, ease);
+  // A damped move spans different terrain than its target boom.
+  camera.position.lerp(aim, 1 - clearSight(aim, camera.position));
   camera.lookAt(focus);
   camera.updateMatrixWorld();
   snap = false;

@@ -1,9 +1,7 @@
-import gateUrl from "./audio/gate.mp3?url";
-import rainUrl from "./audio/rain.mp3?url";
-import terraceUrl from "./audio/terrace.mp3?url";
+import scoreUrl from "./audio/the-water-between-us.mp3?url";
 import pluckUrl from "./audio/pluck.mp3?url";
-const cue = { gate: gateUrl, rain: rainUrl, terrace: terraceUrl };
-let context, volume, timer;
+
+let context, volume, timer, track, pendingPlay, pendingChime;
 export let enabled = localStorage.getItem("undertone-mute") !== "yes";
 let chime;
 export function note(pitch, duration = 0.65, delay = 0, level = 0.05) {
@@ -40,24 +38,35 @@ const phrases = [
   [12, 16, 17, 5],
 ];
 export function motif(id) {
-  phrases[id].forEach((n, i) => note(n, 1.4, [0, 0.16, 0.32, 0.63][i], 0.081));
+  const play = () => {
+    phrases[id].forEach((n, i) =>
+      note(n, 1.4, [0, 0.16, 0.32, 0.63][i], 0.081),
+    );
+  };
+  if (chime) play();
+  else pendingChime?.then(play);
 }
-const tracks = new Map();
-let playing;
-function score(id) {
-  if (!tracks.has(id)) {
-    const track = new Audio(cue[id]);
-    track.loop = true;
-    track.volume = 0;
-    tracks.set(id, track);
+function mix() {
+  if (!enabled || document.hidden) {
+    track.pause();
+    return;
   }
-  return tracks.get(id);
+  const level = document.querySelector("#dialogue").hidden ? 0.49 : 0.3;
+  track.volume += Math.max(-0.034, Math.min(level - track.volume, 0.025));
+  if (track.paused && !pendingPlay) {
+    pendingPlay = track
+      .play()
+      .catch(() => {})
+      .finally(() => {
+        pendingPlay = null;
+      });
+  }
 }
-export function music(chapter) {
+export function music() {
   if (!enabled) return;
   if (!context) {
     context = new AudioContext();
-    fetch(pluckUrl)
+    pendingChime = fetch(pluckUrl)
       .then((r) => r.arrayBuffer())
       .then((data) => context.decodeAudioData(data))
       .then((audio) => {
@@ -67,39 +76,25 @@ export function music(chapter) {
     volume = context.createGain();
     volume.connect(context.destination);
   }
-  context.resume();
-  function mix() {
-    const c = chapter();
-    const target = score(c < 2 ? "gate" : c < 4 ? "rain" : "terrace");
-    if (target !== playing) {
-      playing = target;
-      target.currentTime = 0;
-    }
-    for (const track of tracks.values()) {
-      const wanted = track === target && enabled && !document.hidden;
-      if (wanted && track.paused) track.play().catch(() => {});
-      const level = wanted
-        ? document.querySelector("#dialogue").hidden
-          ? 0.46
-          : 0.29
-        : 0;
-      track.volume += Math.max(-0.022, Math.min(level - track.volume, 0.019));
-      if (!track.volume && !wanted && !track.paused) track.pause();
-    }
+  context.resume().catch(() => {});
+  if (!track) {
+    track = new Audio(scoreUrl);
+    track.loop = true;
+    track.volume = 0;
   }
   clearInterval(timer);
   mix();
   timer = setInterval(mix, 90);
 }
-export function toggle(chapter) {
+export function toggle() {
   enabled = !enabled;
   localStorage.setItem("undertone-mute", enabled ? "no" : "yes");
   if (volume) volume.gain.value = enabled ? 1 : 0;
   if (!enabled) {
-    for (const track of tracks.values()) {
+    if (track) {
       track.pause();
       track.volume = 0;
     }
     clearInterval(timer);
-  } else music(chapter);
+  } else music();
 }

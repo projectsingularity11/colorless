@@ -204,7 +204,9 @@ export function ward({ add, blocks, Z, Y, i, spots, roof }) {
         1,
       );
     }
-    blocks.push([u, v, 0.91]);
+    // The canopy is wide, but the visible trunk is only .22m. Colliding
+    // against the canopy footprint made adjacent trees form invisible pockets.
+    blocks.push([u, v, 0.55]);
   }
   for (let j = 0; j < 21; j++) {
     const u = -side * (10 + rand() * 26),

@@ -87,15 +87,17 @@ Nintendo and Sony references in the art notes are references only, not assets.
   The offline save is separate from the public Vercel site's save.
 
 `flowers.py` regenerates `garden/bloom.glb` with Blender. `score.py`
-regenerates The Lunch Bell's three original cues and bud chime using FluidSynth,
+regenerates the archived Lunch Bell cues and the in-game silver-bud chime using FluidSynth,
 FFmpeg and the TimGM6mb SoundFont (Tim Brechbill and David Bolton, GPL-2.0).
 The SoundFont itself is not bundled; see the
 [Debian SoundFont package and copyright](https://packages.debian.org/stable/timgm6mb-soundfont).
 
-The score uses phrase-level rubato across the ensemble. The solo violin
-starts close to the note, then develops vibrato, swells under the bow and
-lets go at the end of each phrase. All three arrangements are rendered to
-stereo ahead of time; the browser streams only the cue it is playing.
+The current score is **The Water Between Us**, the original chamber
+recording exported by the earlier Undertone build and supplied by Assirem.
+The game streams a compact conversion of that recording; the original WAV
+is unchanged. [Versilian Studios Community Edition](https://github.com/sgossner/VSCO-2-CE)
+provided the CC0 orchestral samples. The track ducks under dialogue and
+does not restart at each chapter.
 
 The castle sits in a single continuous valley mesh, including the ground
 under all five bridges. Ward meshes share identical seam vertices and
@@ -106,3 +108,7 @@ modeled eaves, ridges, chimneys and masonry supports.
 The terrain tests sample both shoulders, bridge valleys and the map's end
 slopes for gaps. They also check that distant meshes match their neighbors
 and that the new hillside never protrudes into the playable path.
+
+Sonya slides along the low perimeter and bridge rails instead of being
+pushed sideways by the narrowing path. The camera checks the rendered
+terrain, deck and coping for clearance. Any existing save can continue.

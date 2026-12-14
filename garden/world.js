@@ -11,6 +11,7 @@ import {
 export { ground, center, district, limit };
 import { stonework } from "./stone";
 import { roofs } from "./roofs";
+import { edging } from "./border";
 import { soil, plants } from "./textures";
 import * as T from "three";
 const { sin, cos, PI, abs, hypot } = Math;
@@ -202,6 +203,7 @@ export function world(scene, chapters) {
   chapters.forEach(({ stops }, i) => {
     const root = new T.Group();
     scene.add(root);
+    root.add(edging(i));
     islands.push(root);
     const { add, bake } = batch(root),
       Z = center(i),
@@ -296,17 +298,18 @@ export function world(scene, chapters) {
         r * 1.34,
       );
       cyl(0xb28555, x, eave + 2.38 * r, z, r * 0.115, r * 0.12, r * 0.115);
-      cyl(ink, x, y + h + 3 * r, z, 0.074, r * 1.54, 0.074);
-      add("leaf", gold, x, y + h + 3.8 * r, z, 0.21, 0.44, 0.21);
-      box(
+      const flagTop = eave + 3.35 * r;
+      cyl(ink, x, flagTop - 0.49 * r, z, 0.084, 0.99 * r, 0.084);
+      add("leaf", gold, x, flagTop, z, 0.19, 0.34, 0.19);
+      add(
+        "flag",
         rose,
-        x + r * 0.74,
-        y + h + 3.47 * r,
-        z,
-        r * 1.42,
-        r * 0.47,
-        0.12,
-        -0.13,
+        x + r * 0.69,
+        flagTop - 0.36 * r,
+        z + 0.012,
+        r * 0.75,
+        r * 0.5,
+        0.031,
       );
     }
     function house(x, z, y, r) {
@@ -485,6 +488,11 @@ export function world(scene, chapters) {
         wall(0xad9174, 0, deck - 0.37, z, 8.14, 0.76, 2.09);
       }
       box(0x9d5a46, 0, Y + 6.08, Z - 75, 11.12, 1.1, length, 0, 0, angle);
+      for (const back of [0, 40]) {
+        const z = Z - 55 - back;
+        const y = ground(0, z);
+        wall(0xa88871, 0, y - 0.58, z, 11.1, 1.1, 0.64, 0, 0, angle);
+      }
       for (const s of [-1, 1]) {
         box(
           0x764553,

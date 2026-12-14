@@ -18,7 +18,16 @@ export function ground(x, z) {
 }
 export function limit(z) {
   const d = abs(z - center(district(z)));
-  return d > 55 ? 4.69 : Math.min(48, 4.69 + (55 - d) * 2.4);
+  const t = clamp((55 - d) / 18.05, 0, 1),
+    round = 0.12;
+  const ease = (u) => (u * u) / (2 * round * (1 - round));
+  const open =
+    t < round
+      ? ease(t)
+      : t > 1 - round
+        ? 1 - ease(1 - t)
+        : (t - round * 0.5) / (1 - round);
+  return 4.69 + 43.31 * open;
 }
 
 export const green = [
@@ -42,11 +51,23 @@ export function landscape(x, z) {
       17 +
       1.8 * sin(z * 0.061 + x * 0.068) +
       1.3 * cos(x * 0.22 - z * 0.13);
+  const capDistance = Math.max(z - 55, -805 - z, 0);
+  const endHills =
+    capDistance <= 0
+      ? 0
+      : smoothstep(capDistance, 0, 32) *
+        (1 - smoothstep(a, 110, 230)) *
+        (29 *
+          exp(-((capDistance - 52 - 9 * sin(x * 0.064)) ** 2) / 620) *
+          (0.76 + 0.23 * sin(x * 0.081) + 0.11 * cos(x * 0.28)) +
+          35 *
+            exp(-((capDistance - 91 + 12 * cos(x * 0.043)) ** 2) / 740) *
+            (0.83 + 0.17 * cos(x * 0.09)));
   const leaveWard = Math.max(
     smoothstep(d, 55, 63),
     smoothstep(d, 48, 61) * smoothstep(a, limit(z) + 0.45, limit(z) + 15.5),
   );
-  const inner = lerp(ground(x, z) - 0.032, valley, leaveWard);
+  const inner = lerp(ground(x, z) - 0.032, valley + endHills, leaveWard);
   if (a <= 48.5) return inner;
 
   const shoulder = 71 + 5 * sin(z * 0.046 + side) + 2.4 * cos(z * 0.119);
@@ -62,7 +83,8 @@ export function landscape(x, z) {
   const slip = ridge(shoulder, 21) * nearHeight + ridge(alpine, 38) * farHeight;
   const brokenStone =
     sin(x * 0.47 + z * 0.13) * sin(z * 0.31) * 0.78 * smoothstep(a, 53, 75);
-  const outer = valley + slip + brokenStone - smoothstep(a, 168, 330) * 26;
+  const outer =
+    valley + slip + endHills + brokenStone - smoothstep(a, 168, 330) * 26;
   return lerp(inner, outer, smoothstep(a, 48.5, 62.5));
 }
 
@@ -115,7 +137,17 @@ export function interval(i) {
 
 export function terrainGeometry(i, stops = [], distant = false) {
   const [start, end] = interval(i),
-    rows = Math.ceil((end - start) / (distant ? 4.2 : pitch)),
+    Z = center(i);
+  const rowsAt = [start];
+  // Exact rows at the two landings and terrace caps prevent interpolation
+  // from cutting a narrow slot between walkable ground and deck.
+  const cuts = [Z - 55, Z + 55, end];
+  for (const cut of cuts) {
+    const from = rowsAt.at(-1),
+      count = Math.ceil((cut - from) / (distant ? 4.2 : pitch));
+    for (let n = 1; n <= count; n++) rowsAt.push(lerp(from, cut, n / count));
+  }
+  const rows = rowsAt.length - 1,
     cols = columns.length;
   const vertices = new Float32Array((rows + 1) * cols * 3),
     normals = new Float32Array(vertices.length),
@@ -128,7 +160,7 @@ export function terrainGeometry(i, stops = [], distant = false) {
   let k = 0,
     t = 0;
   for (let row = 0; row <= rows; row++) {
-    const z = lerp(start, end, row / rows),
+    const z = rowsAt[row],
       ward = district(z),
       d = abs(z - center(ward)),
       way = pathAt(z, ward);
