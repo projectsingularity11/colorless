@@ -59,3 +59,35 @@ Each ward is 110 metres long. The north road leads through an arch to a rising 4
 ### Credits and privacy
 
 Original campaign concept by Lynn Gameson and Assirem Benseddik. Team reference art supplied in the brief. The paper mountain sky is AI-generated. The world combines Blender assets, procedural geometry, textures, a browser-synthesized score and hand-directed interface layout. Development was AI-assisted. Fonts from Fontsource under their respective included licenses. No Nintendo, Sony film or other game assets are distributed. Choices stay in browser local storage under undertone.letter.1. No name, microphone, camera, analytics or typed personal story is required.
+
+## The Unsent Letter — garden polish playtest
+
+This revision continues the six-ward castle build. It does not change the story,
+choices or save format. Attention went to the things players actually touch:
+reworked facial expression and eyelines, limestone courses on the castle,
+more readable letters and mailboxes, steady bridge surfaces, weather and flower
+movement tied to the world, and a denser, step-responsive meadow.
+
+WASD now walks at 6.15 world units per second; Shift runs at 9.7. F is for
+directions only and does not boost a jump. Q twirls and can open one of 18
+optional silver buds. Found melodies can be replayed from the satchel.
+The title sun changes the hour; the sealed envelope opens Mina's note.
+
+The cloth and paper palette takes inspiration from handmade scrapbooks,
+while modeled scenery, sky and collisions use the in-game 3D world. The
+Nintendo and Sony references in the art notes are references only, not assets.
+
+- `npm ci && npm run dev`: start a development build.
+- `npm test && npm run build`: story and production-build checks.
+- `npx playwright install chromium && npm run test:play`: two complete
+  browser routes with controls, checkpoint and collector checks. Set
+  `CHROMIUM_PATH` to use a separately installed Chromium binary.
+- `node tools/offline.mjs`: build a single playable HTML file in `offline/`.
+  It is the same game with its assets bundled; no install, server or login.
+  The offline save is separate from the public Vercel site's save.
+
+`flowers.py` regenerates `garden/bloom.glb` with Blender. `score.py`
+regenerates The Lunch Bell's three original cues and bud chime using FluidSynth,
+FFmpeg and the TimGM6mb SoundFont (Tim Brechbill and David Bolton, GPL-2.0).
+The SoundFont itself is not bundled; see the
+[Debian SoundFont package and copyright](https://packages.debian.org/stable/timgm6mb-soundfont).

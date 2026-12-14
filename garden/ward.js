@@ -62,7 +62,69 @@ export function ward({ add, blocks, Z, Y, i, spots, roof }) {
         );
       }
       if (!side) {
-        blocks.push([u, v, w + 0.36]);
+        blocks.push([u, v, w * 1.35 + 0.34]);
+        for (let k = 0; k < 12; k++) {
+          const a = (PI * k) / 6;
+          const dx = sin(a) * w,
+            dz = cos(a) * w;
+          cyl(
+            0xffe6bf,
+            u + dx,
+            y + h * 0.52,
+            v + dz,
+            0.065 * w,
+            h * 0.665,
+            0.065 * w,
+          );
+          box(
+            gold,
+            u + dx * 1.29,
+            y + h * 0.903,
+            v + dz * 1.29,
+            w * 0.16,
+            w * 0.15,
+            w * 0.17,
+            PI / 4,
+            a,
+          );
+        }
+        for (const level of [0.177, 0.823])
+          cyl(gold, u, y + h * level, v, w * 1.14, 0.072, w * 1.14);
+        for (const side of [-1, 1]) {
+          box(
+            trim,
+            u + side * w * 0.43,
+            y + h * 0.58,
+            v + w + 0.091,
+            0.036,
+            h * 0.5,
+            0.032,
+          );
+          for (let k = 0; k < 5; k++)
+            box(
+              gold,
+              u + side * w * (0.06 + k * 0.083),
+              y + h * 0.335,
+              v + w + 0.08,
+              0.044,
+              h * 0.05 * (1 - k * 0.13),
+              0.021,
+            );
+        }
+        for (let k = 0; k < 7; k++) {
+          const a = (2 * PI * k) / 7;
+          add(
+            "leaf",
+            trim,
+            u + w * 0.229 * sin(a),
+            y + h * 0.645 + w * 0.229 * cos(a),
+            v + w + 0.194,
+            w * 0.09,
+            w * 0.19,
+            0.043,
+            -a,
+          );
+        }
         ivy(u, y + h + 0.88, z + w, 11);
         box(silk, u, y + h * 0.57, v + w + 0.035, w, h * 0.53, 0.06);
         box(gold, u, y + h * 0.37, v + w + 0.085, w, 0.089, 0.04);
@@ -150,6 +212,7 @@ export function ward({ add, blocks, Z, Y, i, spots, roof }) {
     const y = ground(u, v),
       r = 0.3 + rand() * 1.04;
     if (spots.some(([a, b]) => Math.hypot(a - u, b - v) < 4)) continue;
+    blocks.push([u, v, r + 0.25, r * 0.79]);
     add(
       "rock",
       j % 2 ? 0x84797a : 0xa49c8e,
@@ -180,7 +243,10 @@ export function ward({ add, blocks, Z, Y, i, spots, roof }) {
       v = Z - 16,
       y = ground(u, v);
     if (i === 1 || i === 2) {
-      for (const d of [-1, 1]) cyl(dark, u + 3 * d, y + 2, v, 0.135, 5, 0.135);
+      for (const d of [-1, 1]) {
+        blocks.push([u + 3 * d, v, 0.57]);
+        cyl(dark, u + 3 * d, y + 2, v, 0.135, 5, 0.135);
+      }
       box(dark, u, y + 4.3, v, 6.6, 0.1, 0.1);
       for (let j = 0; j < 6; j++) {
         box(

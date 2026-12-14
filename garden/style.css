@@ -770,9 +770,9 @@ footer button:first-child {
   background: #eee3c1;
   color: #202540;
 }
-/* Layered title diorama. The same mountain cutouts are used in the game. */
+/* Layered, resolution-independent paper theatre. */
 .art {
-  background: url("./alps.webp") 12.5% 50% / auto 108% no-repeat;
+  background: #66beda;
   overflow: hidden;
 }
 .art:after {
@@ -786,9 +786,9 @@ footer button:first-child {
   top: 32%;
   transform: rotate(-17deg);
   filter: drop-shadow(0 16px 12px #14284365);
-  animation: soar 7s ease-in-out infinite;
 }
 #mail .fold {
+  animation: none;
   position: absolute;
   inset: 0;
   background: linear-gradient(120deg, #f6ddac, #fff6da);
@@ -891,4 +891,146 @@ footer button:first-child {
   left: auto;
   right: 0;
   width: 55%;
+}
+canvas {
+  transition: filter 2.4s;
+}
+#leaves,
+.flight {
+  pointer-events: none;
+}
+.panorama {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.cloudbank,
+.ridge,
+.keep {
+  filter: drop-shadow(2px 6px 4px #20284a38);
+}
+.cloudbank {
+  animation: drift 37s ease-in-out infinite alternate;
+}
+.swallows {
+  animation: drift 13s ease-in-out infinite alternate-reverse;
+}
+@keyframes drift {
+  from {
+    translate: -4% 0;
+  }
+  to {
+    translate: 5% -1%;
+  }
+}
+.landscape {
+  translate: var(--east, 0) var(--lift, 0);
+  transition:
+    translate 0.45s ease-out,
+    filter 1.25s;
+  transform: scale(1.04);
+  transform-origin: center;
+}
+.dusk {
+  opacity: 0;
+  transition: opacity 1.1s;
+}
+.evening .dusk {
+  opacity: 1;
+}
+.evening .landscape,
+.evening .cloudbank {
+  filter: hue-rotate(326deg) brightness(0.71);
+}
+#day {
+  position: absolute;
+  top: 7%;
+  left: 70%;
+  width: 13%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(148deg, #ffe67b, #ffb918);
+  box-shadow:
+    3px 6px 4px #64434242,
+    0 0 64px #fff5b87d;
+  transition: 0.65s;
+}
+#day:hover {
+  transform: rotate(28deg) scale(1.12);
+}
+.evening #day {
+  background: #fff8d9;
+  translate: 0 40%;
+  scale: 0.81;
+}
+#mail {
+  width: 30%;
+  left: 24%;
+  top: 34%;
+  transition: scale 0.3s;
+  z-index: 1;
+  outline-offset: 6px;
+}
+#mail:hover,
+#mail:focus-visible {
+  scale: 1.12;
+}
+#mail:hover .stamp {
+  rotate: 0deg;
+  scale: 1.1;
+}
+.stamp {
+  transition:
+    rotate 0.35s,
+    scale 0.35s;
+}
+.art .herb {
+  bottom: -13%;
+  cursor: pointer;
+}
+.art .near {
+  bottom: -17%;
+}
+h1 b:hover {
+  translate: 0 -0.09em;
+  scale: 1.08;
+}
+h1 b {
+  transition:
+    translate 0.22s,
+    scale 0.22s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .art *,
+  #leaves i {
+    animation: none !important;
+    transition: none !important;
+  }
+  .landscape {
+    translate: none;
+  }
+}
+.buds > div {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  border-top: 1px solid #fff2;
+  padding: 0.2em 0;
+}
+.buds span {
+  margin-right: auto;
+}
+.buds button {
+  color: #ffde88;
+  font-size: 1.2em;
+  background: #fff1;
+  border-radius: 50%;
+  width: 1.5em;
+  height: 1.5em;
+}
+.buds button:disabled {
+  color: #fff7;
+  cursor: default;
 }

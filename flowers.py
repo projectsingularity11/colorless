@@ -4,7 +4,7 @@ from math import sin, cos, pi
 import os
 b.ops.wm.read_factory_settings(use_empty=True)
 palette = dict(petal='ffab09',face='ffda69',bud='58713d',eye='20162b',cream='fffbe9',
-               glint='ffffff',blush='ef7827',coat='126072',hem='ffb438',
+               iris='884522',brow='5e3029',glint='ffffff',blush='ed6c48',coat='126072',hem='ffb438',
                scarf='cb1734',boot='482635',leather='9a4a26',strap='672b22')
 mats={}
 for name,h in palette.items():
@@ -68,7 +68,19 @@ for i in range(9):
     a=i*2*pi/9
     ball('bud',.24*sin(a),.188,1.57+.24*cos(a),.116,.071,.24,a)
 for s in [-1,1]:
-    ball('blush',s*.318,-.298,1.488,.069,.022,.035)
+    # Malar pads follow the curve of the seed head. Broken pollen crescents at the temples.
+    ball('blush',s*.29,-.316,1.486,.078,.018,.037,s*.13)
+    for x,z,r in [(.235,1.464,.011),(.281,1.48,.012),(.32,1.497,.009),(.198,1.449,.008)]:
+        y=.1+.265*max(0,1-(x/.519)**2-((z-1.57)/.46)**2)**.5
+        ball('cream',x*s,-max(y+.008,.334 if x>.26 else y),z,r,.007,r)
+    for j in range(13):
+        a=.56+j*.156
+        r=.442+.016*sin(5*j)
+        ball('hem',s*r*sin(a),-.222,1.57+.89*r*cos(a),.014,.018,.027,s*a)
+    for j in range(7):
+        a=.19+j*.13
+        ball('face',s*.427*sin(a),-.218,1.57+.423*cos(a),.028,.036,.046,s*a)
+
 for i in range(48):
     a=i*2*pi/48
     ball('hem',.405*sin(a),.187,1.57+.407*cos(a),.009,.011,.017,a+pi/2)
@@ -81,9 +93,18 @@ group('Head',(0,0,1.57))
 for s in [-1,1]:
     x=s*.165
     ball('cream',x,-.346,1.627,.137,.053,.154)
-    ball('eye',x+.022,-.383,1.65,.092,.044,.113)
-    ball('glint',x+.05,-.425,1.699,.022,.01,.023)
+    ball('eye',x+.012,-.381,1.646,.099,.034,.119)
+    ball('iris',x+.012,-.399,1.637,.088,.029,.104)
+    ball('eye',x+.017,-.419,1.659,.071,.018,.084)
+    ball('glint',x+.048,-.44,1.702,.026,.011,.028)
+    ball('glint',x-.022,-.43,1.595,.011,.008,.011)
+
 group('Eyes',(0,-.35,1.63))
+for s,name in [(-1,'BrowL'),(1,'BrowR')]:
+    for k in range(9):
+        u=k/8
+        ball('brow',s*(.115+.141*u),-.308+.041*u,1.819+.026*sin(pi*u),.017,.014,.012+.006*sin(pi*u))
+    group(name,(s*.18,-.29,1.82))
 for j in range(13):
     a=j*pi/12
     ball('eye',.062*cos(a),-.356,1.476-.056*sin(a),.014,.014,.014)

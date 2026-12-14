@@ -1,4 +1,5 @@
 import { ward } from "./ward";
+import { stonework } from "./stone";
 import { soil, plants } from "./textures";
 import * as T from "three";
 const { sin, cos, PI, abs, hypot } = Math;
@@ -19,7 +20,7 @@ export function ground(x, z) {
 }
 export function limit(z) {
   const d = abs(z - center(district(z)));
-  return d > 55 ? 5.1 : Math.min(48, 5.1 + (55 - d) * 2.4);
+  return d > 55 ? 4.69 : Math.min(48, 4.69 + (55 - d) * 2.4);
 }
 const ink = 0x322548,
   gold = 0xffb625,
@@ -49,6 +50,11 @@ trees.forEach(({ pos, idx }, i) => {
   );
   g.setIndex(idx);
   g.computeVertexNormals();
+  // Retain the trunk and primary limbs under the distant crown.
+  const low = (geometry["farTree" + i] = new T.BufferGeometry());
+  low.setAttribute("position", g.attributes.position);
+  low.setAttribute("normal", g.attributes.normal);
+  low.setIndex(idx.slice(0, 10 * 8 * 6 + 8 * 6 * 5 * 6));
 });
 let seed = 106;
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -57,7 +63,42 @@ const each = (n, f) => {
   for (let i = 0; i < n; i++) f(i);
 };
 const print = new T.MeshLambertMaterial();
-const cards = plants(),
+const stone = stonework();
+geometry.stoneBox = geometry.box;
+geometry.stoneColumn = geometry.cyl;
+geometry.stem = geometry.pollen = geometry.leaf;
+const clothFlag = new T.MeshLambertMaterial({ side: T.DoubleSide });
+clothFlag.onBeforeCompile = (s) => {
+  s.uniforms.wind = wind;
+  s.vertexShader =
+    "uniform float wind;\n" +
+    s.vertexShader.replace(
+      "#include <begin_vertex>",
+      `
+ vec3 transformed=position;
+ float flap=sin(wind*3.+instanceMatrix[3].x*.78+position.x*2.4+position.y*3.);
+ transformed.z+=(.5-position.y)*(.9+flap*1.48);
+ transformed.x+=(.5-position.y)*flap*.19;
+ `,
+    );
+};
+geometry.flag = new T.BufferGeometry();
+geometry.flag.setAttribute(
+  "position",
+  new T.Float32BufferAttribute(
+    [-1, 0.5, 0, 1, 0.5, 0, -0.5, 0, 0, 0.5, 0, 0, 0, -0.5, 0],
+    3,
+  ),
+);
+geometry.flag.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3]);
+geometry.flag.computeVertexNormals();
+const cards = {
+    flag: clothFlag,
+    ...plants(),
+    stem: blossoms(true),
+    cup: blossoms(),
+    pollen: blossoms(),
+  },
   grassMap = soil();
 function batch(root) {
   const entries = {},
@@ -73,7 +114,7 @@ function batch(root) {
     for (const [type, list] of Object.entries(entries)) {
       const mesh = new T.InstancedMesh(
         geometry[type] || geometry.tile,
-        cards[type] || print,
+        cards[type] || (type.startsWith("stone") ? stone : print),
         list.length,
       );
       list.forEach(([c, m], j) => {
@@ -82,22 +123,22 @@ function batch(root) {
       });
       mesh.castShadow = !cards[type] && type !== "cup" && type !== "leaf";
       mesh.receiveShadow = !cards[type];
+      if (["stem", "cup", "pollen"].includes(type)) mesh.userData.range = 118;
+      if (type.startsWith("tree")) {
+        mesh.userData.near = geometry[type];
+        mesh.userData.far = geometry["farTree" + type.slice(-1)];
+      }
       root.add(mesh);
     }
   }
   return { add, bake };
 }
 import { meadow, wind } from "./meadow";
-import alps from "./alps.webp";
+import { horizon } from "./sky";
+import { songbuds, blossoms } from "./ripple";
 export function world(scene, chapters) {
-  const map = new T.TextureLoader().load(alps);
-  map.colorSpace = T.SRGBColorSpace;
-  map.wrapS = T.RepeatWrapping;
-  const dome = new T.Mesh(
-    new T.SphereGeometry(360, 64, 36),
-    new T.MeshBasicMaterial({ map, side: T.BackSide, fog: false }),
-  );
-  scene.add(dome);
+  const paintSky = horizon(scene),
+    songs = songbuds(scene, ground);
   const sun = new T.DirectionalLight(0xffe3ab, 2.05);
   sun.position.set(-45, 60, 21);
   sun.shadow.autoUpdate = false;
@@ -138,9 +179,23 @@ export function world(scene, chapters) {
       Y = i * 14;
     const [grass, tree1, tree2, roof] = themes[i];
     const box = (...a) => add("box", ...a),
-      cyl = (...a) => add("cyl", ...a);
+      cyl = (...a) => add("cyl", ...a),
+      wall = (...a) => add("stoneBox", ...a);
     function tower(x, z, y, r, h) {
-      cyl(cream, x, y + h / 2, z, r, h, r);
+      if (abs(x) < 50) blocks.push([x, z, r + 0.44]);
+      for (let i = 0; i < 5; i++) {
+        const radius = 1.32 - (i + 0.45) * 0.254;
+        cyl(
+          i % 2 ? 0x483861 : roof,
+          x,
+          y + r * ((i + 0.45) * 0.615 - 0.25) + h,
+          z,
+          r * (radius + 0.046),
+          r * 0.09,
+          r * (radius + 0.046),
+        );
+      }
+      add("stoneColumn", cream, x, y + h / 2, z, r, h, r);
       for (const k of [0.25, 0.7, 0.93, 1]) {
         cyl(
           k === 0.93 ? ink : 0xe79b70,
@@ -240,7 +295,7 @@ export function world(scene, chapters) {
       });
       for (const d of [-1, 1]) {
         if (d < 0) tower(s * 11, Z + d * 53, Y - 12, 4.5, 20 + i * 1.9);
-        if (d < 0) box(cream, s * 28, Y - 5, Z + d * 51, 29, 12, 4);
+        if (d < 0) wall(cream, s * 28, Y - 5, Z + d * 51, 29, 12, 4);
       }
     }
     if (i === 5) {
@@ -253,22 +308,94 @@ export function world(scene, chapters) {
           42 + random() * 25 - abs(j - 6) * 4,
         ),
       );
-      box(cream, 0, Y - 10, Z - 62, 94, 37, 12);
+      wall(cream, 0, Y - 10, Z - 62, 94, 37, 12);
+    }
+    if (i > 0) {
+      // Face the cut at the foot of each terrace with a vaulted retaining wall.
+      for (const sign of [-1, 1]) {
+        for (let j = 0; j < 6; j++) {
+          const x = sign * (9.1 + j * 7.4),
+            z = Z + 55;
+
+          wall(0xbe8f74, x, Y - 15, z, 7.42, 29.5, 1.3);
+          box(0xffd3a1, x, Y - 0.26, z + 0.16, 7.4, 0.69, 1.42);
+          box(0x594261, x, Y - 10, z + 0.67, 5.8, 11, 0.15);
+          cyl(0xf2be8d, x + 3.42 * sign, Y - 12, z + 0.69, 0.67, 24, 0.67);
+          for (let k = 0; k < 13; k++) {
+            const a = ((k + 0.5) * PI) / 13;
+            box(
+              k % 2 ? cream : 0xd69b76,
+              x + 3 * cos(a),
+              Y - 4.55 + 3 * sin(a),
+              z + 0.9,
+              0.76,
+              0.65,
+              0.6,
+              a - PI / 2,
+            );
+            if (k % 3 === 0)
+              add(
+                "canopy",
+                0x527345,
+                x + 3 * cos(a),
+                Y - 0.4 - k * 0.1,
+                z + 1.55,
+                2.2,
+                2,
+                1,
+              );
+          }
+        }
+      }
     }
     if (i < 5) {
       const angle = Math.atan(0.35);
-      box(0xc98769, 0, Y + 6.42, Z - 75, 11.5, 1.1, 43, 0, 0, angle);
-      each(41, (j) => {
-        let z = Z - 55 - j,
+      const length = Math.hypot(40, 14);
+      box(0x9d5a46, 0, Y + 6.08, Z - 75, 11.12, 1.1, length, 0, 0, angle);
+      for (const s of [-1, 1]) {
+        box(
+          0x764553,
+          4.89 * s,
+          Y + 6.75,
+          Z - 75,
+          0.67,
+          0.24,
+          length,
+          0,
+          0,
+          angle,
+        );
+        box(
+          0xf2c07d,
+          5.23 * s,
+          Y + 7.35,
+          Z - 75,
+          0.14,
+          0.15,
+          length,
+          0,
+          0,
+          angle,
+        );
+        for (let j = 0; j < 40; j++) {
+          const z = Z - 55.5 - j,
+            y = ground(0, z);
+          add("box", 0x815350, s * 5.23, y + 0.69, z, 0.092, 1.2, 0.092);
+          for (const x of [1.44, 4.53])
+            cyl(0x80474a, s * x, y + 0.017, z, 0.044, 0.042, 0.044);
+        }
+      }
+      each(40, (j) => {
+        let z = Z - 55.5 - j,
           y = ground(0, z);
         box(
           j % 4 ? 0xffce8b : cream,
           0,
-          y - 0.08,
+          y - 0.119,
           z,
           10.6,
-          0.18,
-          1.04,
+          0.224,
+          length / 40 - 0.012,
           0,
           0,
           angle,
@@ -281,12 +408,12 @@ export function world(scene, chapters) {
         }
       });
       for (const s of [-1, 1])
-        box(rose, s * 5.25, Y + 8.1, Z - 75, 0.22, 0.2, 43, 0, 0, angle);
+        box(rose, s * 5.25, Y + 8.24, Z - 75, 0.28, 0.18, length, 0, 0, angle);
     }
     const spots = stops.map(({ x, z }) => [x, z]);
     const near = (x, z, d) => spots.some(([a, b]) => hypot(x - a, z - b) < d);
     const way = (u) => 6 * sin(u * 0.07 + i) * cos((u * PI) / 110);
-    const terrain = new T.PlaneGeometry(100, 110, 180, 198);
+    const terrain = new T.PlaneGeometry(100, 110, 138, 152);
     terrain.rotateX(-PI / 2);
     terrain.translate(0, 0, Z);
     const pos = terrain.attributes.position,
@@ -305,10 +432,14 @@ export function world(scene, chapters) {
           ([a, b]) => abs(b - z) < 1.36 && (x - a) * (x - way(z - Z)) <= 0,
         );
       const col = new T.Color(path ? 0xffdfa0 : grass).multiplyScalar(
-        0.84 + 0.095 * sin(0.4 * x + z * 0.2) + random() * 0.11,
+        0.84 +
+          0.095 * sin(0.4 * x + z * 0.2) +
+          Math.cos(z * 1.4 + x * 3.8) * 0.045 +
+          0.055,
       );
       cols.push(...col.toArray());
     }
+    for (let n = 0; n < 181 * 199; n++) random();
     terrain.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
     terrain.computeVertexNormals();
     const floor = new T.Mesh(
@@ -344,6 +475,22 @@ export function world(scene, chapters) {
       )
         return;
       const h = 4 + random() * 6;
+      for (let n = 0; n < 6; n++) {
+        const a = n * 2.39;
+        add(
+          "rock",
+          0x593743,
+          x + 0.34 * sin(a),
+          y + 0.04,
+          z + 0.34 * cos(a),
+          0.155,
+          0.41,
+          0.73,
+          0.12,
+          a,
+          0.46,
+        );
+      }
       blocks.push([x, z, 0.86]);
       const variant = j % 3,
         angle = j * 2.39996;
@@ -351,7 +498,7 @@ export function world(scene, chapters) {
       const color = new T.Color(pick([tree1, tree1, tree2, teal]));
       const light = new T.Color(0xffdc5b);
       trees[variant].buds.forEach(([u, v, w], k) => {
-        if (k % 2) return;
+        if (k % 3 === 1) return;
         const dx = (u * cos(angle) + w * sin(angle)) / 1000,
           dz = (w * cos(angle) - u * sin(angle)) / 1000;
         const d =
@@ -391,7 +538,14 @@ export function world(scene, chapters) {
       spots.some(
         ([a, b]) => abs(b - z) < 1.34 && (x - a) * (x - way(z - Z)) <= 0,
       );
-    root.userData.plant = () => meadow(root, Z, ground, clear, random);
+    let localSeed = 29091 + i;
+    root.userData.plant = meadow(
+      root,
+      Z,
+      ground,
+      clear,
+      () => (localSeed = (localSeed * 16807) % 2147483647) / 2147483647,
+    );
     each(540, (j) => {
       const x = random() * 96 - 48,
         z = Z + random() * 104 - 52;
@@ -402,7 +556,7 @@ export function world(scene, chapters) {
           b = z + random() * 2 - 1,
           h = 0.29 + random() * 0.53,
           y = ground(a, b);
-        add("leaf", 0x549237, a, y + h * 0.5, b, 0.032, h * 0.61, 0.032);
+        add("stem", 0x549237, a, y + h * 0.5, b, 0.032, h * 0.61, 0.032);
         add(
           "cup",
           col,
@@ -414,12 +568,13 @@ export function world(scene, chapters) {
           0.074,
           Math.PI + random() - 0.5,
         );
-        add("leaf", gold, a, y + h + 0.065, b, 0.036, 0.04, 0.036);
+        add("pollen", gold, a, y + h + 0.065, b, 0.036, 0.04, 0.036);
       });
     });
     for (let j = -42; j <= 42; j += 28) {
       const z = Z + j;
       for (const s of [-1, 1]) {
+        blocks.push([12 * s, z, 0.52]);
         cyl(ink, 12 * s, ground(12 * s, z) + 4, z, 0.084, 9, 0.084);
       }
       each(24, (k) => {
@@ -427,7 +582,7 @@ export function world(scene, chapters) {
           y = Y + 5 + x * x * 0.021;
         box(ink, x, y, z, 1.15, 0.042, 0.052, x * 0.042);
         add(
-          "cone",
+          "flag",
           pick([gold, rose, cream, teal]),
           x,
           y - 0.45,
@@ -435,7 +590,7 @@ export function world(scene, chapters) {
           0.455,
           0.93,
           0.082,
-          PI + x * 0.04,
+          x * 0.04,
         );
       });
     }
@@ -445,7 +600,6 @@ export function world(scene, chapters) {
       done.add(x + "," + z);
       const y = ground(x, z) + 0.01;
       if (kind === "friend") {
-        blocks.push([x, z, 0.98]);
         return;
       }
       if (kind !== "bell") {
@@ -486,9 +640,41 @@ export function world(scene, chapters) {
           box(ink, x + d * 0.64, y + 1.25, z, 0.045, 0.47, 0.43);
           add("leaf", gold, x + d * 0.67, y + 1.25, z, 0.034, 0.17, 0.143);
         }
-        box(blue, x, y + 1.76, z, 1.47, 0.15, 0.92);
+        for (const d of [-1, 1]) {
+          box(blue, x + d * 0.367, y + 1.875, z, 0.802, 0.118, 1.04, -d * 0.36);
+          box(
+            gold,
+            x + d * 0.367,
+            y + 1.873,
+            z + 0.536,
+            0.799,
+            0.069,
+            0.045,
+            -d * 0.36,
+          );
+          box(0x9e293e, x + d * 0.39, y + 1.121, z + 0.385, 0.13, 0.309, 0.024);
+          cyl(0xd45937, x + d * 0.55, y + 0.939, z + 0.39, 0.058, 0.12, 0.058);
+        }
+        box(rose, x, y + 1.767, z, 0.77, 0.155, 0.797);
+        box(ink, x, y + 1.722, z, 1.59, 0.085, 1.07);
+        cyl(gold, x, y + 2.03, z, 0.039, 1.15, 0.039, 0, 0, PI / 2);
+        box(gold, x, y + 1.53, z + 0.451, 0.91, 0.069, 0.206, 0.0, 0.0, -0.24);
+        box(cream, x, y + 1.415, z + 0.509, 0.49, 0.034, 0.35, 0.0, 0.0, 0.21);
+        for (let i = 0; i < 3; i++)
+          box(
+            0x9c5352,
+            x - 0.05,
+            y + 1.225 - 0.034 * i,
+            z + 0.435,
+            0.24 - 0.036 * i,
+            0.012,
+            0.009,
+          );
+        for (const h of [0.12, 0.54, 0.66])
+          cyl(0xd8a047, x, y + h, z, 0.361, 0.047, 0.361);
+
         const letter = new T.Group();
-        letter.position.set(x, y + 2.37, z);
+        letter.position.set(x, y + 2.67, z);
         const post = batch(letter);
         post.add("box", cream, 0, 0, 0, 0.89, 0.56, 0.083);
         for (const s of [-1, 1])
@@ -504,11 +690,38 @@ export function world(scene, chapters) {
             s * 0.57,
           );
         post.add("rock", rose, 0, 0, 0.06, 0.088, 0.088, 0.035);
+        for (let k = 0; k < 3; k++)
+          post.add(
+            "box",
+            0x806450,
+            -0.088,
+            -0.065 + k * 0.05,
+            -0.045,
+            0.36 - 0.08 * k,
+            0.012,
+            0.01,
+          );
+        for (let k = 0; k < 7; k++)
+          post.add(
+            "leaf",
+            gold,
+            0.047 * cos(k * 0.898),
+            0.047 * sin(k * 0.898),
+            0.145,
+            0.012,
+            0.022,
+            0.006,
+            k * 0.898,
+          );
+        post.add("box", teal, 0.311, 0.154, -0.049, 0.15, 0.17, 0.012);
+        post.add("leaf", cream, 0.311, 0.154, -0.06, 0.044, 0.062, 0.011);
         post.bake();
         root.add(letter);
-        spins.push([letter, y + 2.37]);
+        spins.push([letter, y + 2.67]);
       }
-      blocks.push([x, z, 1.05]);
+      if (kind === "bell")
+        for (const d of [-1, 1]) blocks.push([x + d, z, 0.58]);
+      blocks.push([x, z, kind === "bell" ? 1.16 : 1.11]);
     });
     ward({ add, blocks, Z, Y, i, spots, roof });
     bake();
@@ -525,7 +738,9 @@ export function world(scene, chapters) {
   let weather = 0;
   return {
     blocks,
-    update(time, camera, player, chapter) {
+    ...songs,
+    update(time, camera, player, chapter, height, list, dt) {
+      songs.animate(time, player, list, dt);
       const local = district(player.z);
       if (sun.userData.local !== local) {
         sun.userData.local = local;
@@ -534,44 +749,71 @@ export function world(scene, chapters) {
         sun.shadow.needsUpdate = true;
       }
       islands.forEach((root, j) => {
-        root.visible = j === local || Math.abs(center(j) - player.z) < 121;
-        if (root.visible && root.userData.plant) {
-          root.userData.plant();
-          delete root.userData.plant;
+        root.visible = j === local || Math.abs(center(j) - player.z) < 221;
+        if (Math.abs(center(j) - player.z) < 136 && root.userData.plant) {
+          const count = Math.abs(center(j) - player.z) < 93 ? 36 : 1;
+          for (let n = 0; n < count; n++)
+            if (root.userData.plant.next().done) {
+              delete root.userData.plant;
+              break;
+            }
         }
         if (root.visible)
           for (const child of root.children)
             if (child.userData.grass)
               child.visible =
                 hypot(
-                  player.x - child.position.x,
-                  player.z - child.position.z,
-                ) < 27;
+                  camera.position.x - child.position.x,
+                  camera.position.z - child.position.z,
+                ) < 34;
+            else if (child.userData.range)
+              child.visible =
+                Math.abs(center(j) - player.z) < child.userData.range;
+            else if (child.userData.far)
+              child.geometry =
+                Math.abs(center(j) - player.z) > 118
+                  ? child.userData.far
+                  : child.userData.near;
       });
-      dome.position.copy(camera.position);
-      map.offset.set(0.75 + 0.022 * sin(time * 0.031), -0.107);
-      map.repeat.set(2, 1.36);
+      paintSky(camera, weather);
       wind.value = time;
       spins.forEach(([m, y], j) => {
-        m.position.y = y + 0.155 * sin(time * 2 + j);
-        m.rotation.y = time * 0.93;
+        const close =
+          1 -
+          T.MathUtils.smoothstep(
+            hypot(m.position.x - player.x, m.position.z - player.z),
+            3,
+            7,
+          );
+        m.position.y = y + 0.115 * sin(time * 2 + j) + 0.14 * close;
+        m.rotation.z = 0.09 * sin(time * 1.4 + j);
+        const desired = Math.atan2(
+          camera.position.x - m.position.x,
+          camera.position.z - m.position.z,
+        );
+        const delta = desired - m.rotation.y;
+        m.rotation.y +=
+          dt *
+          ((1 - close) * 0.82 + close * 6 * Math.atan2(sin(delta), cos(delta)));
+        m.scale.setScalar(1 + close * 0.24);
       });
-      weather += ((chapter === 2 || chapter === 3 ? 1 : 0) - weather) * 0.022;
-      dome.material.color.setRGB(
-        1 - weather * 0.54,
-        1 - weather * 0.42,
-        1 - weather * 0.19,
-      );
+      weather +=
+        ((chapter === 2 || chapter === 3 ? 1 : 0) - weather) *
+        (1 - Math.exp(-dt * 0.54));
       sky.intensity = 1.62 - weather * 0.48;
       sun.intensity = 2.38 - weather * 1.3;
       motes.material.color.setRGB(1 - weather * 0.75, 1 - weather * 0.35, 1);
       each(450, (j) => {
         const rain = weather > 0.5;
-        dummy.position.set(
-          player.x + ((j * 77.3 + time * 1.87) % 48) - 24,
-          player.y + 18 - ((j * 8.17 + time * (rain ? 18 : 1.24)) % 20),
-          player.z + ((j * 73.13) % 48) - 24,
+        const wrap = (n, c, w) => n + w * Math.round((c - n) / w);
+        const x = wrap(j * 77.31 + time * 1.19, player.x, 48);
+        const z = wrap(j * 73.13 + sin(time + j), player.z, 48);
+        const y = wrap(
+          j * 8.17 - time * (rain ? 18 : 1.24),
+          ground(player.x, player.z) + 8,
+          20,
         );
+        dummy.position.set(x, y, z);
         dummy.scale.set(rain ? 0.015 : 0.054, rain ? 0.29 : 0.096, 0.018);
         dummy.rotation.set(rain ? 0 : j + time * 2, 0, rain ? 0.1 : time + j);
         dummy.updateMatrix();

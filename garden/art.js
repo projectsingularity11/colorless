@@ -1,3 +1,4 @@
+import { theatre } from "./theatre";
 // Cut paper theatre. Coordinates in a 1600 x 900 spread.
 let seed = 921;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -71,9 +72,38 @@ function diorama() {
   const herbs = (cls) =>
     `<svg class="herb ${cls}" viewBox="0 0 440 330">${sprig(213, 94, 0.78, -33, "#ffba17") + sprig(336, 89, 1.06, 17, "#eb4851") + sprig(92, 201, 0.96, -36, "#fff2bc") + sprig(240, 211, 1.44, -20, "#ef4b37")}</svg>`;
   document.querySelector(".art").innerHTML = `
-<svg class="flight" viewBox="0 0 600 600" preserveAspectRatio="none">
+${theatre()}<svg class="flight" viewBox="0 0 600 600" preserveAspectRatio="none">
  <path d="M660 520 C480 516 340 377 464 362 S509 529 433 416 Q370 313 352 267" fill="none" stroke="#fff3ce" stroke-width="3"/>
 </svg>
-<div id="mail"><div class="fold"><i></i></div><div class="stamp"><svg viewBox="-24 -24 48 48">${petals}<circle r="7" fill="#f78964"/></svg></div></div>
+<button id="mail" aria-label="Open Mina’s letter" title="Open Mina’s letter"><span class="fold" aria-hidden="true"><i></i></span><span class="stamp" aria-hidden="true"><svg viewBox="-24 -24 48 48">${petals}<circle r="7" fill="#f78964"/></svg></span></button>
 ${herbs("") + herbs("near")}`;
+  const stage = document.querySelector(".art"),
+    day = document.querySelector("#day");
+  day.onclick = () =>
+    day.setAttribute("aria-pressed", String(stage.classList.toggle("evening")));
+  document.querySelector("#home").onpointermove = (e) => {
+    stage.style.setProperty(
+      "--east",
+      (e.clientX / innerWidth - 0.5) * 17 + "px",
+    );
+    stage.style.setProperty(
+      "--lift",
+      (e.clientY / innerHeight - 0.5) * 9 + "px",
+    );
+  };
+  stage
+    .querySelectorAll(".herb")
+    .forEach(
+      (el) =>
+        (el.onclick = () =>
+          !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+          el.animate(
+            [
+              { scale: "1" },
+              { scale: "1.09", rotate: "-6deg" },
+              { scale: "1" },
+            ],
+            { duration: 700 },
+          )),
+    );
 }

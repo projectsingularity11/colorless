@@ -9,6 +9,15 @@ export function guide(scene) {
     new T.MeshBasicMaterial({ color: 0xff4456 }),
   );
   letter.add(dot);
+  dot.scale.set(1, 0.27, 1);
+  const thread = new T.MeshStandardMaterial({
+    color: 0xd29235,
+    roughness: 0.56,
+  });
+  const tape = new T.MeshStandardMaterial({
+    color: 0x32777b,
+    side: T.DoubleSide,
+  });
   const folds = [];
   for (const sign of [-1, 1]) {
     const geo = new T.BufferGeometry();
@@ -35,10 +44,52 @@ export function guide(scene) {
     geo.setIndex([0, 1, 2, 0, 3, 1]);
     geo.computeVertexNormals();
     const wing = new T.Mesh(geo, paper);
+    function strip(points, r, mat) {
+      const curve = new T.CatmullRomCurve3(
+        points.map(([x, y, z]) => new T.Vector3(x * sign, y, z)),
+      );
+      wing.add(new T.Mesh(new T.TubeGeometry(curve, 8, r, 5, false), mat));
+    }
+    strip(
+      [
+        [0, 0.006, -0.63],
+        [0.042, 0.071, -0.16],
+        [0.08, 0.126, 0.33],
+      ],
+      0.007,
+      thread,
+    );
+    strip(
+      [
+        [0.08, 0.125, 0.33],
+        [0.31, 0.096, 0.412],
+        [0.5, 0.066, 0.48],
+      ],
+      0.009,
+      tape,
+    );
+    strip(
+      [
+        [0.42, 0.055, 0.306],
+        [0.29, 0.089, 0.26],
+        [0.075, 0.118, 0.217],
+      ],
+      0.009,
+      tape,
+    );
+    strip(
+      [
+        [0.408, 0.053, 0.27],
+        [0.29, 0.087, 0.228],
+        [0.074, 0.115, 0.19],
+      ],
+      0.006,
+      thread,
+    );
     letter.add(wing);
     folds.push(wing);
   }
-  dot.position.set(0, 0.115, 0.17);
+  dot.position.set(0, 0.109, 0.17);
   const trail = new T.InstancedMesh(
     new T.OctahedronGeometry(0.066),
     new T.MeshBasicMaterial({ color: 0xffdf65 }),
@@ -78,10 +129,10 @@ export function guide(scene) {
       if (!i) {
         letter.position.copy(tmp.position);
         letter.rotation.set(0.08, angle, 0.38 * Math.cos(t * 4), "YXZ");
-        letter.scale.copy(tmp.scale);
+        letter.scale.copy(tmp.scale).multiplyScalar(1.32);
       }
     }
-    folds[0].rotation.z = 0.32 * Math.sin(age * 10);
+    folds[0].rotation.z = 0.136 * Math.sin(age * 7);
     folds[1].rotation.z = -folds[0].rotation.z;
     trail.instanceMatrix.needsUpdate = true;
   };

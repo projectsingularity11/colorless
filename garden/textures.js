@@ -1,4 +1,4 @@
-import { wind } from "./meadow";
+import { bend } from "./ripple";
 import * as T from "three";
 let seed = 31;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -132,21 +132,23 @@ export function plants() {
       side: T.DoubleSide,
     });
     mat.onBeforeCompile = (s) => {
-      s.uniforms.wind = wind;
-      s.vertexShader =
-        "uniform float wind;\n" +
-        s.vertexShader.replace(
-          "#include <project_vertex>",
-          `
+      bend(s);
+      s.vertexShader = s.vertexShader.replace(
+        "#include <project_vertex>",
+        `
  vec4 mid=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
  vec4 mvPosition=mid;
  float offset=instanceMatrix[3].x+instanceMatrix[3].y;
  mvPosition.x+=.065*sin(wind*1.85+offset*.54)*(.85+position.y);
  mvPosition.y+=.035*cos(wind*2.+offset);
- if(mid.z> -2.2)mvPosition.xy+=vec2(1000.);
+ vec2 push=flexAt(instanceMatrix[3].xz);
+ mvPosition.xyz+=mat3(viewMatrix)*vec3(push.x,-length(push)*.32,push.y)*.44;
+ mvPosition.xy+=position.xy*.08*sin(wind+offset);
+
  mvPosition.xy+=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+ mvPosition.xy=mix(mid.xy,mvPosition.xy,smoothstep(1.1,3.4,-mid.z));
  gl_Position=projectionMatrix*mvPosition;`,
-        );
+      );
     };
     return mat;
   };

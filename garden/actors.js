@@ -26,6 +26,8 @@ export async function cast() {
     const { Head, Smile, Eyes, Petal, Ribbon, Left, Right, LeftArm, RightArm } =
       parts;
     actor.updateMatrixWorld(true);
+    Head.attach(parts.BrowL);
+    Head.attach(parts.BrowR);
     Head.attach(Eyes);
     Head.attach(Smile);
     actor.remove(Petal);
@@ -61,6 +63,10 @@ export async function cast() {
         if (name === "scarf")
           a.color.set(
             [0xcb1734, 0x17887f, 0xd95238, 0xffb438, 0xef536a, 0x3f80ba][index],
+          );
+        if (name === "iris")
+          a.color.set(
+            [0x955930, 0x673774, 0x355543, 0x7b4576, 0x26649b, 0x9b3b36][index],
           );
         if (name === "eye") a.roughness = 0.21;
         if (name === "petal" || name === "face")
@@ -106,6 +112,9 @@ export async function cast() {
       leg.push(shin);
     }
     const base = Head.position.y;
+    let expression = 0,
+      spoken = 0,
+      previous = 0;
     const animate = (
       time,
       pace = 0,
@@ -115,10 +124,15 @@ export async function cast() {
       phase = 0,
       lean = 0,
       land = 0,
+      spin = 0,
     ) => {
       const t = time + index,
         breath = Math.sin(t * 2.48);
-      const run = T.MathUtils.smoothstep(pace, 2.3, 5.6);
+      const ease = 1 - Math.exp(-Math.min(0.08, time - previous) * 9);
+      previous = time;
+      expression += (+quiet - expression) * ease;
+      spoken += (+talk - spoken) * ease;
+      const run = T.MathUtils.smoothstep(pace, 4.3, 9.5);
       const weight = Math.min(1, pace * 0.52) * (1 - air);
       const swing = Math.cos(phase + 0.24 + run * 0.39) * weight;
       const lift = (0.5 - 0.5 * Math.cos(phase * 2)) * weight;
@@ -133,10 +147,10 @@ export async function cast() {
         // The contact window shortens as cadence and stride length grow.
         const cycle =
           (((phase / (Math.PI * 2) + (sign < 0 ? 0.5 : 0)) % 1) + 1) % 1;
-        const stance = 0.49 - 0.185 * run;
+        const stance = 0.35 - 0.105 * run;
         const f = Math.max(0, (cycle - stance) / (1 - stance));
         const pickup = Math.sin(Math.PI * f) * weight;
-        const stride = 1.82 + 0.21 * pace;
+        const stride = 2.04 + 0.195 * pace;
         const z =
           (f > 0
             ? (T.MathUtils.smootherstep(f, 0, 1) - 0.5) * stance
@@ -169,10 +183,10 @@ export async function cast() {
           0.16 -
           air * 0.38 -
           (talk ? 0.42 + 0.26 * Math.sin(t * 5 + sign) : 0);
-        arm.rotation.z = sign * (-0.24 - 0.15 * run - 0.88 * air);
+        arm.rotation.z = sign * (-0.24 - 0.15 * run - 0.88 * air + spin * 1.24);
         arm.position.z = -sign * swing * 0.084;
       }
-      torso.position.y = hip;
+      torso.position.y = hip + 0.044 * spin;
       torso.position.x = 0.036 * swing;
       torso.rotation.set(
         0.04 + run * 0.24 + weight * 0.065 + land * 0.22,
@@ -180,18 +194,33 @@ export async function cast() {
         -lean * 0.22 - 0.055 * swing,
       );
       Head.position.y =
-        base + 0.024 * breath + 0.063 * weight * Math.sin(phase * 2 - 0.75);
+        base + 0.024 * breath + 0.039 * weight * Math.sin(phase * 2 - 0.75);
       Head.rotation.z =
         0.048 * Math.sin(t * 1.73) +
         0.074 * swing +
-        (quiet ? 0.18 : 0) +
+        expression * 0.18 +
         lean * 0.17;
       Head.rotation.x =
-        (quiet ? 0.24 : Math.sin(t * 1.2) * 0.05) - torso.rotation.x * 0.63;
+        expression * 0.24 + Math.sin(t * 1.2) * 0.05 - torso.rotation.x * 0.63;
       Head.rotation.y = -0.19 * swing + 0.09 * Math.sin(t * 1.34);
       Eyes.scale.y =
         0.98 - 0.93 * Math.pow(Math.max(0, Math.cos(t * 1.47)), 115);
-      Smile.scale.y = quiet ? 0.13 : talk ? 1 + Math.sin(t * 16) * 0.56 : 1;
+      Eyes.position.x =
+        0.016 * Math.sin(1.67 * t) +
+        0.01 * Math.sin(4 * t) +
+        expression * 0.021;
+      Eyes.position.y = 0.06 - expression * 0.042 + 0.005 * Math.sin(3 * t);
+      parts.BrowL.rotation.z =
+        expression * 0.39 + 0.074 * breath + spoken * 0.15;
+      parts.BrowR.rotation.z =
+        -expression * 0.39 + 0.064 * breath - spoken * 0.09;
+      parts.BrowL.position.y = 0.258 + spoken * 0.022 * (1 + Math.sin(8 * t));
+      parts.BrowR.position.y = 0.258 + spoken * 0.025;
+      Smile.scale.y = 1 - expression * 1.34 + spoken * Math.sin(t * 14) * 0.62;
+      Smile.scale.x = 1 - expression * 0.19 + 0.13 * spoken;
+      Smile.position.x = 0.011 * Math.sin(t * 2.11) + 0.018 * expression;
+      Head.rotation.z += spoken * 0.049 * Math.sin(t * 6.4);
+      Head.rotation.x += spoken * 0.043 * Math.sin(t * 9.4);
       Ribbon.rotation.z = 0.14 * Math.sin(t * 5);
       Ribbon.rotation.y = pace * 0.13 + 0.15 * Math.sin(t * 3);
     };

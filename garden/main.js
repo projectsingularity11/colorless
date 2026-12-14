@@ -6,7 +6,7 @@ import { art } from "./art";
 import { shadow } from "./textures";
 import { world, ground, limit, district, center } from "./world";
 import { chapters, route } from "./story";
-import { enabled, toggle, music, note } from "./music";
+import { enabled, toggle, music, note, motif } from "./music";
 const $ = (s) => document.querySelector(s);
 art();
 const home = $("#home"),
@@ -45,11 +45,19 @@ let page = 0,
 const active = () => route[progress?.step ?? 0];
 const chapter = () => active()?.chapter ?? 5;
 function save() {
-  localStorage.setItem(key, JSON.stringify(progress));
+  try {
+    localStorage.setItem(key, JSON.stringify(progress));
+  } catch {}
 }
 function read() {
   try {
     const p = JSON.parse(localStorage.getItem(key));
+    if (
+      p &&
+      (!Array.isArray(p.buds) ||
+        !p.buds.every((n) => Number.isInteger(n) && n >= 0 && n < 18))
+    )
+      p.buds = [];
     if (
       Number.isInteger(p.step) &&
       p.step >= 0 &&
@@ -88,6 +96,14 @@ function sound() {
 $("#sound").onclick = () => {
   toggle(chapter);
   sound();
+};
+$("#mail").onclick = () => {
+  music(chapter);
+  panel(
+    "For Sonya",
+    '<p>I’ll meet you under the flags. Bring your choir letter. We can open them at the same time.</p><p>I know I said I’d wait. I can see the blue paper through mine and I’m sitting on my hands.</p><p class="signed">Mina</p>',
+    [["Fold it back up", menu]],
+  );
 };
 function menu() {
   state = "title";
@@ -131,14 +147,14 @@ function panel(title, copy, items) {
 function help(back) {
   panel(
     "How to play",
-    "<p><kbd>W A S D</kbd> Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>Space</kbd> Jump</p><p>Press <kbd>F</kbd> to send a folded letter ahead and turn toward your next stop. Run along its gold trail and jump for one longer stride.</p><p>Move your mouse to look around. Arrow keys also turn the camera.</p><p><kbd>E</kbd> Talk or read &nbsp; <kbd>1–4</kbd> Choose &nbsp; <kbd>Esc</kbd> Pause and open your satchel.</p><p>Your story saves after each stop on this browser.</p>",
+    "<p><kbd>W A S D</kbd> Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>Space</kbd> Jump</p><p>Press <kbd>F</kbd> to send a folded letter ahead and turn toward your next stop. Press <kbd>Q</kbd> to twirl. Spin near a silver bud to open it and collect its melody.</p><p>Move your mouse to look around. Arrow keys also turn the camera.</p><p><kbd>E</kbd> Talk or read &nbsp; <kbd>1–4</kbd> Choose &nbsp; <kbd>Esc</kbd> Pause and open your satchel.</p><p>Your story saves after each stop on this browser.</p>",
     [["Back", back]],
   );
 }
 function credits(back) {
   panel(
     "Blooms for Glooms",
-    "<p>A HOSA mental health promotion project from Klein High School. Original concept by Lynn Gameson and Assirem Benseddik.</p><p>Sonya and friends are based on the team’s flower designs. Made with Blender, Three.js, Web Audio and AI-assisted artwork and development.</p><p>Undertone is a fictional story about hiding feelings. If that feels familiar, a school counselor or another trusted adult can help you find support.</p>",
+    "<p>A HOSA mental health promotion project from Klein High School. Original concept by Lynn Gameson and Assirem Benseddik.</p><p>Sonya and friends are based on the team’s flower designs. Made with Blender, Three.js and EZ Tree, with AI-assisted artwork and development. Original score, The Lunch Bell, rendered with FluidSynth and TimGM6mb.</p><p>Undertone is a fictional story about hiding feelings. If that feels familiar, a school counselor or another trusted adult can help you find support.</p>",
     [["Back", back]],
   );
 }
@@ -150,6 +166,34 @@ function pause() {
   document.exitPointerLock?.();
   hud.hidden = dialogue.hidden = true;
   pausePage();
+}
+function musicBox() {
+  const collected = progress.buds || [];
+  panel(
+    "Silver buds",
+    "<p>Press Q beside a silver bud to open it. Each garden holds three melodies.</p><div class='buds'></div>",
+    [["Back", pausePage]],
+  );
+  const list = $(".buds");
+  chapters.forEach((item, i) => {
+    const row = document.createElement("div");
+    const title = document.createElement("span");
+    title.textContent = item.title;
+    row.append(title);
+    for (let j = 0; j < 3; j++) {
+      const id = i * 3 + j,
+        b = document.createElement("button");
+      b.disabled = !collected.includes(id);
+      b.textContent = b.disabled ? "·" : "♫";
+      b.setAttribute("aria-label", item.title + " melody " + (j + 1));
+      b.onclick = () => {
+        if (!enabled) toggle(chapter);
+        motif(id);
+      };
+      row.append(b);
+    }
+    list.append(row);
+  });
 }
 function pausePage() {
   const c = chapter();
@@ -163,6 +207,9 @@ function pausePage() {
       route.length +
       "</small><p>" +
       active().label +
+      " · Melodies " +
+      (progress.buds?.length || 0) +
+      "/18" +
       '</p><section class="inventory">' +
       chapters
         .map(
@@ -181,6 +228,7 @@ function pausePage() {
       "</p>",
     [
       ["Resume", resume],
+      ["Silver buds", musicBox],
       ["Controls", () => help(pausePage)],
       [
         enabled ? "Mute" : "Sound on",
@@ -230,13 +278,18 @@ function end() {
     ],
   );
 }
-const renderer = new T.WebGLRenderer({ canvas, antialias: true });
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFShadowMap;
-const camera = new T.PerspectiveCamera(55, 1, 0.045, 420),
+let renderer;
+function initializeRenderer() {
+  if (renderer) return;
+  renderer = new T.WebGLRenderer({ canvas, antialias: true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  resize();
+  renderer.setAnimationLoop(frame);
+}
+const camera = new T.PerspectiveCamera(65, 1, 0.135, 600),
   scene = new T.Scene();
-const model = cast(),
-  showLetter = guide(scene);
+const showLetter = guide(scene);
 let vx = 0,
   vz = 0,
   phase = 0,
@@ -249,10 +302,11 @@ const aim = new T.Vector3(),
   eye = new T.Vector3(),
   focus = new T.Vector3();
 let snap = true,
-  draftUntil = -1,
-  nextDraft = 0;
+  twirl = -10,
+  spin = 0;
 
 function resize() {
+  if (!renderer) return;
   renderer.setPixelRatio(
     Math.min(devicePixelRatio, 1.35, 1450 / innerWidth) * quality,
   );
@@ -260,28 +314,34 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
-resize();
 onresize = resize;
 async function start(p) {
   state = "loading";
   progress = p || { step: 0, memories: [] };
-  box.hidden = true;
-  home.hidden = true;
   music(chapter);
+  home.hidden = false;
   if (progress.step === route.length) {
+    home.hidden = true;
     end();
     return;
   }
   capture();
+  panel(
+    "Opening the letter",
+    '<p role="status">Getting the garden ready…</p>',
+    [],
+  );
   try {
+    initializeRenderer();
     if (!land) {
-      actors = await model;
+      actors = await cast();
       hero = actors[0];
       shade = shadow();
       friendShade = shadow();
       scene.add(hero.actor, shade, friendShade);
       land = world(scene, chapters);
     }
+    home.hidden = box.hidden = true;
     canvas.hidden = hud.hidden = false;
     state = "play";
     restore();
@@ -289,10 +349,11 @@ async function start(p) {
     last = 0;
   } catch (e) {
     console.error(e);
+    document.exitPointerLock?.();
     panel(
       "Couldn’t load the garden",
-      "Reload to retry. Your saved story is safe.",
-      [["Reload", () => location.reload()]],
+      "Your saved story is still here. Try a browser with WebGL 2 and hardware acceleration enabled.",
+      [["Back to title", menu]],
     );
   }
 }
@@ -302,8 +363,8 @@ function restore() {
   p.set(prior?.x ?? 0, 0, (prior?.z ?? 36) + 3);
   p.y = ground(p.x, p.z);
   height = vy = vx = vz = air = landing = lean = 0;
-  draftUntil = -1;
-  nextDraft = 0;
+  twirl = -10;
+  spin = 0;
   tilt = 0.085;
   snap = true;
   look = false;
@@ -377,6 +438,8 @@ function current() {
 }
 function talk() {
   if (distance() > 3.8 || height > 0.1) return;
+  spin = 0;
+  twirl = -10;
   vx = vz = 0;
   look = false;
   keys.clear();
@@ -549,23 +612,14 @@ onkeydown = (e) => {
     note(19, 0.65, 0.12);
   }
   if (k === "KeyE" || k === "Enter") talk();
+  if (k === "KeyQ" && time - twirl > 1.1 && !height) {
+    twirl = time;
+    const found = land.bloom(hero.actor.position, time, (progress.buds ||= []));
+    if (found) save();
+    if (found) motif(progress.buds.at(-1));
+    else note(12, 0.88);
+  }
   if (k === "Space" && !height) {
-    // Catch the paper guide’s wake only on a grounded, aligned run.
-    // Preserve the jump height and let normal air resistance dissipate the impulse.
-    const speed = hypot(vx, vz);
-    if (
-      time < draftUntil &&
-      time >= nextDraft &&
-      speed > 4.8 &&
-      (vx * sin(bearing()) - vz * cos(bearing())) / speed > 0.86
-    ) {
-      draftUntil = -1;
-      nextDraft = time + 4;
-      vx *= 2.1;
-      vz *= 2.1;
-      note(16, 0.48, 0.075);
-      note(21, 0.42, 0.15);
-    }
     vy = 7.3;
     height = 0.01;
     note(9, 0.31);
@@ -573,6 +627,7 @@ onkeydown = (e) => {
 };
 onkeyup = (e) => keys.delete(e.code);
 function move(dt) {
+  hero.actor.rotation.y -= spin;
   const p = hero.actor.position,
     down = (k) => +keys.has(k);
   yaw += (down("ArrowRight") - down("ArrowLeft")) * dt * 2.2;
@@ -586,7 +641,7 @@ function move(dt) {
       look = false;
   }
   const pace =
-    (down("ShiftLeft") || down("ShiftRight") ? 5.95 : 3.15) /
+    (down("ShiftLeft") || down("ShiftRight") ? 9.7 : 6.15) /
     Math.max(1, hypot(forward, lateral));
   const spring =
     1 - Math.exp(-dt * (height ? 5 : forward || lateral ? 10 : 14));
@@ -599,16 +654,28 @@ function move(dt) {
   const turn = speed > 0.14 ? atan2(sin(diff), cos(diff)) : 0;
   hero.actor.rotation.y += turn * (1 - Math.exp(-dt * 12));
   lean += (clamp(turn, -1, 1) - lean) * (1 - Math.exp(-dt * 8));
+  const spinTime = (time - twirl) / 0.72;
+  spin = spinTime >= 1 ? 0 : 2 * PI * T.MathUtils.smoothstep(spinTime, 0, 1);
+  hero.actor.rotation.y += spin;
   let x = p.x + dx,
     z = clamp(p.z + dz, -798, 47);
-  for (const [a, b, r] of land.blocks) {
-    const len = hypot(a - x, b - z);
-    if (len < r && len > 0) {
-      x = a + ((x - a) * r) / len;
-      z = b + ((z - b) * r) / len;
+  for (let pass = 0; pass < 3; pass++) {
+    for (const [a, b, r, h = Infinity] of land.blocks) {
+      if (Math.abs(b - z) > r || Math.abs(a - x) > r || height > h) continue;
+      const len = hypot(a - x, b - z);
+      if (len < r && len > 0) {
+        x = a + ((x - a) * r) / len;
+        z = b + ((z - b) * r) / len;
+      }
     }
+    x = clamp(x, -limit(z), limit(z));
   }
-  x = clamp(x, -limit(z), limit(z));
+  const fp = friend.actor.position,
+    d = hypot(x - fp.x, z - fp.z);
+  if (d < 1.04 && d > 0) {
+    x = fp.x + ((x - fp.x) * 1.04) / d;
+    z = fp.z + ((z - fp.z) * 1.04) / d;
+  }
   vy -= 19 * dt;
   const was = height;
   height = Math.max(0, height + vy * dt);
@@ -620,10 +687,11 @@ function move(dt) {
   air += (Math.min(1, height * 3) - air) * (1 - Math.exp(-dt * 16));
   const travel = hypot(x - p.x, z - p.z);
   p.set(x, ground(x, z) + height, z);
+
   const old = phase;
-  phase += travel * ((Math.PI * 2) / (1.82 + 0.21 * speed)) * (1 - air);
+  phase += travel * ((Math.PI * 2) / (2.04 + 0.195 * speed)) * (1 - air);
   if (Math.floor(old / PI) !== Math.floor(phase / PI) && !height)
-    note(-21 + (phase % 3), 0.107, 0, 0.024);
+    land.step(p, phase, hero.actor.rotation.y, time);
   hero.animate(
     time,
     Math.min(speed, travel / dt),
@@ -633,6 +701,7 @@ function move(dt) {
     phase,
     lean,
     landing,
+    Math.sin(spin * 0.5),
   );
 }
 function blob(m, p) {
@@ -651,6 +720,7 @@ function follow(dt) {
   const nearby = distance() <= 3.8;
   friend.actor.rotation.y = atan2(p.x - f.x, p.z - f.z);
   const speaking = state === "talk";
+  if (speaking) friend.actor.rotation.y += 0.34;
   friend.animate(
     time,
     0,
@@ -663,7 +733,7 @@ function follow(dt) {
     const v = q.clone().sub(p);
     v.y = 0;
     v.normalize();
-    hero.actor.rotation.y = atan2(v.x, v.z);
+    hero.actor.rotation.y = atan2(v.x, v.z) - 0.38;
     const line = current();
     hero.animate(
       time,
@@ -672,13 +742,20 @@ function follow(dt) {
       false,
       typeof line === "string" && line.startsWith("-"),
     );
-    const mid = p.clone().lerp(q, 0.5);
+    const inner = typeof line === "string" && /^[->]/.test(line);
+    const mid = p.clone().lerp(q, inner ? 0.36 : 0.58);
+    const offset = inner ? 1.08 : -1.07;
+    const range = 3.45 + 0.19 * distance();
     eye
       .copy(mid)
       .add(
-        new T.Vector3(-v.z * 4.52 - v.x * 1.5, 2.08, v.x * 4.52 - v.z * 1.5),
+        new T.Vector3(
+          -v.z * range + v.x * offset,
+          1.88,
+          v.x * range + v.z * offset,
+        ),
       );
-    aim.set(mid.x, mid.y + 1.025, mid.z);
+    aim.set(mid.x, mid.y + 1.16, mid.z);
   } else {
     const r = 6.35 * cos(tilt);
     const level = p.y - 0.61 * height;
@@ -703,11 +780,43 @@ function follow(dt) {
     m.style.left = clamp(50 + side * 50, 6, 94) + "%";
     m.style.top = clamp(50 - (cos(delta) < 0 ? 0 : v.y * 50), 18, 75) + "%";
     m.textContent = Math.abs(side) > 0.9 ? (side < 0 ? "‹" : "›") : "◇";
-    $("#prompt").textContent = nearby
-      ? height > 0.1
-        ? "Land to interact"
-        : "E   " + t.label
-      : "";
+    $("#prompt").textContent =
+      !nearby && land.nearBud(p, progress.buds || [])
+        ? "Q   Open the bud"
+        : nearby
+          ? height > 0.1
+            ? "Land to interact"
+            : "E   " + t.label
+          : "";
+  }
+  // Contract the boom before it passes through a solid prop.
+  const boom = eye.clone().sub(aim);
+  const length = boom.length();
+  boom.normalize();
+  let room = length;
+  for (const [x, z, r, h] of land.blocks) {
+    if (
+      speaking ||
+      h !== undefined ||
+      Math.abs(aim.x - x) > length + r ||
+      Math.abs(aim.z - z) > length + r
+    )
+      continue;
+    const u = x - aim.x,
+      w = z - aim.z;
+    const along =
+      (u * boom.x + w * boom.z) / Math.max(0.01, boom.x ** 2 + boom.z ** 2);
+    if (along <= 0 || along > room + r) continue;
+    const across = hypot(u - along * boom.x, w - along * boom.z);
+    if (across < r && hypot(u, w) > r + 0.03)
+      room = Math.min(
+        room,
+        Math.max(1.8, along - Math.sqrt(r * r - across * across)),
+      );
+  }
+  if (room < length) {
+    eye.copy(aim).addScaledVector(boom, room);
+    eye.y += 0.28 * (length - room);
   }
   const ease = snap ? 1 : 1 - Math.exp(-dt * (speaking ? 6 : 15));
   camera.position.lerp(eye, ease);
@@ -715,10 +824,21 @@ function follow(dt) {
   camera.lookAt(focus);
   camera.updateMatrixWorld();
   snap = false;
-  if (send) draftUntil = time + 4;
+
   showLetter(time, p, destination(), !speaking, send);
   send = false;
-  land.update(time, camera, p, chapter());
+  land.update(time, camera, p, chapter(), height, progress.buds || [], dt);
+  const tint = T.MathUtils.smoothstep(progress.step, 0, route.length - 2);
+  const grade =
+    "saturate(" +
+    (0.76 + tint * 0.24) +
+    ") brightness(" +
+    (0.95 + tint * 0.05) +
+    ")";
+  if (canvas.dataset.grade !== grade) {
+    canvas.dataset.grade = grade;
+    canvas.style.filter = grade;
+  }
   renderer.render(scene, camera);
 }
 function frame(now) {
@@ -737,4 +857,3 @@ function frame(now) {
   follow(dt);
 }
 menu();
-renderer.setAnimationLoop(frame);
