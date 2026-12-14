@@ -162,9 +162,9 @@ function batch(root) {
   }
   return { add, bake };
 }
-import { meadow, wind } from "./meadow";
+import { meadow } from "./meadow";
 import { horizon } from "./sky";
-import { songbuds, blossoms } from "./ripple";
+import { songbuds, blossoms, updateBend, wind } from "./ripple";
 export function world(scene, chapters) {
   const paintSky = horizon(scene),
     songs = songbuds(scene, ground);
@@ -911,7 +911,9 @@ export function world(scene, chapters) {
       islands.forEach((root, j) => {
         root.visible = j === local || Math.abs(center(j) - player.z) < 221;
         if (Math.abs(center(j) - player.z) < 136 && root.userData.plant) {
-          const count = Math.abs(center(j) - player.z) < 93 ? 36 : 1;
+          // Spread meadow creation over several frames instead of blocking the
+          // render loop while all 36 patches are generated at once.
+          const count = Math.abs(center(j) - player.z) < 93 ? 4 : 1;
           for (let n = 0; n < count; n++)
             if (root.userData.plant.next().done) {
               delete root.userData.plant;
@@ -920,13 +922,16 @@ export function world(scene, chapters) {
         }
         if (root.visible)
           for (const child of root.children)
-            if (child.userData.grass)
-              child.visible =
-                hypot(
-                  camera.position.x - child.position.x,
-                  camera.position.z - child.position.z,
-                ) < 34;
-            else if (child.userData.range)
+            if (child.userData.grass) {
+              const distance = hypot(
+                camera.position.x - child.position.x,
+                camera.position.z - child.position.z,
+              );
+              child.visible = distance < 34;
+              // Preserve full tufts nearby. The shader already lowers the
+              // blades beneath the visible terrain farther from the camera.
+              child.count = distance < 22 ? 6 : distance < 29 ? 3 : 1;
+            } else if (child.userData.range)
               child.visible =
                 Math.abs(center(j) - player.z) < child.userData.range;
             else if (child.userData.far)
@@ -936,7 +941,7 @@ export function world(scene, chapters) {
                   : child.userData.near;
       });
       paintSky(camera, weather);
-      wind.value = time;
+      updateBend(time);
       spins.forEach(([m, y], j) => {
         const close =
           1 -

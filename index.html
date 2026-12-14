@@ -27,12 +27,45 @@
       <button id="sound" aria-label="Toggle sound"></button>
     </main>
     <div id="hud" hidden>
-      <aside></aside>
+      <aside class="objective">
+        <small></small><strong></strong
+        ><span><kbd>F</kbd> Guide <kbd>Esc</kbd> Satchel</span>
+      </aside>
       <div id="aim"></div>
       <div id="marker"></div>
       <div id="prompt"></div>
     </div>
-    <div id="dialogue" hidden></div>
+    <section
+      id="prologue"
+      hidden
+      aria-labelledby="prologue-title"
+      data-beat="0"
+    >
+      <div class="prologue-frame">
+        <div class="prologue-copy">
+          <header>
+            <span class="prologue-mark" aria-hidden="true">✦</span> UNDERTONE
+            <span class="prologue-count" aria-hidden="true"></span>
+          </header>
+          <div class="prologue-beat">
+            <p class="prologue-kicker"></p>
+            <h2 id="prologue-title" tabindex="-1"></h2>
+            <p class="prologue-summary"></p>
+          </div>
+          <div class="prologue-controls">
+            <button id="prologue-next" type="button">Next</button>
+            <button id="prologue-skip" type="button">Skip intro</button>
+          </div>
+        </div>
+        <figure class="prologue-plate" aria-hidden="true"></figure>
+      </div>
+    </section>
+    <section
+      id="dialogue"
+      hidden
+      tabindex="-1"
+      aria-label="Conversation"
+    ></section>
     <div id="overlay" hidden></div>
     <script type="module" src="/garden/main.js"></script>
   </body>

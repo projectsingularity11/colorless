@@ -4,7 +4,7 @@ A playable browser prototype for Blooms for Glooms, a Klein High School HOSA men
 
 ## Play and build
 
-Use desktop Chrome, Edge, Firefox or Safari with WebGL 2 and a keyboard. Click New story. Use WASD to walk, Shift to run and Space to jump. Moving the mouse turns the camera. Left and right arrows also turn if pointer lock is unavailable. F sends a folded paper guide and turns toward the next waypoint. It never changes your speed. Q twirls and opens nearby silver buds. Use E near the marked friend, bell or post. Choose with numbers or arrows and E. Escape pauses and opens the satchel. Return to path reloads the last completed interaction. A new story replaces this edition’s save only after confirmation.
+Use desktop Chrome, Edge, Firefox or Safari with WebGL 2 and a keyboard. Click New story for three short illustrated opening cards, or Skip intro to play immediately. Continue opens the saved story without replaying them. Use WASD to walk, Shift to run and Space to jump. Moving the mouse turns the camera. Left and right arrows also turn if pointer lock is unavailable. F sends a folded paper guide and turns toward the next waypoint. It never changes your speed. Q twirls and opens nearby silver buds. Use E near the marked friend, bell or post. Choose with numbers or arrows and E. The first E can reveal a line; the next advances. Settings on the title screen or in the satchel offers Slow, Normal, Fast, and Instant. Reduced motion defaults to Instant. Escape pauses and opens the satchel. Return to path reloads the last completed interaction. A new story replaces this edition’s save only after confirmation.
 
 Install Node 22.12 or newer and run `npm ci`, then `npm run dev`. Run `npm test`, `npm run test:play` and `npm run build` for the story checks, accelerated browser playthroughs and production bundle. The browser test needs system Chromium at /usr/bin/chromium or `npx playwright install chromium`. Vercel serves dist. No runtime API keys or asset downloads from third parties. To regenerate the shared character base, run `blender -b -P flowers.py` from the repository root using Blender 4.3.2. Individual crowns, fabric and expressions are built at runtime in garden/petals.js, garden/tailor.js and garden/actors.js.
 
@@ -16,7 +16,7 @@ The private words and the spoken words can differ. At the gate both choices lead
 
 ### 2. Compose each stop around an action
 
-The timing below is a target for first-time readers with exploration, not a measured completion time. The 35 stops are scripted in garden/story.js. Each row begins after the preceding bell.
+The timing below is a target for first-time readers with exploration, not a measured completion time. The main story visits 26 stops. All 35 original indices remain stable in garden/story.js for save compatibility; Continue skips retired stops. Each row begins after the preceding bell.
 
 | Minutes | Ward | Action and story | Look and sound |
 |---|---|---|---|
@@ -34,7 +34,7 @@ Each ward is 110 metres long. The north road leads through an arch to a rising 4
 ### 4. Art and interaction references
 
 - The supplied campaign posts determine the six palettes, gingham, nameplate, sewn patches, notebook and translucent tape. The little flower on the brand tag preserves the original eye direction. Reuse the same paper mountain panorama across the menu and play.
-- [Nintendo’s GDC session overview](https://www.gdcvault.com/play/1024562/) and [developer interview](https://www.nintendo.com/us/whatsnew/ask-the-developer-vol-9-the-legend-of-zelda-tears-of-the-kingdom-part-2/) inform the emphasis on a readable destination and using a repeated object in play and story. Our repeated object is the folded letter. Only the interaction prompt stays on screen near a stop.
+- [Nintendo’s GDC session overview](https://www.gdcvault.com/play/1024562/) and [developer interview](https://www.nintendo.com/us/whatsnew/ask-the-developer-vol-9-the-legend-of-zelda-tears-of-the-kingdom-part-2/) inform the emphasis on a readable destination and using a repeated object in play and story. Our repeated object is the folded letter. A compact ward and destination label stays visible; the interaction prompt appears when close.
 - [Sony Pictures Imageworks](https://www.imageworks.com/our-craft/feature-animation/movies/spider-man-spider-verse) discusses expressive staging, facial line work, printing and stepped poses. Retain the bold warm and cool color separation. Feedback ruled out heavy ink, ubiquitous halftones and stepped locomotion.
 - [A Short Hike](https://ashorthike.com/) and the [2020 IGF archive](https://igf.com/2020) informed the ascent and optional sightseeing. [Florence](https://annapurnainteractive.com/games/florence) informed the different small actions. [Before Your Eyes](https://store.steampowered.com/app/1082430/) informed the gap between intention and what the player can bring themselves to do. Audience reception was checked against each game’s Steam page. This game uses no camera input.
 - [Procedural Grass in Ghost of Tsushima](https://www.gdcvault.com/play/1027033/) and [Roystan’s grass tutorial](https://roystan.net/articles/grass-shader/) inform varying blade height, orientation, grouping and flex. Grass patches near the camera use actual tapered triangles. Distant tree leaf clusters use camera-facing cards.

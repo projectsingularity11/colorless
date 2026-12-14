@@ -23,3 +23,18 @@ test("every ward has a bell and a friend", () => {
     assert.ok(stops.some((s) => s.kind === "friend"));
   }
 });
+
+test("the shorter route leaves legacy stop indices intact", () => {
+  assert.equal(route.length, 35);
+  const optional = route.flatMap((stop, i) => (stop.optional ? [i] : []));
+  assert.deepEqual(optional, [3, 4, 7, 10, 13, 15, 19, 24, 30]);
+  const required = route.filter((stop) => !stop.optional);
+  assert.equal(required.length, 26);
+  assert.ok(
+    required.reduce((pages, stop) => pages + stop.pages.length, 0) < 85,
+  );
+  for (const index of optional) {
+    assert.equal(route[index].kind === "bell", false);
+    assert.ok(route[index].pages.every((p) => typeof p === "string"));
+  }
+});

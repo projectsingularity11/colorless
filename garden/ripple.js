@@ -2,7 +2,21 @@ import * as T from "three";
 export const wind = { value: 0 },
   steps = { value: Array.from({ length: 5 }, () => new T.Vector3(0, 0, -20)) },
   pulse = { value: new T.Vector3(0, 0, -20) };
+const footprintBounds = { value: new T.Vector4() };
 let at = 0;
+export function updateBend(time) {
+  wind.value = time;
+  const bounds = footprintBounds.value;
+  bounds.set(1e4, 1e4, -1e4, -1e4);
+  for (const { x, y, z: landedAt } of steps.value) {
+    if (time - landedAt >= 1 / 1.65) continue;
+    // The shader's footstep kernel ends at sqrt(.92) meters.
+    bounds.x = Math.min(bounds.x, x - 1);
+    bounds.y = Math.min(bounds.y, y - 1);
+    bounds.z = Math.max(bounds.z, x + 1);
+    bounds.w = Math.max(bounds.w, y + 1);
+  }
+}
 export function step(p, phase, a, time) {
   const offset = Math.cos(phase) * 0.2;
   steps.value[at++ % 5].set(
@@ -12,22 +26,33 @@ export function step(p, phase, a, time) {
   );
 }
 export function bend(s) {
-  Object.assign(s.uniforms, { wind, steps, pulse });
+  Object.assign(s.uniforms, { wind, steps, pulse, footprintBounds });
   s.vertexShader =
     `
  uniform float wind;
  uniform vec3 steps[5],pulse;
+ uniform vec4 footprintBounds;
  vec2 flexAt(vec2 q){
- vec2 result=vec2(0.);
- for(int i=0;i<5;i++){
- vec2 d=q-steps[i].xy;
- float life=clamp(1.-(wind-steps[i].z)*1.65,0.,1.);
- result+=d*(1.-smoothstep(0.,.92,dot(d,d)))*life*life*2.;
- }
- vec2 d=q-pulse.xy;
- float age=wind-pulse.z;
- float ring=1.-smoothstep(.05,1.05,abs(length(d)-age*6.));
- return result+d/max(1.,length(d))*ring*max(0.,1.-age*.74);
+   vec2 result=vec2(0.);
+   if(all(greaterThanEqual(q,footprintBounds.xy)) &&
+      all(lessThanEqual(q,footprintBounds.zw))){
+     for(int i=0;i<5;i++){
+       vec2 d=q-steps[i].xy;
+       float life=clamp(1.-(wind-steps[i].z)*1.65,0.,1.);
+       result+=d*(1.-smoothstep(0.,.92,dot(d,d)))*life*life*2.;
+     }
+   }
+   float age=wind-pulse.z, gain=1.-age*.74;
+   if(gain>0.){
+     vec2 d=q-pulse.xy;
+     float radius=age*6.+1.05;
+     if(dot(d,d)<radius*radius){
+       float dist=length(d);
+       float ring=1.-smoothstep(.05,1.05,abs(dist-age*6.));
+       result+=d/max(1.,dist)*ring*gain;
+     }
+   }
+   return result;
  }
  ` + s.vertexShader;
 }

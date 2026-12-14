@@ -1,6 +1,14 @@
 import "./style.css";
 import { art } from "./art";
 import { chapters, route } from "./story";
+import { prologue } from "./prologue";
+import {
+  glyphs,
+  lettersPerSecond,
+  readSpeed,
+  textSpeeds,
+  writeSpeed,
+} from "./text-speed";
 import { enabled, toggle, music, note, motif } from "./music";
 const $ = (s) => document.querySelector(s);
 art();
@@ -10,7 +18,19 @@ const home = $("#home"),
   dialogue = $("#dialogue"),
   canvas = $("canvas"),
   marker = $("#marker"),
-  prompt = $("#prompt");
+  prompt = $("#prompt"),
+  opening = $("#prologue"),
+  objective = $(".objective");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const requiredStops = route.filter((stop) => !stop.optional);
+const nextStep = (step) => {
+  while (route[step]?.optional) step++;
+  return step;
+};
+let settingsBack,
+  beat = 0,
+  ink,
+  inkFrame;
 const key = "undertone.letter.1",
   keys = new Set();
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value)),
@@ -70,7 +90,7 @@ function read() {
           page.answers.some((a) => a[2] === p.memories[i]),
         )
       )
-        return p;
+        return { ...p, step: nextStep(p.step) };
     }
   } catch {}
 }
@@ -79,12 +99,14 @@ function buttons(parent, items) {
   for (const [label, fn] of items) {
     const b = document.createElement("button");
     b.textContent = label;
+    if (parent.tagName === "NAV" && ["Settings", "Credits"].includes(label))
+      b.classList.add("menu-small");
     b.onclick = (e) => {
       e.stopPropagation();
       fn();
     };
     parent.append(b);
-    if (["New story", "Continue"].includes(label)) {
+    if (["New story", "Continue", "Start over"].includes(label)) {
       const warm = () => loadEngine().catch(() => {});
       b.addEventListener("pointerenter", warm, { once: true });
       b.addEventListener("focus", warm, { once: true });
@@ -109,6 +131,10 @@ $("#mail").onclick = () => {
 };
 function menu() {
   state = "title";
+  settingsBack = undefined;
+  opening.hidden = true;
+  document.body.classList.remove("in-garden", "garden-loading");
+  stopInk();
   home.hidden = false;
   canvas.hidden = box.hidden = hud.hidden = dialogue.hidden = true;
   document.exitPointerLock?.();
@@ -123,13 +149,14 @@ function menu() {
               "Start over?",
               "This replaces the saved story on this browser.",
               [
-                ["Start over", () => start()],
+                ["Start over", beginPrologue],
                 ["Back", menu],
               ],
             )
-          : start(),
+          : beginPrologue(),
     ],
     ["How to play", () => help(menu)],
+    ["Settings", () => settings(menu)],
     ["Credits", () => credits(menu)],
   ];
   if (p)
@@ -140,6 +167,42 @@ function menu() {
   buttons($("nav"), items);
   sound();
 }
+function paintPrologue() {
+  const card = prologue[beat];
+  opening.dataset.beat = beat;
+  $(".prologue-count").textContent = `0${beat + 1} / 0${prologue.length}`;
+  $(".prologue-kicker").textContent = card.kicker;
+  $("#prologue-title").textContent = card.title;
+  $(".prologue-summary").textContent = card.copy;
+  $(".prologue-plate").innerHTML =
+    card.art + "<figcaption>" + card.caption + "</figcaption>";
+  $("#prologue-next").textContent =
+    beat === prologue.length - 1 ? "Enter the garden" : "Next";
+  $("#prologue-skip").hidden = beat === prologue.length - 1;
+  $("#prologue-title").focus({ preventScroll: true });
+}
+function beginPrologue() {
+  state = "prologue";
+  beat = 0;
+  home.hidden = box.hidden = true;
+  opening.hidden = false;
+  music();
+  paintPrologue();
+  loadCast().catch(() => {});
+}
+function enterGarden() {
+  if (state !== "prologue") return;
+  opening.hidden = true;
+  start();
+}
+$("#prologue-next").onclick = () => {
+  if (beat === prologue.length - 1) enterGarden();
+  else {
+    beat++;
+    paintPrologue();
+  }
+};
+$("#prologue-skip").onclick = enterGarden;
 function panel(title, copy, items) {
   box.hidden = false;
   box.innerHTML =
@@ -157,6 +220,35 @@ function help(back) {
     [["Back", back]],
   );
 }
+function settings(back) {
+  settingsBack = back;
+  const speed = readSpeed(localStorage, reduce.matches);
+  panel(
+    "Settings",
+    `<fieldset class="text-settings"><legend>Dialogue speed</legend>
+      <p id="speed-hint">Letter-by-letter reveal. Press E or click to show the whole line.</p>
+      <div class="speed-options">${textSpeeds
+        .map(
+          ([label]) =>
+            `<label><input type="radio" name="text-speed" value="${label}" ${label === speed ? "checked" : ""} aria-describedby="speed-hint"><span>${label}</span></label>`,
+        )
+        .join("")}</div>
+    </fieldset>`,
+    [
+      [
+        "Back",
+        () => {
+          settingsBack = undefined;
+          back();
+        },
+      ],
+    ],
+  );
+  document.querySelectorAll('input[name="text-speed"]').forEach((input) => {
+    input.onchange = () => writeSpeed(localStorage, input.value);
+  });
+  $('input[name="text-speed"]:checked')?.focus({ preventScroll: true });
+}
 function credits(back) {
   panel(
     "Blooms for Glooms",
@@ -167,7 +259,9 @@ function credits(back) {
 function pause() {
   if (!["play", "talk"].includes(state)) return;
   previous = state;
+  finishInk();
   state = "pause";
+  last = 0;
   keys.clear();
   document.exitPointerLock?.();
   hud.hidden = dialogue.hidden = true;
@@ -203,14 +297,15 @@ function musicBox() {
 }
 function pausePage() {
   const c = chapter();
+  const currentStop = requiredStops.findIndex((stop) => stop === active()) + 1;
   panel(
     "Sonya’s satchel",
     "<small>" +
       chapters[c].title +
       " · " +
-      (progress.step + 1) +
+      currentStop +
       " / " +
-      route.length +
+      requiredStops.length +
       "</small><p>" +
       active().label +
       " · Melodies " +
@@ -236,6 +331,7 @@ function pausePage() {
       ["Resume", resume],
       ["Silver buds", musicBox],
       ["Controls", () => help(pausePage)],
+      ["Settings", () => settings(pausePage)],
       [
         enabled ? "Mute" : "Sound on",
         () => {
@@ -263,11 +359,13 @@ function capture() {
   } catch {}
 }
 function resume() {
+  settingsBack = undefined;
   state = previous;
   box.hidden = true;
   hud.hidden = state !== "play";
   dialogue.hidden = state !== "talk";
-  capture();
+  if (state === "talk") dialogue.focus({ preventScroll: true });
+  else capture();
 }
 function end() {
   state = "end";
@@ -277,7 +375,7 @@ function end() {
     "The next morning",
     "<p>Dear Mina,</p><p>" +
       progress.memories[6] +
-      ' I still feel awful about the list. I’m glad we went up there.</p><p>Meet me by the shop at lunch? I want to tell you about the beetle.</p><p class="signed">Love, Sonya</p><hr><p>Emotional masking can mean hiding how you feel to avoid judgment or rejection. You can choose how much to share. Even “Can you sit with me?” is a way to start.</p>',
+      ' I’m still sad about the list. I’m glad I went to the roof.</p><p>Same spot at lunch?</p><p class="signed">Love, Sonya</p><hr><p>You don’t have to tell the whole story to ask someone to sit with you.</p>',
     [
       ["Credits", () => credits(end)],
       ["Title screen", menu],
@@ -294,7 +392,6 @@ let renderer,
   viewPoint,
   boom,
   T,
-  cast,
   shadow,
   world,
   ground,
@@ -303,12 +400,20 @@ let renderer,
   visibleGround,
   district,
   center;
-let engine;
+let engine, loadingCast;
 function loadEngine() {
   return (engine ||= import("./engine").catch((error) => {
     engine = undefined;
     throw error;
   }));
+}
+function loadCast() {
+  return (loadingCast ||= loadEngine()
+    .then(({ cast }) => cast())
+    .catch((error) => {
+      loadingCast = undefined;
+      throw error;
+    }));
 }
 function initializeRenderer() {
   if (renderer) return;
@@ -353,10 +458,12 @@ function resize() {
 }
 onresize = resize;
 async function start(p) {
+  const fromPrologue = state === "prologue";
   state = "loading";
   progress = p || { step: 0, memories: [] };
   music();
-  home.hidden = false;
+  home.hidden = fromPrologue;
+  document.body.classList.toggle("garden-loading", fromPrologue);
   if (progress.step === route.length) {
     home.hidden = true;
     end();
@@ -372,7 +479,6 @@ async function start(p) {
     if (!land) {
       ({
         T,
-        cast,
         shadow,
         world,
         ground,
@@ -384,7 +490,7 @@ async function start(p) {
         guide: createGuide,
       } = await loadEngine());
       initializeRenderer();
-      actors = await cast();
+      actors = await loadCast();
       hero = actors[0];
       shade = shadow();
       friendShade = shadow();
@@ -392,6 +498,8 @@ async function start(p) {
       land = world(scene, chapters);
     }
     home.hidden = box.hidden = true;
+    document.body.classList.remove("garden-loading");
+    document.body.classList.add("in-garden");
     canvas.hidden = hud.hidden = false;
     state = "play";
     restore();
@@ -400,6 +508,7 @@ async function start(p) {
   } catch (e) {
     console.error(e);
     document.exitPointerLock?.();
+    state = "title";
     panel(
       "Couldn’t load the garden",
       "Your saved story is still here. Try a browser with WebGL 2 and hardware acceleration enabled.",
@@ -408,8 +517,10 @@ async function start(p) {
   }
 }
 function restore() {
-  const p = hero.actor.position,
-    prior = route[progress.step - 1];
+  const p = hero.actor.position;
+  let previousStop = progress.step - 1;
+  while (route[previousStop]?.optional) previousStop--;
+  const prior = route[previousStop];
   p.set(prior?.x ?? 0, 0, (prior?.z ?? 36) + 3);
   p.y = ground(p.x, p.z);
   height = vy = vx = vz = air = landing = lean = 0;
@@ -437,19 +548,18 @@ function updateGoal() {
     const { x, z } = active();
     friend.actor.position.set(x - 1.48, ground(x - 1.48, z + 1.12), z + 1.12);
   }
-  $("aside").textContent = active().label;
-  $("aside")
-    .getAnimations()
-    .forEach((a) => a.cancel());
-  $("aside").animate(
-    [
-      { opacity: 0 },
-      { offset: 0.12, opacity: 1 },
-      { offset: 0.76, opacity: 1 },
-      { opacity: 0 },
-    ],
-    { duration: 4800 },
-  );
+  objective.querySelector("small").textContent = a.title;
+  objective.querySelector("strong").textContent = active().label;
+  if (!reduce.matches) {
+    objective.getAnimations().forEach((animation) => animation.cancel());
+    objective.animate(
+      [
+        { opacity: 0.65, transform: "translateY(-3px)" },
+        { opacity: 1, transform: "translateY(0)" },
+      ],
+      { duration: 220, easing: "ease-out" },
+    );
+  }
   send = true;
 }
 function distance() {
@@ -495,6 +605,10 @@ function talk() {
   look = false;
   keys.clear();
   state = "talk";
+  // Free the cursor for the letter and choices. Only an unsolicited unlock
+  // during exploration should be treated as a pause.
+  lock = false;
+  if (document.pointerLockElement) document.exitPointerLock?.();
   page = 0;
   answer = null;
   pick = 0;
@@ -503,50 +617,133 @@ function talk() {
   hud.hidden = true;
   dialogue.hidden = false;
   drawPage();
+  dialogue.focus({ preventScroll: true });
+}
+function stopInk() {
+  if (inkFrame) cancelAnimationFrame(inkFrame);
+  inkFrame = undefined;
+  ink = undefined;
+}
+function finishInk() {
+  if (!ink) return false;
+  const { text, display, tail, next } = ink;
+  stopInk();
+  display.textContent = text;
+  tail.textContent = "";
+  next.textContent = "Continue";
+  return true;
+}
+function animateInk(now) {
+  if (!ink || state !== "talk") return;
+  const count = Math.min(
+    ink.chars.length,
+    1 + Math.floor(((now - ink.started) * ink.rate) / 1000),
+  );
+  if (count >= ink.chars.length) {
+    finishInk();
+    return;
+  }
+  if (count !== ink.count) {
+    ink.count = count;
+    ink.display.textContent = ink.chars.slice(0, count).join("");
+    ink.tail.textContent = ink.chars.slice(count).join("");
+  }
+  inkFrame = requestAnimationFrame(animateInk);
+}
+function advanceFromInput(index) {
+  if (!finishInk()) advance(index);
 }
 function drawPage() {
-  let line = current();
+  stopInk();
+  const line = current();
+  const retainControl =
+    dialogue.contains(document.activeElement) &&
+    document.activeElement !== dialogue;
   if (typeof line === "string") {
-    line = resolve(line);
-    const prefix = line[0],
-      speaker = { "-": "Sonya · to myself", ">": "Sonya", "@": "Castle post" }[
-        prefix
-      ];
-    dialogue.innerHTML =
-      "<label>" +
-      (speaker || chapters[chapter()].friend) +
-      "</label><div>" +
-      (speaker ? line.slice(1) : line) +
-      "</div><small>E &nbsp; Continue &nbsp; ▸</small>";
+    const spoken = resolve(line);
+    const prefix = spoken[0];
+    const speaker = {
+      "-": "Sonya · thinking",
+      ">": "Sonya",
+      "@": "Castle post",
+    }[prefix];
+    const text = speaker ? spoken.slice(1) : spoken;
+    dialogue.dataset.voice =
+      { "-": "thought", "@": "post" }[prefix] || "spoken";
+    dialogue.innerHTML = `
+      <header class="letter-speaker"><span></span></header>
+      <p class="letter-line">
+        <span class="letter-space" aria-hidden="true"></span>
+        <span class="letter-reveal" aria-hidden="true"><span class="letter-ink"></span><span class="letter-space letter-tail"></span></span>
+        <span class="sr-only" role="status"></span>
+      </p>
+      <div class="letter-tools"><button type="button" class="letter-next"><span>Continue</span> <kbd>E</kbd></button></div>`;
+    dialogue.querySelector("header span").textContent =
+      speaker || chapters[chapter()].friend;
+    dialogue.querySelector(".letter-space").textContent = text;
+    dialogue.querySelector(".sr-only").textContent = text;
+    const display = dialogue.querySelector(".letter-ink");
+    const tail = dialogue.querySelector(".letter-tail");
+    const next = dialogue.querySelector(".letter-next span");
+    const button = dialogue.querySelector(".letter-next");
+    const rate = lettersPerSecond(readSpeed(localStorage, reduce.matches));
+    if (rate && text.length > 1) {
+      const chars = glyphs(text);
+      display.textContent = chars[0];
+      tail.textContent = chars.slice(1).join("");
+      next.textContent = "Show line";
+      ink = {
+        text,
+        display,
+        tail,
+        next,
+        chars,
+        count: 1,
+        rate,
+        started: performance.now(),
+      };
+      inkFrame = requestAnimationFrame(animateInk);
+    } else display.textContent = text;
+    button.onclick = (event) => {
+      event.stopPropagation();
+      advanceFromInput();
+    };
+    if (retainControl) button.focus({ preventScroll: true });
   } else {
-    const labels = line.answers?.map((a) => resolve(a[0])) ?? line.labels;
-    dialogue.innerHTML =
-      "<label>" +
-      line.prompt +
-      "</label>" +
-      (line.hint ? "<div>" + line.hint + "</div>" : "") +
-      "<section>" +
-      labels
-        .map(
-          (s, i) =>
-            '<button class="' +
-            (pick === i ? "chosen" : "") +
-            '">' +
-            (i + 1) +
-            " &nbsp; " +
-            s +
-            "</button>",
-        )
-        .join("") +
-      "</section><small>" +
-      (line.order
-        ? (wrong ? "Try again &nbsp; · &nbsp; " : "") +
-          series.length +
-          " / " +
-          line.order.length +
-          " &nbsp; · &nbsp; "
-        : "") +
-      "Number keys or arrows + E</small>";
+    dialogue.dataset.voice = line.order ? "post" : "choice";
+    dialogue.innerHTML = `
+      <header class="letter-speaker"><span></span></header>
+      <p class="letter-hint" hidden></p><section class="letter-choices" aria-label="Choices"></section>
+      <div class="letter-tools"><small class="letter-progress" role="status"></small><small>Number keys or arrows + E</small></div>`;
+    dialogue.querySelector("header span").textContent = line.prompt;
+    const hint = dialogue.querySelector(".letter-hint");
+    if (line.hint) {
+      hint.hidden = false;
+      hint.textContent = line.hint;
+    }
+    const labels =
+      line.answers?.map((answer) => resolve(answer[0])) ?? line.labels;
+    const choices = dialogue.querySelector(".letter-choices");
+    labels.forEach((label, i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.classList.toggle("chosen", i === pick);
+      button.innerHTML = '<kbd aria-hidden="true"></kbd><span></span>';
+      button.firstElementChild.textContent = i + 1;
+      button.lastElementChild.textContent = label;
+      button.onclick = (event) => {
+        event.stopPropagation();
+        advanceFromInput(i);
+      };
+      choices.append(button);
+    });
+    if (line.order)
+      dialogue.querySelector(".letter-progress").textContent =
+        (wrong ? "Try again · " : "") +
+        series.length +
+        " / " +
+        line.order.length;
+    if (retainControl) choices.children[pick]?.focus({ preventScroll: true });
   }
 }
 function advance(i = pick) {
@@ -588,7 +785,7 @@ function advance(i = pick) {
   if (active().kind === "bell")
     [0, 7, 12, 16].forEach((n, i) => note(n, 3, i * 0.21, 0.13));
   else note(12, 1);
-  progress.step++;
+  progress.step = nextStep(progress.step + 1);
   save();
   if (!active()) {
     end();
@@ -600,9 +797,10 @@ function advance(i = pick) {
   keys.clear();
   updateGoal();
   look = true;
+  capture();
 }
 document.addEventListener("pointerlockchange", () => {
-  if (!document.pointerLockElement && lock) pause();
+  if (!document.pointerLockElement && lock && state === "play") pause();
   lock = !!document.pointerLockElement;
 });
 onblur = () => {
@@ -615,22 +813,33 @@ onmousemove = (e) => {
   yaw += e.movementX * 0.0026;
   tilt = clamp(tilt + e.movementY * 0.002, -0.25, 0.82);
 };
-onclick = (e) => {
+onclick = () => {
   if (state === "play") {
     if (!lock) capture();
     else talk();
-  } else if (state === "talk") {
-    const buttons = [...dialogue.querySelectorAll("button")];
-    if (!buttons.length) advance();
-    else if (buttons.includes(e.target)) advance(buttons.indexOf(e.target));
-  }
+  } else if (state === "talk" && typeof current() === "string")
+    advanceFromInput();
 };
 onkeydown = (e) => {
   const k = e.code;
   if (k === "Escape") {
-    if (state === "pause") resume();
+    if (settingsBack) {
+      const back = settingsBack;
+      settingsBack = undefined;
+      back();
+    } else if (state === "prologue") menu();
+    else if (state === "pause") resume();
     else if (state === "title") menu();
     else pause();
+    return;
+  }
+  if (
+    state === "prologue" &&
+    k === "Enter" &&
+    document.activeElement === $("#prologue-title")
+  ) {
+    e.preventDefault();
+    $("#prologue-next").click();
     return;
   }
   if (
@@ -642,17 +851,33 @@ onkeydown = (e) => {
     return;
   }
   if (!["play", "talk"].includes(state)) return;
+  if (
+    state === "talk" &&
+    (k === "Tab" ||
+      (document.activeElement?.tagName === "BUTTON" &&
+        ["Enter", "Space"].includes(k)))
+  )
+    return;
+  if (
+    !/^(Key[WASDFEQ]|Shift(Left|Right)|Space|Enter|Arrow(Left|Right|Up|Down)|Digit[1-4])$/.test(
+      k,
+    )
+  )
+    return;
   e.preventDefault();
   if (e.repeat) return;
   keys.add(k);
   if (state === "talk") {
-    if (["Enter", "KeyE", "Space"].includes(k)) advance();
+    if (["Enter", "KeyE", "Space"].includes(k)) advanceFromInput();
     else if (/^Digit[1-4]$/.test(k) && typeof current() !== "string")
-      advance(+k.slice(-1) - 1);
+      advanceFromInput(+k.slice(-1) - 1);
     else if (k.startsWith("Arrow") && typeof current() !== "string") {
-      const n = (current().answers || current().labels).length;
+      const choices = dialogue.querySelectorAll(".letter-choices button");
+      const n = choices.length;
+      choices[pick]?.classList.remove("chosen");
       pick = (pick + n + (["ArrowLeft", "ArrowUp"].includes(k) ? -1 : 1)) % n;
-      drawPage();
+      choices[pick]?.classList.add("chosen");
+      choices[pick]?.focus({ preventScroll: true });
     }
     return;
   }
@@ -692,10 +917,10 @@ function move(dt) {
       look = false;
   }
   const pace =
-    (down("ShiftLeft") || down("ShiftRight") ? 9.7 : 6.15) /
+    (down("ShiftLeft") || down("ShiftRight") ? 10.8 : 7.25) /
     Math.max(1, hypot(forward, lateral));
   const spring =
-    1 - Math.exp(-dt * (height ? 5 : forward || lateral ? 10 : 14));
+    1 - Math.exp(-dt * (height ? 5 : forward || lateral ? 15 : 19));
   vx += ((sin(yaw) * forward + cos(yaw) * lateral) * pace - vx) * spring;
   vz += ((-cos(yaw) * forward + sin(yaw) * lateral) * pace - vz) * spring;
   const dx = vx * dt,
@@ -895,7 +1120,7 @@ function gradeScene() {
 }
 function frame(now) {
   if (!["play", "talk"].includes(state)) return;
-  const dt = Math.min(0.08, (now - last) / 1000 || 0.016);
+  const dt = last ? Math.min(0.08, (now - last) / 1000) : 1 / 60;
   if (last && now - last > 35) slow++;
   else slow = Math.max(0, slow - 1);
   if (slow > 22 && quality > 0.6) {

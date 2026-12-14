@@ -2,6 +2,9 @@ import { chromium } from "@playwright/test";
 import { createServer } from "vite";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
+import { route } from "./garden/story.js";
+
+const required = route.flatMap((stop, index) => (stop.optional ? [] : [index]));
 // Replace the draw loop on the test server to simulate travel at a fixed time step.
 const server = await createServer({
   server: { port: 5317, host: "127.0.0.1", hmr: false },
@@ -89,7 +92,39 @@ try {
     assert.equal(await p.locator("#day").getAttribute("aria-pressed"), "true");
     await p.locator("#mail").click();
     await p.getByText("Fold it back up").click();
-    await p.locator("nav button").first().click();
+    if (branch === 0) {
+      await p.getByRole("button", { name: "Settings", exact: true }).click();
+      await p.getByRole("radio", { name: "Slow", exact: true }).check();
+      await p.getByRole("button", { name: "Back", exact: true }).click();
+    } else {
+      await p.emulateMedia({ reducedMotion: "reduce" });
+    }
+    await p.getByRole("button", { name: "New story" }).click();
+    await p
+      .locator("#prologue-title")
+      .getByText("Six bells before sundown")
+      .waitFor();
+    if (branch === 0) {
+      await p.getByRole("button", { name: "Next", exact: true }).click();
+      assert.equal(
+        await p.locator("#prologue-title").textContent(),
+        "Two blue envelopes",
+      );
+      await p.keyboard.press("Enter");
+      assert.equal(
+        await p.locator("#prologue-title").textContent(),
+        "The Unsent Letter",
+      );
+      await p.getByRole("button", { name: "Enter the garden" }).click();
+    } else {
+      assert.equal(
+        await p
+          .locator(".prologue-beat")
+          .evaluate((el) => getComputedStyle(el).animationName),
+        "none",
+      );
+      await p.getByRole("button", { name: "Skip intro" }).click();
+    }
     await p.waitForFunction(() => window.game?.state() === "play");
     assert.deepEqual(await p.evaluate(() => window.game.bound()), [
       true,
@@ -109,7 +144,12 @@ try {
     await p.locator(".buds button:enabled").click();
     await p.getByText("Back", { exact: true }).click();
     await p.getByText("Return to path").click();
-    for (let i = 0; i < 35; i++) {
+    for (const [visit, i] of required.entries()) {
+      assert.equal(await p.evaluate(() => window.game.step()), i);
+      assert.equal(
+        await p.locator(".objective strong").textContent(),
+        route[i].label,
+      );
       await p.keyboard.down("w");
       await p.evaluate(() => window.game.walk());
       await p.keyboard.up("w");
@@ -119,17 +159,70 @@ try {
         "talk",
         "conversation " + i,
       );
+      if (i === 0) {
+        const fullText = await p
+          .locator(".letter-line > .letter-space")
+          .textContent();
+        if (branch === 0) {
+          assert.ok(
+            (await p.locator(".letter-ink").textContent()).length <
+              fullText.length,
+          );
+          await p.keyboard.press("e");
+          assert.equal(await p.locator(".letter-ink").textContent(), fullText);
+          assert.equal(await p.evaluate(() => window.game.step()), 0);
+        } else {
+          assert.equal(
+            await p.locator(".letter-ink").textContent(),
+            fullText,
+            "reduced motion defaults to Instant",
+          );
+        }
+        await p.keyboard.press("e");
+        assert.match(
+          await p.locator(".letter-line > .letter-space").textContent(),
+          /My|Yes/,
+        );
+      }
       await p.evaluate((n) => window.game.read(n), branch);
-      assert.equal(await p.evaluate(() => window.game.step()), i + 1);
-      if (i === 7) {
+      assert.equal(
+        await p.evaluate(() => window.game.step()),
+        required[visit + 1] ?? route.length,
+      );
+      if (i === 2) {
+        // A save from the old build at a retired stop keeps its choice and
+        // lands safely on the next required one, without replaying the intro.
+        await p.evaluate(() => {
+          const k = "undertone.letter.1";
+          const saved = JSON.parse(localStorage.getItem(k));
+          saved.step = 3;
+          localStorage.setItem(k, JSON.stringify(saved));
+        });
         await p.reload();
-        await p.getByText("Continue", { exact: true }).click();
+        await p.getByRole("button", { name: "Continue", exact: true }).click();
         await p.waitForFunction(() => window.game?.state() === "play");
+        assert.equal(await p.evaluate(() => window.game.step()), 5);
+        assert.equal(await p.locator("#prologue").isHidden(), true);
+        if (branch === 0) {
+          await p.evaluate(() => window.onblur());
+          await p
+            .getByRole("button", { name: "Settings", exact: true })
+            .click();
+          assert.equal(
+            await p
+              .getByRole("radio", { name: "Slow", exact: true })
+              .isChecked(),
+            true,
+          );
+          await p.getByRole("radio", { name: "Fast", exact: true }).check();
+          await p.keyboard.press("Escape");
+          await p.getByRole("button", { name: "Resume", exact: true }).click();
+        }
       }
     }
     assert.equal(await p.evaluate(() => window.game.state()), "end");
     assert.equal(errors.length, 0, errors.join("\n"));
-    console.log("Completed 35 stops, branch", branch);
+    console.log("Completed", required.length, "required stops, branch", branch);
     await p.close();
   }
 } finally {
