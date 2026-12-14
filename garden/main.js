@@ -1,10 +1,5 @@
-import { guide } from "./guide";
 import "./style.css";
-import * as T from "three";
-import { cast } from "./actors";
 import { art } from "./art";
-import { shadow } from "./textures";
-import { world, ground, limit, district, center } from "./world";
 import { chapters, route } from "./story";
 import { enabled, toggle, music, note, motif } from "./music";
 const $ = (s) => document.querySelector(s);
@@ -13,10 +8,12 @@ const home = $("#home"),
   hud = $("#hud"),
   box = $("#overlay"),
   dialogue = $("#dialogue"),
-  canvas = $("canvas");
+  canvas = $("canvas"),
+  marker = $("#marker"),
+  prompt = $("#prompt");
 const key = "undertone.letter.1",
   keys = new Set();
-const clamp = T.MathUtils.clamp,
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value)),
   { sin, cos, atan2, hypot, PI } = Math;
 let state = "title",
   previous = "play",
@@ -87,6 +84,11 @@ function buttons(parent, items) {
       fn();
     };
     parent.append(b);
+    if (["New story", "Continue"].includes(label)) {
+      const warm = () => loadEngine().catch(() => {});
+      b.addEventListener("pointerenter", warm, { once: true });
+      b.addEventListener("focus", warm, { once: true });
+    }
   }
 }
 function sound() {
@@ -141,7 +143,11 @@ function menu() {
 function panel(title, copy, items) {
   box.hidden = false;
   box.innerHTML =
-    "<article><h2>" + title + "</h2>" + copy + "<footer></footer></article>";
+    '<article aria-labelledby="panel-title"><h2 id="panel-title">' +
+    title +
+    "</h2>" +
+    copy +
+    "<footer></footer></article>";
   buttons($("footer"), items);
 }
 function help(back) {
@@ -278,18 +284,46 @@ function end() {
     ],
   );
 }
-let renderer;
+let renderer,
+  camera,
+  scene,
+  showLetter,
+  aim,
+  eye,
+  focus,
+  viewPoint,
+  boom,
+  T,
+  cast,
+  shadow,
+  world,
+  ground,
+  limit,
+  district,
+  center;
+let engine;
+function loadEngine() {
+  return (engine ||= import("./engine").catch((error) => {
+    engine = undefined;
+    throw error;
+  }));
+}
 function initializeRenderer() {
   if (renderer) return;
+  camera = new T.PerspectiveCamera(65, 1, 0.135, 600);
+  scene = new T.Scene();
+  showLetter = createGuide(scene);
+  [aim, eye, focus, viewPoint, boom] = Array.from(
+    { length: 5 },
+    () => new T.Vector3(),
+  );
   renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   resize();
   renderer.setAnimationLoop(frame);
 }
-const camera = new T.PerspectiveCamera(65, 1, 0.135, 600),
-  scene = new T.Scene();
-const showLetter = guide(scene);
+let createGuide;
 let vx = 0,
   vz = 0,
   phase = 0,
@@ -298,9 +332,6 @@ let vx = 0,
   send = false,
   look = false,
   followY = 0;
-const aim = new T.Vector3(),
-  eye = new T.Vector3(),
-  focus = new T.Vector3();
 let snap = true,
   twirl = -10,
   spin = 0;
@@ -308,9 +339,13 @@ let snap = true,
 function resize() {
   if (!renderer) return;
   renderer.setPixelRatio(
-    Math.min(devicePixelRatio, 1.35, 1450 / innerWidth) * quality,
+    Math.min(
+      devicePixelRatio,
+      1.35,
+      Math.sqrt(1_290_000 / (innerWidth * innerHeight)),
+    ) * quality,
   );
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
@@ -332,8 +367,19 @@ async function start(p) {
     [],
   );
   try {
-    initializeRenderer();
     if (!land) {
+      ({
+        T,
+        cast,
+        shadow,
+        world,
+        ground,
+        limit,
+        district,
+        center,
+        guide: createGuide,
+      } = await loadEngine());
+      initializeRenderer();
       actors = await cast();
       hero = actors[0];
       shade = shadow();
@@ -375,6 +421,7 @@ function restore() {
   hero.actor.rotation.y = PI - yaw;
 }
 function updateGoal() {
+  gradeScene();
   const c = chapter(),
     a = chapters[c],
     spot = a.stops.find((s) => s.kind === "friend");
@@ -770,17 +817,18 @@ function follow(dt) {
     eye.y = Math.max(eye.y, ground(eye.x, eye.z) + 0.54);
     aim.set(p.x, followY + 2.62, p.z);
     const dest = destination(),
-      v = new T.Vector3(dest.x, ground(dest.x, dest.z) + 3.26, dest.z).project(
-        camera,
-      );
-    const m = $("#marker"),
-      delta = bearing() - yaw;
-    m.hidden = nearby;
-    const side = cos(delta) < 0 ? Math.sign(sin(delta)) : v.x;
-    m.style.left = clamp(50 + side * 50, 6, 94) + "%";
-    m.style.top = clamp(50 - (cos(delta) < 0 ? 0 : v.y * 50), 18, 75) + "%";
-    m.textContent = Math.abs(side) > 0.9 ? (side < 0 ? "‹" : "›") : "◇";
-    $("#prompt").textContent =
+      v = viewPoint
+        .set(dest.x, ground(dest.x, dest.z) + 3.26, dest.z)
+        .project(camera),
+      delta = atan2(dest.x - p.x, p.z - dest.z) - yaw,
+      behind = cos(delta) < 0;
+    marker.hidden = nearby;
+    const side = behind ? Math.sign(sin(delta)) : v.x;
+    marker.style.left = clamp(50 + side * 50, 6, 94) + "%";
+    marker.style.top = clamp(50 - (behind ? 0 : v.y * 50), 18, 75) + "%";
+    const glyph = Math.abs(side) > 0.9 ? (side < 0 ? "‹" : "›") : "◇";
+    if (marker.textContent !== glyph) marker.textContent = glyph;
+    const hint =
       !nearby && land.nearBud(p, progress.buds || [])
         ? "Q   Open the bud"
         : nearby
@@ -788,9 +836,10 @@ function follow(dt) {
             ? "Land to interact"
             : "E   " + t.label
           : "";
+    if (prompt.textContent !== hint) prompt.textContent = hint;
   }
   // Contract the boom before it passes through a solid prop.
-  const boom = eye.clone().sub(aim);
+  boom.copy(eye).sub(aim);
   const length = boom.length();
   boom.normalize();
   let room = length;
@@ -828,6 +877,9 @@ function follow(dt) {
   showLetter(time, p, destination(), !speaking, send);
   send = false;
   land.update(time, camera, p, chapter(), height, progress.buds || [], dt);
+  renderer.render(scene, camera);
+}
+function gradeScene() {
   const tint = T.MathUtils.smoothstep(progress.step, 0, route.length - 2);
   const grade =
     "saturate(" +
@@ -835,11 +887,7 @@ function follow(dt) {
     ") brightness(" +
     (0.95 + tint * 0.05) +
     ")";
-  if (canvas.dataset.grade !== grade) {
-    canvas.dataset.grade = grade;
-    canvas.style.filter = grade;
-  }
-  renderer.render(scene, camera);
+  canvas.style.filter = tint >= 1 ? "" : grade;
 }
 function frame(now) {
   if (!["play", "talk"].includes(state)) return;

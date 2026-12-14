@@ -4,9 +4,9 @@ A playable browser prototype for Blooms for Glooms, a Klein High School HOSA men
 
 ## Play and build
 
-Use desktop Chrome, Edge, Firefox or Safari with WebGL 2 and a keyboard. Click New story. Use WASD to walk, Shift to run and Space to jump. Moving the mouse turns the camera. Left and right arrows also turn if pointer lock is unavailable. F sends a folded paper guide and turns toward the next waypoint. Run toward the guide and jump within four seconds to catch its wake. This gives one longer bound, with unchanged jump height and a four-second recovery. Use E near the marked friend, bell or post. Choose with numbers or arrows and E. Escape pauses and opens the satchel. Return to path reloads the last completed interaction. A new story replaces this edition’s save only after confirmation.
+Use desktop Chrome, Edge, Firefox or Safari with WebGL 2 and a keyboard. Click New story. Use WASD to walk, Shift to run and Space to jump. Moving the mouse turns the camera. Left and right arrows also turn if pointer lock is unavailable. F sends a folded paper guide and turns toward the next waypoint. It never changes your speed. Q twirls and opens nearby silver buds. Use E near the marked friend, bell or post. Choose with numbers or arrows and E. Escape pauses and opens the satchel. Return to path reloads the last completed interaction. A new story replaces this edition’s save only after confirmation.
 
-Install Node 22.12 or newer and run `npm ci`, then `npm run dev`. Run `npm test`, `npm run test:play` and `npm run build` for the story checks, accelerated browser playthroughs and production bundle. The browser test needs system Chromium at /usr/bin/chromium or `npx playwright install chromium`. Vercel serves dist. No runtime API keys or asset downloads from third parties. To regenerate the shared character base, run `blender -b -P flowers.py` from the repository root using Blender 4.3.2. The crown, fabric folds, scarf and pose controller are built at runtime in garden/tailor.js and garden/actors.js.
+Install Node 22.12 or newer and run `npm ci`, then `npm run dev`. Run `npm test`, `npm run test:play` and `npm run build` for the story checks, accelerated browser playthroughs and production bundle. The browser test needs system Chromium at /usr/bin/chromium or `npx playwright install chromium`. Vercel serves dist. No runtime API keys or asset downloads from third parties. To regenerate the shared character base, run `blender -b -P flowers.py` from the repository root using Blender 4.3.2. Individual crowns, fabric and expressions are built at runtime in garden/petals.js, garden/tailor.js and garden/actors.js.
 
 ## Design and production plan
 
@@ -58,7 +58,7 @@ Each ward is 110 metres long. The north road leads through an arch to a rising 4
 
 ### Credits and privacy
 
-Original campaign concept by Lynn Gameson and Assirem Benseddik. Team reference art supplied in the brief. The paper mountain sky is AI-generated. The world combines Blender assets, procedural geometry, textures, a browser-synthesized score and hand-directed interface layout. Development was AI-assisted. Fonts from Fontsource under their respective included licenses. No Nintendo, Sony film or other game assets are distributed. Choices stay in browser local storage under undertone.letter.1. No name, microphone, camera, analytics or typed personal story is required.
+Original campaign concept by Lynn Gameson and Assirem Benseddik. Team reference art supplied in the brief. The world combines Blender assets, procedural geometry and original textures with a hand-directed paper theatre and a pre-rendered original score. Development was AI-assisted. Fonts from Fontsource under their respective included licenses. No Nintendo, Sony film or other game assets are distributed. Choices stay in browser local storage under undertone.letter.1. No name, microphone, camera, analytics or typed personal story is required.
 
 ## The Unsent Letter — garden polish playtest
 
@@ -91,3 +91,8 @@ regenerates The Lunch Bell's three original cues and bud chime using FluidSynth,
 FFmpeg and the TimGM6mb SoundFont (Tim Brechbill and David Bolton, GPL-2.0).
 The SoundFont itself is not bundled; see the
 [Debian SoundFont package and copyright](https://packages.debian.org/stable/timgm6mb-soundfont).
+
+The score uses phrase-level rubato across the ensemble. The solo violin
+starts close to the note, then develops vibrato, swells under the bow and
+lets go at the end of each phrase. All three arrangements are rendered to
+stereo ahead of time; the browser streams only the cue it is playing.

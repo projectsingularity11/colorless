@@ -1,4 +1,5 @@
 import { ward } from "./ward";
+import { foothills } from "./foothills";
 import { stonework } from "./stone";
 import { soil, plants } from "./textures";
 import * as T from "three";
@@ -67,6 +68,32 @@ const stone = stonework();
 geometry.stoneBox = geometry.box;
 geometry.stoneColumn = geometry.cyl;
 geometry.stem = geometry.pollen = geometry.leaf;
+// Trumpet rims are open, folded shells with separate veins and flared lobes.
+const corolla = new T.BufferGeometry();
+{
+  const pos = [],
+    indices = [],
+    sides = 15;
+  for (let row = 0; row < 4; row++)
+    for (let i = 0; i < sides; i++) {
+      const a = (i * tau) / sides;
+      const r = [0.33, 0.51, 0.77, 1 + 0.24 * cos(5 * a)][row];
+      pos.push(
+        r * cos(a),
+        [-0.5, -0.27, 0.19, 0.45 + 0.19 * cos(5 * a)][row],
+        r * sin(a),
+      );
+      if (row < 3) {
+        const j = row * sides + i,
+          k = row * sides + ((i + 1) % sides);
+        indices.push(j, j + sides, k, k, j + sides, k + sides);
+      }
+    }
+  corolla.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  corolla.setIndex(indices);
+  corolla.computeVertexNormals();
+}
+geometry.trumpet = corolla;
 const clothFlag = new T.MeshLambertMaterial({ side: T.DoubleSide });
 clothFlag.onBeforeCompile = (s) => {
   s.uniforms.wind = wind;
@@ -97,6 +124,7 @@ const cards = {
     ...plants(),
     stem: blossoms(true),
     cup: blossoms(),
+    trumpet: blossoms(),
     pollen: blossoms(),
   },
   grassMap = soil();
@@ -123,7 +151,8 @@ function batch(root) {
       });
       mesh.castShadow = !cards[type] && type !== "cup" && type !== "leaf";
       mesh.receiveShadow = !cards[type];
-      if (["stem", "cup", "pollen"].includes(type)) mesh.userData.range = 118;
+      if (["stem", "cup", "pollen", "trumpet"].includes(type))
+        mesh.userData.range = 118;
       if (type.startsWith("tree")) {
         mesh.userData.near = geometry[type];
         mesh.userData.far = geometry["farTree" + type.slice(-1)];
@@ -447,7 +476,7 @@ export function world(scene, chapters) {
       new T.MeshLambertMaterial({ vertexColors: true, map: grassMap }),
     );
     floor.receiveShadow = true;
-    root.add(floor);
+    root.add(floor, foothills(i, Z, ground));
     each(390, (j) => {
       const z = Z + random() * 109 - 54.5,
         x = way(z - Z) + (random() - 0.5) * 4.3;
@@ -551,14 +580,15 @@ export function world(scene, chapters) {
         z = Z + random() * 104 - 52;
       if (clear(x, z)) return;
       const col = pick([0xff3d4c, 0xffae19, 0xfff9d4, 0xff67a9]);
-      each(10, () => {
+      const detail = j % 4 === i % 4 && abs(x - way(z - Z)) < 8;
+      each(10, (k) => {
         const a = x + random() * 2 - 1,
           b = z + random() * 2 - 1,
           h = 0.29 + random() * 0.53,
           y = ground(a, b);
         add("stem", 0x549237, a, y + h * 0.5, b, 0.032, h * 0.61, 0.032);
         add(
-          "cup",
+          detail ? "trumpet" : "cup",
           col,
           a,
           y + h,
@@ -566,9 +596,24 @@ export function world(scene, chapters) {
           0.074,
           0.116,
           0.074,
-          Math.PI + random() - 0.5,
+          (detail ? 0 : Math.PI) + random() - 0.5,
         );
         add("pollen", gold, a, y + h + 0.065, b, 0.036, 0.04, 0.036);
+        if (detail) {
+          const side = k % 2 ? 1 : -1;
+          add(
+            "pollen",
+            0x428649,
+            a + side * 0.095,
+            y + h * 0.56,
+            b,
+            0.105,
+            0.017,
+            0.045,
+            side * 0.47,
+            k,
+          );
+        }
       });
     });
     for (let j = -42; j <= 42; j += 28) {
@@ -803,16 +848,13 @@ export function world(scene, chapters) {
       sky.intensity = 1.62 - weather * 0.48;
       sun.intensity = 2.38 - weather * 1.3;
       motes.material.color.setRGB(1 - weather * 0.75, 1 - weather * 0.35, 1);
+      const rain = weather > 0.5;
+      const air = ground(player.x, player.z) + 8;
+      const wrap = (n, c, w) => n + w * Math.round((c - n) / w);
       each(450, (j) => {
-        const rain = weather > 0.5;
-        const wrap = (n, c, w) => n + w * Math.round((c - n) / w);
         const x = wrap(j * 77.31 + time * 1.19, player.x, 48);
         const z = wrap(j * 73.13 + sin(time + j), player.z, 48);
-        const y = wrap(
-          j * 8.17 - time * (rain ? 18 : 1.24),
-          ground(player.x, player.z) + 8,
-          20,
-        );
+        const y = wrap(j * 8.17 - time * (rain ? 18 : 1.24), air, 20);
         dummy.position.set(x, y, z);
         dummy.scale.set(rain ? 0.015 : 0.054, rain ? 0.29 : 0.096, 0.018);
         dummy.rotation.set(rain ? 0 : j + time * 2, 0, rain ? 0.1 : time + j);

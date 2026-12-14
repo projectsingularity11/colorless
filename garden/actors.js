@@ -1,4 +1,5 @@
 import { tailor } from "./tailor";
+import { crown, gaze } from "./petals";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { cloth } from "./textures";
@@ -31,23 +32,6 @@ export async function cast() {
     Head.attach(Eyes);
     Head.attach(Smile);
     actor.remove(Petal);
-    const n = [9, 7, 10, 7, 6, 8][index];
-    for (let i = 0; i < n; i++) {
-      const p = Petal.clone();
-      p.rotation.z = (Math.PI * 2 * i) / n + 0.04 * Math.sin(i * 7);
-      p.scale.x = 9 / n;
-      p.scale.y = 1 + 0.09 * Math.sin(i * 3);
-      p.rotation.x = 0.14 * Math.sin(i * 4);
-      Head.add(p);
-      if (index) {
-        const under = p.clone();
-        under.rotation.z += Math.PI / n;
-        under.rotation.x = -0.28;
-        under.scale.multiplyScalar(0.83);
-        under.position.z = -0.055;
-        Head.add(under);
-      }
-    }
     const mats = {};
     actor.traverse((m) => {
       if (!m.isMesh) return;
@@ -92,13 +76,18 @@ export async function cast() {
       torso.attach(obj);
     if (index !== 0) parts.Bag.position.z += 0.15;
     if (index === 0) {
-      for (const obj of Head.children.slice(-n)) Head.remove(obj);
       Head.traverse((m) => {
         if (m.isMesh && [mats.bud, mats.hem, mats.coat].includes(m.material))
           m.visible = false;
       });
       Ribbon.visible = false;
       tailor(torso, Head);
+    } else {
+      Head.add(crown(index, petal, face));
+      Eyes.scale.x = gaze[index];
+      parts.BrowL.rotation.y = 0.035 * index;
+      parts.BrowR.rotation.y = -0.027 * index;
+      Smile.position.z += index % 2 ? 0.008 : 0.018;
     }
     // Each leg uses two pivoted sections. Solve for the knee in the local
     // forward plane from hip and ankle targets, keeping the toe level in stance.
