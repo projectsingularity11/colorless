@@ -1,28 +1,20 @@
 import { ward } from "./ward";
-import { foothills } from "./foothills";
+import {
+  terrainGeometry,
+  ground,
+  center,
+  district,
+  limit,
+  pathAt,
+  landscape,
+} from "./terrain";
+export { ground, center, district, limit };
 import { stonework } from "./stone";
+import { roofs } from "./roofs";
 import { soil, plants } from "./textures";
 import * as T from "three";
 const { sin, cos, PI, abs, hypot } = Math;
 const tau = 2 * PI;
-export const center = (i) => -i * 150;
-export const district = (z) => T.MathUtils.clamp(Math.round(-z / 150), 0, 5);
-export function ground(x, z) {
-  const i = district(z),
-    u = z - center(i);
-  if (abs(u) > 55) return 14 * i - Math.sign(u) * (abs(u) - 55) * 0.35;
-  return (
-    i * 14 +
-    (1.1 * sin(x * 0.13 + u * 0.065) +
-      0.7 * cos(u * 0.23 - x * 0.08) +
-      0.27 * sin(x * 0.23 + u * 0.14)) *
-      Math.min(1, (55 - abs(u)) / 8)
-  );
-}
-export function limit(z) {
-  const d = abs(z - center(district(z)));
-  return d > 55 ? 4.69 : Math.min(48, 4.69 + (55 - d) * 2.4);
-}
 const ink = 0x322548,
   gold = 0xffb625,
   cream = 0xffe2ad,
@@ -32,7 +24,6 @@ const ink = 0x322548,
 const geometry = {
   box: new T.BoxGeometry(),
   cyl: new T.CylinderGeometry(1, 1, 1, 12),
-  cone: new T.ConeGeometry(1, 1, 10),
   rock: new T.DodecahedronGeometry(),
   cup: new T.CylinderGeometry(0.48, 1, 1, 5, 1, true),
   leaf: new T.OctahedronGeometry(),
@@ -65,6 +56,8 @@ const each = (n, f) => {
 };
 const print = new T.MeshLambertMaterial();
 const stone = stonework();
+const roofKit = roofs();
+Object.assign(geometry, roofKit.geometry);
 geometry.stoneBox = geometry.box;
 geometry.stoneColumn = geometry.cyl;
 geometry.stem = geometry.pollen = geometry.leaf;
@@ -127,7 +120,11 @@ const cards = {
     trumpet: blossoms(),
     pollen: blossoms(),
   },
-  grassMap = soil();
+  grassMap = soil(),
+  terrainMaterial = new T.MeshLambertMaterial({
+    vertexColors: true,
+    map: grassMap,
+  });
 function batch(root) {
   const entries = {},
     dummy = new T.Object3D();
@@ -142,7 +139,9 @@ function batch(root) {
     for (const [type, list] of Object.entries(entries)) {
       const mesh = new T.InstancedMesh(
         geometry[type] || geometry.tile,
-        cards[type] || (type.startsWith("stone") ? stone : print),
+        cards[type] ||
+          roofKit.materials[type] ||
+          (type.startsWith("stone") ? stone : print),
         list.length,
       );
       list.forEach(([c, m], j) => {
@@ -189,6 +188,7 @@ export function world(scene, chapters) {
   scene.add(sun, sky);
   scene.fog = new T.FogExp2(0xb3cee5, 0.0103);
   const islands = [],
+    terraces = [],
     spins = [],
     blocks = [];
   const themes = [
@@ -206,25 +206,26 @@ export function world(scene, chapters) {
     const { add, bake } = batch(root),
       Z = center(i),
       Y = i * 14;
-    const [grass, tree1, tree2, roof] = themes[i];
+    const [, tree1, tree2, roof] = themes[i];
     const box = (...a) => add("box", ...a),
       cyl = (...a) => add("cyl", ...a),
       wall = (...a) => add("stoneBox", ...a);
     function tower(x, z, y, r, h) {
       if (abs(x) < 50) blocks.push([x, z, r + 0.44]);
-      for (let i = 0; i < 5; i++) {
-        const radius = 1.32 - (i + 0.45) * 0.254;
-        cyl(
-          i % 2 ? 0x483861 : roof,
-          x,
-          y + r * ((i + 0.45) * 0.615 - 0.25) + h,
-          z,
-          r * (radius + 0.046),
-          r * 0.09,
-          r * (radius + 0.046),
-        );
-      }
       add("stoneColumn", cream, x, y + h / 2, z, r, h, r);
+      // A masonry drum closes the space between the tower wall and eaves.
+      add(
+        "stoneColumn",
+        0xffd5a6,
+        x,
+        y + h + 0.255 * r,
+        z,
+        r * 1.035,
+        r * 0.54,
+        r * 1.035,
+      );
+      cyl(0xe8a370, x, y + h + 0.416 * r, z, r * 1.14, r * 0.108, r * 1.14);
+      cyl(0xb8765e, x, y + h + 0.487 * r, z, r * 1.24, r * 0.088, r * 1.24);
       for (const k of [0.25, 0.7, 0.93, 1]) {
         cyl(
           k === 0.93 ? ink : 0xe79b70,
@@ -240,22 +241,61 @@ export function world(scene, chapters) {
         const a = (j * tau) / 10,
           u = x + sin(a) * r,
           v = z + cos(a) * r;
-        box(ink, u, y + h * 0.81, v, r * 0.32, h * 0.17, r * 0.112, 0, a);
+        const arch = (tint, offset, w, rise) =>
+          add(
+            "lancet",
+            tint,
+            u + sin(a) * offset,
+            y + h * 0.806,
+            v + cos(a) * offset,
+            r * w,
+            h * rise,
+            1,
+            0,
+            a,
+          );
+        arch(0xd89870, r * 0.025, 0.378, 0.18);
+        arch(ink, r * 0.035, 0.277, 0.148);
+        arch(j % 3 ? 0xc68a53 : 0xffc577, r * 0.04, 0.113, 0.117);
         box(
-          gold,
-          u + sin(a) * 0.06,
-          y + h * 0.81,
-          v + cos(a) * 0.06,
-          r * 0.1,
-          h * 0.13,
-          r * 0.13,
+          0xeac298,
+          u + sin(a) * r * 0.036,
+          y + h * 0.732,
+          v + cos(a) * r * 0.036,
+          r * 0.415,
+          r * 0.042,
+          r * 0.134,
           0,
           a,
         );
-        box(cream, u, y + h + 0.32, v, r * 0.53, r * 0.68, r * 0.46, 0, a);
+        box(
+          0xe8b486,
+          u,
+          y + h + r * 0.19,
+          v,
+          r * 0.28,
+          r * 0.46,
+          r * 0.32,
+          0,
+          a,
+        );
       });
-      add("cone", roof, x, y + h + 1.35 * r, z, r * 1.32, r * 3.2, r * 1.32);
-      cyl(gold, x, y + h + 1.25 * r, z, r * 0.7, r * 0.094, r * 0.7);
+      // The roof sits above the cornice and crenels, with a copper gutter
+      // at the actual eave instead of disconnected decorative courses.
+      const eave = y + h + 0.56 * r;
+      cyl(0x744b51, x, eave - 0.06 * r, z, r * 1.34, r * 0.13, r * 1.34);
+      cyl(0xc48a5c, x, eave, z, r * 1.365, r * 0.052, r * 1.365);
+      add(
+        "roofSpire",
+        roof,
+        x,
+        eave + 1.21 * r,
+        z,
+        r * 1.34,
+        r * 2.43,
+        r * 1.34,
+      );
+      cyl(0xb28555, x, eave + 2.38 * r, z, r * 0.115, r * 0.12, r * 0.115);
       cyl(ink, x, y + h + 3 * r, z, 0.074, r * 1.54, 0.074);
       add("leaf", gold, x, y + h + 3.8 * r, z, 0.21, 0.44, 0.21);
       box(
@@ -271,19 +311,61 @@ export function world(scene, chapters) {
     }
     function house(x, z, y, r) {
       const h = r * (1.1 + random());
-      box(pick([cream, 0xffb681, 0xffd58e]), x, y + h / 2, z, r * 2, h, r * 2);
+      const eave = y + h;
+      wall(pick([cream, 0xffb681, 0xffd58e]), x, y + h / 2, z, r * 2, h, r * 2);
       add(
-        "cone",
+        "roofHip",
         pick([roof, rose, blue]),
         x,
-        y + h + r * 0.55,
+        eave + 0.73 * r,
         z,
-        r * 1.65,
-        r * 1.48,
-        r * 1.65,
+        r * 1.2,
+        r * 1.46,
+        r * 1.27,
       );
-      box(ink, x, y + h - 0.25, z, r * 2.08, 0.25, r * 2.08);
-      box(cream, x + r * 0.48, y + h + r * 0.71, z + 0.3, 0.56, r * 1.24, 0.54);
+      box(ink, x, eave - 0.1, z, r * 2.38, r * 0.072, r * 2.54);
+      box(0xbb865d, x, eave - 0.21, z, r * 2.14, r * 0.055, r * 2.14);
+      box(0x89645b, x, eave + r * 1.465, z, r * 0.066, r * 0.074, r * 1.72);
+      const chimneyX = x + r * 0.48,
+        chimneyZ = z + r * 0.29,
+        chimneyTop = eave + r * 1.67;
+      box(
+        0x6c594d,
+        chimneyX,
+        eave + r * 0.91,
+        chimneyZ,
+        r * 0.19,
+        r * 0.095,
+        r * 0.19,
+      );
+      wall(
+        0xd39875,
+        chimneyX,
+        eave + r * 1.2,
+        chimneyZ,
+        r * 0.138,
+        r * 0.94,
+        r * 0.13,
+      );
+      box(
+        0x99664b,
+        chimneyX,
+        chimneyTop - r * 0.025,
+        chimneyZ,
+        r * 0.17,
+        r * 0.085,
+        r * 0.165,
+      );
+      for (const flue of [-1, 1])
+        cyl(
+          0x593a38,
+          chimneyX,
+          chimneyTop + r * 0.048,
+          chimneyZ + flue * r * 0.043,
+          r * 0.029,
+          r * 0.084,
+          r * 0.029,
+        );
       for (const s of [-1, 1]) {
         box(ink, x + s * r * 0.58, y + h * 0.6, z + r, r * 0.4, h * 0.44, 0.15);
         box(ink, x + s * r, y + h * 0.6, z, r * 0.15, h * 0.5, r * 0.61);
@@ -303,24 +385,31 @@ export function world(scene, chapters) {
         if (i < 5 && j < 10 && j > 1) return;
         let z = Z + j * 8 - 53,
           x = s * (55 + random() * 7);
-        add("rock", 0x64466b, x, -21 + Y, z, 13, 29, 13);
-        if (j % 5 === 0) tower(x, z, Y - 5, 4, 14 + random() * 13);
-        else house(x, z, Y - 3, 4 + random() * 3);
+        const bed = landscape(x, z);
+        add("rock", 0x8f8f76, x, bed - 0.95, z, 4.4, 3, 5.1, 0.18);
+        // Place the footing inside the actual terrain instead of holding
+        // buildings up on a second layer of detached rocks.
+        if (j % 5 === 0)
+          tower(x, z, Math.min(Y - 5, bed - 2.4), 4, 14 + random() * 13);
+        else house(x, z, Math.min(Y - 3, bed - 1.8), 4 + random() * 3);
       });
       each(i === 5 ? 18 : 0, (j) => {
         let z = Z + random() * 178 - 89,
           x = s * (74 + random() * 72);
+        // Far terrace scenery uses the same heightfield as the garden.
+        const bed = landscape(x, z);
         add(
           "rock",
-          pick([0x835980, 0x646298, 0xd48585]),
+          pick([0x7b806e, 0x889390, 0xa3a184]),
           x,
-          Y - 45,
+          bed - 5,
           z,
-          27,
-          32 + random() * 44,
-          29,
+          15,
+          11 + random() * 7,
+          16,
         );
-        if (j % 3 === 0) tower(x, z, Y - 22, 6, 43 + random() * 36);
+        if (j % 3 === 0)
+          tower(x, z, Math.min(Y - 22, bed - 3.2), 6, 43 + random() * 36);
       });
       for (const d of [-1, 1]) {
         if (d < 0) tower(s * 11, Z + d * 53, Y - 12, 4.5, 20 + i * 1.9);
@@ -380,6 +469,21 @@ export function world(scene, chapters) {
     if (i < 5) {
       const angle = Math.atan(0.35);
       const length = Math.hypot(40, 14);
+      // The deck rests on dressed piers down in the valley. These never enter
+      // the walking space or alter the existing bridge and collision profile.
+      for (const setback of [10, 21, 32]) {
+        const z = Z - 55 - setback;
+        const deck = ground(0, z) - 0.55;
+        for (const x of [-3.4, 3.4]) {
+          const base = landscape(x, z) - 0.85;
+          const tall = deck - base;
+          if (tall <= 1.4) continue;
+          wall(0xa18a73, x, base + tall * 0.5, z, 1.44, tall, 1.84);
+          wall(0xb29c82, x, base + 0.69, z, 1.92, 1.52, 2.24);
+          wall(0xc5a786, x, deck - 0.24, z, 1.78, 0.75, 2.07);
+        }
+        wall(0xad9174, 0, deck - 0.37, z, 8.14, 0.76, 2.09);
+      }
       box(0x9d5a46, 0, Y + 6.08, Z - 75, 11.12, 1.1, length, 0, 0, angle);
       for (const s of [-1, 1]) {
         box(
@@ -441,42 +545,39 @@ export function world(scene, chapters) {
     }
     const spots = stops.map(({ x, z }) => [x, z]);
     const near = (x, z, d) => spots.some(([a, b]) => hypot(x - a, z - b) < d);
-    const way = (u) => 6 * sin(u * 0.07 + i) * cos((u * PI) / 110);
-    const terrain = new T.PlaneGeometry(100, 110, 138, 152);
-    terrain.rotateX(-PI / 2);
-    terrain.translate(0, 0, Z);
-    const pos = terrain.attributes.position,
-      cols = [];
-    for (let j = 0; j < pos.count; j++) {
-      const z = pos.getZ(j),
-        x = pos.getX(j);
-      pos.setY(
-        j,
-        ground(x, z) - 0.03 - Math.max(0, abs(x) - limit(z) - 1) * 1.6,
-      );
-      const path =
-        abs(x - way(z - Z)) < 2.33 ||
-        near(x, z, 2.4) ||
-        spots.some(
-          ([a, b]) => abs(b - z) < 1.36 && (x - a) * (x - way(z - Z)) <= 0,
-        );
-      const col = new T.Color(path ? 0xffdfa0 : grass).multiplyScalar(
-        0.84 +
-          0.095 * sin(0.4 * x + z * 0.2) +
-          Math.cos(z * 1.4 + x * 3.8) * 0.045 +
-          0.055,
-      );
-      cols.push(...col.toArray());
-    }
+    const way = (u) => pathAt(Z + u, i);
+    // Keep the seeded planting/layout identical to the approved story build.
     for (let n = 0; n < 181 * 199; n++) random();
-    terrain.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
-    terrain.computeVertexNormals();
-    const floor = new T.Mesh(
-      terrain,
-      new T.MeshLambertMaterial({ vertexColors: true, map: grassMap }),
-    );
-    floor.receiveShadow = true;
-    root.add(floor, foothills(i, Z, ground));
+    const nearMesh = terrainGeometry(i, spots);
+    const farMesh = terrainGeometry(i, spots, true);
+    const floor = new T.Mesh(farMesh, terrainMaterial);
+    scene.add(floor);
+    terraces.push({ floor, nearMesh, farMesh });
+    for (const side of [-1, 1]) {
+      each(34, (n) => {
+        const z = Z - 70 + n * 4.2;
+        const x = side * (53.1 + 28 * (0.5 + 0.5 * sin(n * 9.32 + i * 1.7)));
+        const y = landscape(x, z);
+        const h = 0.36 + 1.2 * (0.5 + 0.5 * cos(n * 3.56));
+        add(
+          "rock",
+          n % 3 ? 0x818977 : 0xafaa92,
+          x,
+          y - h * 0.18,
+          z,
+          h * 1.67,
+          h,
+          h * 1.24,
+          0.17 * sin(n),
+          n,
+        );
+        if (n % 3 === 1) {
+          const sx = x + side * 1.15;
+          const sy = landscape(sx, z + 0.47);
+          add("canopy", 0x537742, sx, sy + 0.21, z + 0.47, 1.4, 1.03, 1);
+        }
+      });
+    }
     each(390, (j) => {
       const z = Z + random() * 109 - 54.5,
         x = way(z - Z) + (random() - 0.5) * 4.3;
@@ -793,6 +894,12 @@ export function world(scene, chapters) {
         sun.position.copy(sun.target.position).add(new T.Vector3(-51, 86, 40));
         sun.shadow.needsUpdate = true;
       }
+      terraces.forEach(({ floor, nearMesh, farMesh }, j) => {
+        const close = Math.abs(camera.position.z - center(j)) < 158;
+        const mesh = close ? nearMesh : farMesh;
+        if (floor.geometry !== mesh) floor.geometry = mesh;
+        floor.receiveShadow = close;
+      });
       islands.forEach((root, j) => {
         root.visible = j === local || Math.abs(center(j) - player.z) < 221;
         if (Math.abs(center(j) - player.z) < 136 && root.userData.plant) {

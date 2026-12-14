@@ -96,3 +96,13 @@ The score uses phrase-level rubato across the ensemble. The solo violin
 starts close to the note, then develops vibrato, swells under the bow and
 lets go at the end of each phrase. All three arrangements are rendered to
 stereo ahead of time; the browser streams only the cue it is playing.
+
+The castle sits in a single continuous valley mesh, including the ground
+under all five bridges. Ward meshes share identical seam vertices and
+lighting normals, even at distant detail, while the collision elevations
+and save format are unchanged. Roofs share a mipmapped slate atlas with
+modeled eaves, ridges, chimneys and masonry supports.
+
+The terrain tests sample both shoulders, bridge valleys and the map's end
+slopes for gaps. They also check that distant meshes match their neighbors
+and that the new hillside never protrudes into the playable path.
