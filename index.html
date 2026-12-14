@@ -1,9 +1,14 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  />
   <meta name="theme-color" content="#183149" />
-  <link rel="icon" href="data:," /><title>Undertone • Blooms for Glooms</title>
+  <link rel="icon" href="/undertone.svg" type="image/svg+xml" /><title>
+    Undertone • Blooms for Glooms
+  </title>
   <body>
     <canvas id="scene"></canvas>
     <main id="home">
@@ -34,6 +39,58 @@
       <div id="aim"></div>
       <div id="marker"></div>
       <div id="prompt"></div>
+      <div id="touch-controls" hidden>
+        <div id="touch-look" aria-hidden="true"></div>
+        <div class="touch-nav">
+          <button
+            type="button"
+            id="touch-guide"
+            aria-label="Guide to next stop"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 10.5 21 3 13.5 21l-2.6-7.9L3 10.5Z" />
+              <path d="m11 13 10-10" />
+            </svg>
+            <span>Guide</span>
+          </button>
+          <button
+            type="button"
+            id="touch-pause"
+            aria-label="Pause and open satchel"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M5 8h14a1 1 0 0 1 1 1v10H4V9a1 1 0 0 1 1-1Zm-1 5 8 2 8-2M12 13v4"
+              />
+            </svg>
+            <span>Satchel</span>
+          </button>
+        </div>
+        <p id="touch-hint" aria-hidden="true">
+          Drag the pad to move · Swipe the garden to look
+        </p>
+        <div class="touch-joystick">
+          <div id="touch-stick" aria-hidden="true"><i></i><b></b></div>
+          <small>Move</small>
+        </div>
+        <div class="touch-actions">
+          <button type="button" id="touch-act" hidden><span></span></button>
+          <button type="button" id="touch-twirl">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M4 13.5c-.5-3.5 3-6.5 8-6.5s8.6 2.7 8.6 6-3.3 5.5-7.3 5.5c-3 0-5.3-1.2-5.3-3.1 0-2 2.4-3 4.6-2.2M3.5 9 4 14l4.5-.9"
+              />
+            </svg>
+            <span>Twirl</span>
+          </button>
+          <button type="button" id="touch-jump">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 16V4m-5 5 5-5 5 5M6 20h12" />
+            </svg>
+            <span>Jump</span>
+          </button>
+        </div>
+      </div>
     </div>
     <section
       id="prologue"

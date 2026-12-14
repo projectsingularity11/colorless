@@ -23,7 +23,7 @@ material.onBeforeCompile = (s) => {
   `,
     );
 };
-export function* meadow(root, Z, ground, clear, rand) {
+export function* meadow(root, Z, ground, clear, rand, blades = 1600) {
   const color = new T.Color();
   for (let u = -48; u < 48; u += 16)
     for (let v = -54; v < 54; v += 18) {
@@ -31,7 +31,7 @@ export function* meadow(root, Z, ground, clear, rand) {
         rgb = [],
         flex = [],
         idx = [];
-      for (let i = 0; i < 1600; i++) {
+      for (let i = 0; i < blades; i++) {
         const x = u + rand() * 16,
           z = Z + v + rand() * 18;
         if (clear(x, z)) continue;

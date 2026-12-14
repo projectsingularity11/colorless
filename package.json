@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test garden/*.test.js",
-    "test:play": "node play.mjs"
+    "test:play": "node play.mjs",
+    "test:mobile": "node play-mobile.mjs"
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "^5.3.1",

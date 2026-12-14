@@ -1,0 +1,275 @@
+/* Safe-area aware controls, including landscape phones with a camera cutout. */
+:root {
+  --safe-top: max(13px, env(safe-area-inset-top));
+  --safe-bottom: max(13px, calc(env(safe-area-inset-bottom) + 8px));
+  --safe-left: max(13px, calc(env(safe-area-inset-left) + 7px));
+  --safe-right: max(13px, calc(env(safe-area-inset-right) + 7px));
+}
+body.touch-ui {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+.touch-ui #home,
+.touch-ui #scene,
+.touch-ui #hud,
+.touch-ui #overlay {
+  position: fixed;
+  height: 100vh;
+  height: 100dvh;
+}
+.touch-ui #hud {
+  touch-action: none;
+}
+.touch-ui button {
+  touch-action: manipulation;
+}
+.touch-ui .objective {
+  left: var(--safe-left);
+  top: var(--safe-top);
+  max-width: calc(100% - var(--safe-left) - var(--safe-right) - 118px);
+  padding: 0.54em 0.72em;
+  color: #fff8e7;
+}
+.touch-ui .objective strong {
+  font-size: clamp(17px, 4.4vw, 22px);
+}
+.touch-ui .objective span,
+.touch-ui #aim,
+.touch-ui #prompt {
+  display: none;
+}
+.touch-ui #marker {
+  border-radius: 50%;
+  padding: 0.1em 0.33em;
+  color: #fff1c3;
+  background: #233b3cbb;
+  border: 1px solid #edc48b95;
+  transform: translate(-50%, -50%);
+}
+#touch-controls,
+#touch-look {
+  position: absolute;
+  inset: 0;
+}
+#touch-look {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#touch-controls {
+  pointer-events: none;
+  font:
+    700 15px/1 "Alegreya Sans",
+    sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#touch-controls button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  gap: 0.18em;
+  min-width: 48px;
+  min-height: 48px;
+  border: 1px solid #d8b787ae;
+  border-radius: 7px;
+  padding: 0.37em 0.4em;
+  background: #263c3dea;
+  color: #fff1d1;
+  box-shadow:
+    0 2px 0 #182e33,
+    0 4px 9px #0a171943;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#touch-controls button:active {
+  background: #3a6055;
+  box-shadow: none;
+  translate: 0 1px;
+}
+#touch-controls button:focus-visible {
+  outline: 2px solid #ffe3a9;
+  outline-offset: 2px;
+}
+#touch-controls button:hover {
+  transform: none;
+}
+#touch-controls svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.touch-nav {
+  position: absolute;
+  right: var(--safe-right);
+  top: var(--safe-top);
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+}
+.touch-nav span {
+  font-size: 12px;
+}
+#touch-hint {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  bottom: calc(var(--safe-bottom) + clamp(96px, 25vw, 127px));
+  width: max-content;
+  max-width: calc(100% - var(--safe-left) - var(--safe-right));
+  text-align: center;
+  color: #fff2cc;
+  background: #253a3de3;
+  border: 1px solid #dfbf8d80;
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 0.48em 0.78em;
+  margin: 0;
+}
+.touch-joystick {
+  position: absolute;
+  left: var(--safe-left);
+  bottom: var(--safe-bottom);
+  text-align: center;
+}
+.touch-joystick small {
+  display: block;
+  margin-top: 0.35em;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.13em;
+  color: #fff1d1;
+}
+#touch-stick {
+  position: relative;
+  width: clamp(80px, 23vw, 110px);
+  aspect-ratio: 1;
+  border: 1px solid #f5d6aaa8;
+  border-radius: 50%;
+  background: #233b3dbb;
+  box-shadow:
+    inset 0 0 0 4px #ceac7430,
+    0 4px 9px #15262a63;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#touch-stick i {
+  position: absolute;
+  inset: 12%;
+  border: 1px dashed #f5d6aa80;
+  border-radius: 50%;
+}
+#touch-stick b {
+  position: absolute;
+  inset: 30%;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffe8b5;
+  border-radius: 50%;
+  background: #dbbd87;
+  box-shadow: 0 2px 5px #0f2525aa;
+  pointer-events: none;
+}
+#touch-stick b::before {
+  content: "";
+  width: 21%;
+  aspect-ratio: 1;
+  rotate: 45deg;
+  border: 1px solid #6f583b;
+}
+#touch-stick.dragging b {
+  background: #f8e0b2;
+}
+.touch-actions {
+  position: absolute;
+  right: var(--safe-right);
+  bottom: var(--safe-bottom);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: 7px;
+}
+#touch-controls .touch-actions button:not(#touch-act) {
+  min-width: 55px;
+  min-height: 51px;
+}
+#touch-controls .touch-actions span {
+  font-size: 12px;
+}
+#touch-controls #touch-act {
+  grid-column: 1 / -1;
+  min-height: 46px;
+  background: #f2dbaa;
+  color: #253936;
+  border-color: #fff0cb;
+}
+#touch-controls #touch-act span {
+  font:
+    900 16px/1 Fraunces,
+    Georgia,
+    serif;
+}
+#touch-controls #touch-act:active {
+  background: #d9bc8a;
+}
+.touch-ui #dialogue {
+  bottom: var(--safe-bottom);
+  width: calc(100% - var(--safe-left) - var(--safe-right));
+  max-width: 650px;
+  max-height: min(65dvh, 475px);
+  padding-inline: 17px;
+}
+.touch-ui #dialogue .letter-tools > small:last-child,
+.touch-ui #dialogue .letter-tools kbd,
+.touch-ui .letter-choices kbd {
+  display: none;
+}
+.touch-ui #dialogue .letter-next,
+.touch-ui #dialogue .letter-choices button {
+  min-height: 44px;
+}
+.touch-ui #dialogue .letter-choices button {
+  flex: 1 1 auto;
+}
+.touch-ui #overlay {
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+.touch-ui #overlay article {
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+}
+.touch-ui #overlay footer button,
+.touch-ui .prologue-controls button {
+  min-height: 44px;
+}
+.touch-ui #prologue {
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+.touch-ui #sound {
+  right: var(--safe-right);
+  bottom: var(--safe-bottom);
+}
+.touch-ui .brand {
+  top: var(--safe-top);
+  left: var(--safe-left);
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  #touch-hint {
+    bottom: var(--safe-bottom);
+    max-width: calc(100% - 255px);
+  }
+  #touch-stick {
+    width: clamp(71px, 23dvh, 92px);
+  }
+  .touch-ui #dialogue {
+    width: min(66vw, 680px);
+    max-height: 68dvh;
+  }
+}

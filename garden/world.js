@@ -165,14 +165,15 @@ function batch(root) {
 import { meadow } from "./meadow";
 import { horizon } from "./sky";
 import { songbuds, blossoms, updateBend, wind } from "./ripple";
-export function world(scene, chapters) {
+export function world(scene, chapters, { compact = false } = {}) {
   const paintSky = horizon(scene),
     songs = songbuds(scene, ground);
   const sun = new T.DirectionalLight(0xffe3ab, 2.05);
   sun.position.set(-45, 60, 21);
   sun.shadow.autoUpdate = false;
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  const mapSize = compact ? 1024 : 2048;
+  sun.shadow.mapSize.set(mapSize, mapSize);
   Object.assign(sun.shadow.camera, {
     left: -78,
     right: 78,
@@ -683,6 +684,7 @@ export function world(scene, chapters) {
       ground,
       clear,
       () => (localSeed = (localSeed * 16807) % 2147483647) / 2147483647,
+      compact ? 920 : 1600,
     );
     each(540, (j) => {
       const x = random() * 96 - 48,
@@ -880,15 +882,18 @@ export function world(scene, chapters) {
     ward({ add, blocks, Z, Y, i, spots, roof });
     bake();
   });
+  const moteCount = compact ? 225 : 450;
   const motes = new T.InstancedMesh(
       geometry.leaf,
       new T.MeshBasicMaterial(),
-      450,
+      moteCount,
     ),
     dummy = new T.Object3D();
   motes.frustumCulled = false;
   scene.add(motes);
-  each(450, (j) => motes.setColorAt(j, new T.Color(pick([gold, rose, cream]))));
+  each(moteCount, (j) =>
+    motes.setColorAt(j, new T.Color(pick([gold, rose, cream]))),
+  );
   let weather = 0;
   return {
     blocks,
@@ -930,7 +935,8 @@ export function world(scene, chapters) {
               child.visible = distance < 34;
               // Preserve full tufts nearby. The shader already lowers the
               // blades beneath the visible terrain farther from the camera.
-              child.count = distance < 22 ? 6 : distance < 29 ? 3 : 1;
+              child.count =
+                distance < 22 ? (compact ? 4 : 6) : distance < 29 ? 3 : 1;
             } else if (child.userData.range)
               child.visible =
                 Math.abs(center(j) - player.z) < child.userData.range;
@@ -971,7 +977,7 @@ export function world(scene, chapters) {
       const rain = weather > 0.5;
       const air = ground(player.x, player.z) + 8;
       const wrap = (n, c, w) => n + w * Math.round((c - n) / w);
-      each(450, (j) => {
+      each(moteCount, (j) => {
         const x = wrap(j * 77.31 + time * 1.19, player.x, 48);
         const z = wrap(j * 73.13 + sin(time + j), player.z, 48);
         const y = wrap(j * 8.17 - time * (rain ? 18 : 1.24), air, 20);

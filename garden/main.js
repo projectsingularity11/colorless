@@ -1,4 +1,6 @@
 import "./style.css";
+import "./touch.css";
+import { bindTap, touchControls } from "./touch";
 import { art } from "./art";
 import { chapters, route } from "./story";
 import { prologue } from "./prologue";
@@ -22,6 +24,28 @@ const home = $("#home"),
   opening = $("#prologue"),
   objective = $(".objective");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const coarse = matchMedia("(pointer: coarse)");
+let phone = coarse.matches;
+const touchRoot = $("#touch-controls");
+const touch = touchControls(touchRoot, {
+  enabled: () => phone && state === "play",
+  turn(dx, dy) {
+    look = false;
+    yaw -= dx * 0.0061;
+    tilt = clamp(tilt - dy * 0.0042, -0.25, 0.77);
+  },
+  act: performAction,
+});
+function activateTouch() {
+  phone = true;
+  document.body.classList.add("touch-ui");
+  touchRoot.hidden = false;
+  if (document.pointerLockElement) {
+    lock = false;
+    document.exitPointerLock?.();
+  }
+  resize();
+}
 const requiredStops = route.filter((stop) => !stop.optional);
 const nextStep = (step) => {
   while (route[step]?.optional) step++;
@@ -135,6 +159,7 @@ function menu() {
   opening.hidden = true;
   document.body.classList.remove("in-garden", "garden-loading");
   stopInk();
+  touch.reset();
   home.hidden = false;
   canvas.hidden = box.hidden = hud.hidden = dialogue.hidden = true;
   document.exitPointerLock?.();
@@ -216,7 +241,9 @@ function panel(title, copy, items) {
 function help(back) {
   panel(
     "How to play",
-    "<p><kbd>W A S D</kbd> Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>Space</kbd> Jump</p><p>Press <kbd>F</kbd> to send a folded letter ahead and turn toward your next stop. Press <kbd>Q</kbd> to twirl. Spin near a silver bud to open it and collect its melody.</p><p>Move your mouse to look around. Arrow keys also turn the camera.</p><p><kbd>E</kbd> Talk or read &nbsp; <kbd>1–4</kbd> Choose &nbsp; <kbd>Esc</kbd> Pause and open your satchel.</p><p>Your story saves after each stop on this browser.</p>",
+    phone
+      ? "<p>Drag the round pad to move. Push farther to run. Swipe the garden to turn the camera.</p><p>Tap <b>Guide</b> when you lose your way. When you reach a marked stop, tap <b>Talk</b>, <b>Read</b>, or <b>Ring</b>.</p><p><b>Jump</b> clears low obstacles. Tap <b>Twirl</b> beside a silver bud to collect its melody. Open the <b>Satchel</b> to pause.</p><p>Your story saves after each stop on this browser.</p>"
+      : "<p><kbd>W A S D</kbd> Move &nbsp; <kbd>Shift</kbd> Run &nbsp; <kbd>Space</kbd> Jump</p><p>Press <kbd>F</kbd> to send a folded letter ahead and turn toward your next stop. Press <kbd>Q</kbd> to twirl. Spin near a silver bud to open it and collect its melody.</p><p>Move your mouse to look around. Arrow keys also turn the camera.</p><p><kbd>E</kbd> Talk or read &nbsp; <kbd>1–4</kbd> Choose &nbsp; <kbd>Esc</kbd> Pause and open your satchel.</p><p>Your story saves after each stop on this browser.</p>",
     [["Back", back]],
   );
 }
@@ -226,7 +253,7 @@ function settings(back) {
   panel(
     "Settings",
     `<fieldset class="text-settings"><legend>Dialogue speed</legend>
-      <p id="speed-hint">Letter-by-letter reveal. Press E or click to show the whole line.</p>
+      <p id="speed-hint">Letter-by-letter reveal. ${phone ? "Tap Show line" : "Press E or click"} to show the whole line.</p>
       <div class="speed-options">${textSpeeds
         .map(
           ([label]) =>
@@ -262,6 +289,7 @@ function pause() {
   finishInk();
   state = "pause";
   last = 0;
+  touch.reset();
   keys.clear();
   document.exitPointerLock?.();
   hud.hidden = dialogue.hidden = true;
@@ -271,7 +299,9 @@ function musicBox() {
   const collected = progress.buds || [];
   panel(
     "Silver buds",
-    "<p>Press Q beside a silver bud to open it. Each garden holds three melodies.</p><div class='buds'></div>",
+    "<p>" +
+      (phone ? "Tap Twirl" : "Press Q") +
+      " beside a silver bud to open it. Each garden holds three melodies.</p><div class='buds'></div>",
     [["Back", pausePage]],
   );
   const list = $(".buds");
@@ -353,7 +383,8 @@ function pausePage() {
   );
 }
 function capture() {
-  if (document.pointerLockElement || !canvas.requestPointerLock) return;
+  if (phone || document.pointerLockElement || !canvas.requestPointerLock)
+    return;
   try {
     canvas.requestPointerLock()?.catch(() => {});
   } catch {}
@@ -424,7 +455,11 @@ function initializeRenderer() {
     { length: 5 },
     () => new T.Vector3(),
   );
-  renderer = new T.WebGLRenderer({ canvas, antialias: true });
+  renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: phone ? "low-power" : "default",
+  });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   resize();
@@ -443,24 +478,58 @@ let snap = true,
   twirl = -10,
   spin = 0;
 
+let renderWidth = 0,
+  renderHeight = 0,
+  renderRatio = 0;
 function resize() {
   if (!renderer) return;
-  renderer.setPixelRatio(
+  const width = canvas.clientWidth || innerWidth;
+  const height = canvas.clientHeight || innerHeight;
+  const pixels = phone ? 460_000 : 1_290_000;
+  const ratio =
     Math.min(
       devicePixelRatio,
-      1.35,
-      Math.sqrt(1_290_000 / (innerWidth * innerHeight)),
-    ) * quality,
-  );
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight;
+      phone ? 1.25 : 1.35,
+      Math.sqrt(pixels / (width * height)),
+    ) * quality;
+  if (renderWidth === width && renderHeight === height && renderRatio === ratio)
+    return;
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(width, height, false);
+  renderWidth = width;
+  renderHeight = height;
+  renderRatio = ratio;
+  camera.aspect = width / height;
+  camera.fov = phone && camera.aspect < 0.84 ? 76 : 65;
   camera.updateProjectionMatrix();
 }
-onresize = resize;
+function viewportChanged() {
+  touch.reset();
+  resize();
+}
+addEventListener("resize", viewportChanged);
+if (window.visualViewport)
+  window.visualViewport.addEventListener("resize", viewportChanged);
+addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!phone && e.pointerType === "touch") activateTouch();
+  },
+  { capture: true, passive: true },
+);
+if (typeof coarse.addEventListener === "function")
+  coarse.addEventListener("change", (e) => {
+    if (e.matches && !phone) activateTouch();
+  });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  touch.reset();
+  pause();
+});
 async function start(p) {
   const fromPrologue = state === "prologue";
   state = "loading";
-  progress = p || { step: 0, memories: [] };
+  progress = p || { step: 0, memories: [], buds: [] };
   music();
   home.hidden = fromPrologue;
   document.body.classList.toggle("garden-loading", fromPrologue);
@@ -495,13 +564,14 @@ async function start(p) {
       shade = shadow();
       friendShade = shadow();
       scene.add(hero.actor, shade, friendShade);
-      land = world(scene, chapters);
+      land = world(scene, chapters, { compact: phone });
     }
     home.hidden = box.hidden = true;
     document.body.classList.remove("garden-loading");
     document.body.classList.add("in-garden");
     canvas.hidden = hud.hidden = false;
     state = "play";
+    resize();
     restore();
     save();
     last = 0;
@@ -511,7 +581,9 @@ async function start(p) {
     state = "title";
     panel(
       "Couldn’t load the garden",
-      "Your saved story is still here. Try a browser with WebGL 2 and hardware acceleration enabled.",
+      phone
+        ? "Your save is still here. Try opening this link directly in Safari or Chrome, rather than inside another app."
+        : "Your saved story is still here. Try a browser with WebGL 2 and hardware acceleration enabled.",
       [["Back to title", menu]],
     );
   }
@@ -529,6 +601,7 @@ function restore() {
   tilt = 0.085;
   snap = true;
   look = false;
+  touch.reset();
   keys.clear();
   answer = null;
   updateGoal();
@@ -550,6 +623,7 @@ function updateGoal() {
   }
   objective.querySelector("small").textContent = a.title;
   objective.querySelector("strong").textContent = active().label;
+  touch.update("", false);
   if (!reduce.matches) {
     objective.getAnimations().forEach((animation) => animation.cancel());
     objective.animate(
@@ -601,6 +675,7 @@ function talk() {
   if (distance() > 3.8 || height > 0.1) return;
   spin = 0;
   twirl = -10;
+  touch.reset();
   vx = vz = 0;
   look = false;
   keys.clear();
@@ -704,10 +779,7 @@ function drawPage() {
       };
       inkFrame = requestAnimationFrame(animateInk);
     } else display.textContent = text;
-    button.onclick = (event) => {
-      event.stopPropagation();
-      advanceFromInput();
-    };
+    bindTap(button, () => advanceFromInput());
     if (retainControl) button.focus({ preventScroll: true });
   } else {
     dialogue.dataset.voice = line.order ? "post" : "choice";
@@ -731,20 +803,16 @@ function drawPage() {
       button.innerHTML = '<kbd aria-hidden="true"></kbd><span></span>';
       button.firstElementChild.textContent = i + 1;
       button.lastElementChild.textContent = label;
-      button.onclick = (event) => {
-        event.stopPropagation();
-        advanceFromInput(i);
-      };
+      bindTap(button, () => advanceFromInput(i));
       choices.append(button);
     });
-    if (line.order)
-      dialogue.querySelector(".letter-progress").textContent =
-        (wrong ? "Try again · " : "") +
-        series.length +
-        " / " +
-        line.order.length;
+    if (line.order) puzzleStatus(line);
     if (retainControl) choices.children[pick]?.focus({ preventScroll: true });
   }
+}
+function puzzleStatus(line) {
+  dialogue.querySelector(".letter-progress").textContent =
+    (wrong ? "Try again · " : "") + series.length + " / " + line.order.length;
 }
 function advance(i = pick) {
   if (state !== "talk") return;
@@ -769,7 +837,7 @@ function advance(i = pick) {
       note(7 + i * 3);
     }
     if (series.length !== line.order.length) {
-      drawPage();
+      puzzleStatus(line);
       return;
     }
   }
@@ -808,12 +876,14 @@ onblur = () => {
   pause();
 };
 onmousemove = (e) => {
-  if (state !== "play" || (!lock && Math.abs(e.movementX) > 100)) return;
+  if (phone || state !== "play" || (!lock && Math.abs(e.movementX) > 100))
+    return;
   if (Math.abs(e.movementX) > 2) look = false;
   yaw += e.movementX * 0.0026;
   tilt = clamp(tilt + e.movementY * 0.002, -0.25, 0.82);
 };
 onclick = () => {
+  if (phone) return;
   if (state === "play") {
     if (!lock) capture();
     else talk();
@@ -881,26 +951,37 @@ onkeydown = (e) => {
     }
     return;
   }
-  if (k === "KeyF") {
+  const action = {
+    KeyF: "guide",
+    KeyE: "act",
+    Enter: "act",
+    KeyQ: "twirl",
+    Space: "jump",
+  }[k];
+  if (action) performAction(action);
+};
+function performAction(action) {
+  if (state !== "play") return;
+  if (action === "pause") pause();
+  else if (action === "guide") {
     look = true;
     send = true;
     note(16);
     note(19, 0.65, 0.12);
-  }
-  if (k === "KeyE" || k === "Enter") talk();
-  if (k === "KeyQ" && time - twirl > 1.1 && !height) {
+  } else if (action === "act") talk();
+  else if (action === "twirl" && time - twirl > 1.1 && !height) {
     twirl = time;
-    const found = land.bloom(hero.actor.position, time, (progress.buds ||= []));
-    if (found) save();
-    if (found) motif(progress.buds.at(-1));
-    else note(12, 0.88);
-  }
-  if (k === "Space" && !height) {
+    const found = land.bloom(hero.actor.position, time, progress.buds);
+    if (found) {
+      save();
+      motif(progress.buds.at(-1));
+    } else note(12, 0.88);
+  } else if (action === "jump" && !height) {
     vy = 7.3;
     height = 0.01;
     note(9, 0.31);
   }
-};
+}
 onkeyup = (e) => keys.delete(e.code);
 function move(dt) {
   hero.actor.rotation.y -= spin;
@@ -908,8 +989,8 @@ function move(dt) {
     down = (k) => +keys.has(k);
   yaw += (down("ArrowRight") - down("ArrowLeft")) * dt * 2.2;
   tilt = clamp(tilt + (down("ArrowDown") - down("ArrowUp")) * dt, -0.25, 0.82);
-  const forward = down("KeyW") - down("KeyS"),
-    lateral = down("KeyD") - down("KeyA");
+  const forward = down("KeyW") - down("KeyS") - touch.input.y,
+    lateral = down("KeyD") - down("KeyA") + touch.input.x;
   if (look) {
     const turn = bearing() - yaw;
     yaw += atan2(sin(turn), cos(turn)) * (1 - Math.exp(-dt * 8));
@@ -917,8 +998,11 @@ function move(dt) {
       look = false;
   }
   const pace =
-    (down("ShiftLeft") || down("ShiftRight") ? 10.8 : 7.25) /
-    Math.max(1, hypot(forward, lateral));
+    (down("ShiftLeft") ||
+    down("ShiftRight") ||
+    Math.hypot(touch.input.x, touch.input.y) > 0.88
+      ? 10.8
+      : 7.25) / Math.max(1, hypot(forward, lateral));
   const spring =
     1 - Math.exp(-dt * (height ? 5 : forward || lateral ? 15 : 19));
   vx += ((sin(yaw) * forward + cos(yaw) * lateral) * pace - vx) * spring;
@@ -1016,9 +1100,16 @@ function follow(dt) {
       typeof line === "string" && line.startsWith("-"),
     );
     const inner = typeof line === "string" && /^[->]/.test(line);
-    const mid = p.clone().lerp(q, inner ? 0.36 : 0.58);
-    const offset = inner ? 1.08 : -1.07;
-    const range = 3.45 + 0.19 * distance();
+    const portrait = phone && camera.aspect < 0.84;
+    const mid = p.clone().lerp(q, portrait ? 0.5 : inner ? 0.36 : 0.58);
+    const offset = portrait ? 0 : inner ? 1.08 : -1.07;
+    const range = portrait
+      ? Math.max(
+          4.7,
+          (distance() + 1.75) /
+            (2 * Math.tan((camera.fov * PI) / 360) * camera.aspect * 0.86),
+        )
+      : 3.45 + 0.19 * distance();
     eye
       .copy(mid)
       .add(
@@ -1028,7 +1119,7 @@ function follow(dt) {
           v.x * range + v.z * offset,
         ),
       );
-    aim.set(mid.x, mid.y + 1.16, mid.z);
+    aim.set(mid.x, mid.y + (portrait ? 0.79 : 1.16), mid.z);
   } else {
     const r = 6.35 * cos(tilt);
     const level = p.y - 0.61 * height;
@@ -1054,8 +1145,16 @@ function follow(dt) {
     marker.style.top = clamp(50 - (behind ? 0 : v.y * 50), 18, 75) + "%";
     const glyph = Math.abs(side) > 0.9 ? (side < 0 ? "‹" : "›") : "◇";
     if (marker.textContent !== glyph) marker.textContent = glyph;
+    const bud = height <= 0.1 && land.nearBud(p, progress.buds);
+    if (phone)
+      touch.update(
+        nearby && height <= 0.1
+          ? { friend: "Talk", post: "Read", bell: "Ring" }[t.kind]
+          : "",
+        bud,
+      );
     const hint =
-      !nearby && land.nearBud(p, progress.buds || [])
+      !nearby && bud
         ? "Q   Open the bud"
         : nearby
           ? height > 0.1
@@ -1123,7 +1222,7 @@ function frame(now) {
   const dt = last ? Math.min(0.08, (now - last) / 1000) : 1 / 60;
   if (last && now - last > 35) slow++;
   else slow = Math.max(0, slow - 1);
-  if (slow > 22 && quality > 0.6) {
+  if (slow > 22 && quality > (phone ? 0.7 : 0.6)) {
     quality *= 0.8;
     resize();
     slow = 0;
@@ -1133,4 +1232,5 @@ function frame(now) {
   if (state === "play") move(dt);
   follow(dt);
 }
+if (phone) activateTouch();
 menu();

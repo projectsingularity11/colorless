@@ -250,7 +250,7 @@ h1 {
   filter: drop-shadow(1px 4px 3px #32233750);
   font-size: 6vw;
 }
-b {
+h1 b {
   position: relative;
   color: var(--paper);
   background: #b32e54;
@@ -262,7 +262,7 @@ b {
   box-shadow: 2px 3px 4px #241b3e4d;
   text-shadow: 1px 2px #25093844;
 }
-b:after {
+h1 b:after {
   content: "";
   position: absolute;
   inset: 0;
@@ -271,13 +271,13 @@ b:after {
   opacity: 0.25;
   border-radius: inherit;
 }
-b:nth-child(2n) {
+h1 b:nth-child(2n) {
   background: #283f7b;
   font: 400 0.93em "Lilita One";
   padding: 0 0.04em;
   top: 0.1em;
 }
-b:nth-child(1) {
+h1 b:nth-child(1) {
   background:
     repeating-linear-gradient(0deg, #75594922 0 1px, transparent 1px 5px),
     #ffeccd;
@@ -286,14 +286,14 @@ b:nth-child(1) {
   font-size: 1.16em;
   clip-path: polygon(5% 0, 100% 3%, 98% 91%, 8% 100%, 0 79%);
 }
-b:nth-child(2) {
+h1 b:nth-child(2) {
   color: #ffda45;
   background: #805cbb;
   top: -0.19em;
 }
-b:nth-child(3),
-b:nth-child(7),
-b:nth-child(5) {
+h1 b:nth-child(3),
+h1 b:nth-child(7),
+h1 b:nth-child(5) {
   background:
     radial-gradient(#fff8 13%, transparent 14%) 0 0/12px 12px,
     #d88726;
@@ -301,29 +301,29 @@ b:nth-child(5) {
   outline: 1.5px dashed #fff5c9;
   outline-offset: -5px;
 }
-b:nth-child(4) {
+h1 b:nth-child(4) {
   background: #eb8179;
   top: 0.016em;
 }
-b:nth-child(5) {
+h1 b:nth-child(5) {
   background:
     repeating-linear-gradient(30deg, #fff3 0 2px, transparent 2px 4px), #78468d;
 }
-b:nth-child(6) {
+h1 b:nth-child(6) {
   background: #314e7f;
   top: -0.14em;
 }
-b:nth-child(7) {
+h1 b:nth-child(7) {
   background:
     radial-gradient(#fff9 14%, transparent 15%) 0 0/10px 10px,
     #197675;
 }
-b:nth-child(8) {
+h1 b:nth-child(8) {
   background: #f7bf3f;
   color: #76344b;
   top: -0.05em;
 }
-b:nth-child(9) {
+h1 b:nth-child(9) {
   background: #f9a7b5;
   color: #183653;
 }
@@ -388,7 +388,7 @@ nav button:focus-visible {
     font-size: 7vw;
   }
 }
-b:nth-child(6) {
+h1 b:nth-child(6) {
   font-family: Fraunces;
   font-weight: 900;
   padding: 0 0.09em;
@@ -1436,7 +1436,7 @@ body.in-garden::after {
   }
 }
 
-@media (max-width: 660px) {
+@media (max-width: 660px) and (orientation: portrait) {
   .prologue-frame {
     grid-template-columns: 1fr;
     gap: 1.3rem;
@@ -1455,7 +1455,7 @@ body.in-garden::after {
     max-height: min(29dvh, 250px);
   }
 }
-@media (max-height: 465px) and (min-width: 661px) {
+@media (max-height: 465px) and (orientation: landscape) {
   .prologue-frame {
     padding-block: 0.85rem;
   }
