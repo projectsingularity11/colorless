@@ -1,13 +1,39 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Undertone — The Water Between Us</title>
-<meta name="theme-color" content="#131a1a">
-<meta name="description" content="A sunflower, three friends and a journey along the Grand Canal. An interactive story about emotional masking.">
-<link rel="preload" href="/anton.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/caveat.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='27' font-size='29'%3E🌻%3C/text%3E%3C/svg%3E">
-<style>body{margin:0;background:#16142d;color:#fff0cc}#loading{text-align:center;font-family:sans-serif}#loading:not([hidden]){position:fixed;inset:0;display:grid;place-content:center}</style></head><body>
-<canvas id="lagoon" aria-label="The Venice lagoon"></canvas><main id="ui"></main>
-<div id="loading" role="status">Opening Venice</div>
-<script type="module" src="/lagoon/main.js"></script></body></html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#183149" />
+  <link rel="icon" href="data:," /><title>Undertone • Blooms for Glooms</title>
+  <body>
+    <canvas id="scene"></canvas>
+    <main id="home">
+      <div class="art"></div>
+      <div id="leaves"></div>
+      <div class="paper"></div>
+      <div class="brand">
+        <svg viewBox="-26 -26 52 52" width="42" id="logo"></svg>
+        <div>
+          Blooms for Glooms<small
+            >HOSA &nbsp; • &nbsp; Mental Health Promotion</small
+          >
+        </div>
+      </div>
+      <div class="sheet"><i></i><u></u><u></u><u></u></div>
+      <section id="menu">
+        <h1 aria-label="Undertone"></h1>
+        <div class="subtitle">THE UNSENT LETTER</div>
+        <nav></nav>
+      </section>
+      <button id="sound" aria-label="Toggle sound"></button>
+    </main>
+    <div id="hud" hidden>
+      <aside></aside>
+      <div id="aim"></div>
+      <div id="marker"></div>
+      <div id="prompt"></div>
+    </div>
+    <div id="dialogue" hidden></div>
+    <div id="overlay" hidden></div>
+    <script type="module" src="/garden/main.js"></script>
+  </body>
+</html>

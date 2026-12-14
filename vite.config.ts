@@ -1,2 +1,14 @@
-import {defineConfig} from 'vite'
-export default defineConfig({publicDir:'tide',build:{chunkSizeWarningLimit:750}})
+import { defineConfig } from "vite";
+export default defineConfig({
+  build: {
+    chunkSizeWarningLimit: 750,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/node_modules/three/")) return "three";
+          if (id.endsWith("/garden/trees.json")) return "trees";
+        },
+      },
+    },
+  },
+});
